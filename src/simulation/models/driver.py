@@ -226,6 +226,16 @@ class Driver:
         """
         return max(0.3, min(1.5, 0.45 * self.reaction_time * (1.5 - 0.5 * self.attention)))
 
+    def critical_gap(self, turn: str) -> float:
+        """
+        Smallest time gap (s) to an approaching priority vehicle that this
+        driver accepts to enter the intersection. `turn` is a
+        movements.TurnType value. Urban values, scaled by gap_acceptance
+        (0 = takes small gaps, 1 = waits for big ones).
+        """
+        base = {"through": 5.0, "right": 4.5, "left": 5.5, "u_turn": 6.0}.get(turn, 5.0)
+        return base * (0.75 + 0.5 * self.gap_acceptance)
+
     def effective_speed_limit(self, posted_limit_ms: float, rng: random.Random) -> float:
         """
         Return the speed this driver will actually target on a segment.

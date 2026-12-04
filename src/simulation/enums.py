@@ -16,6 +16,7 @@ class VehicleState(Enum):
     DECELERATING = "decelerating"
     STOPPED = "stopped"           # stopped by traffic or light
     WAITING_LIGHT = "waiting_light"
+    YIELDING = "yielding"         # waiting for right of way / a gap
 
 
 class TrafficLightState(Enum):

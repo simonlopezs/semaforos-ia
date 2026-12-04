@@ -150,6 +150,16 @@ class Vehicle:
     # Seconds left before reacting to a cleared way (start-up lost time)
     startup_timer: float = 0.0
 
+    # Intersection box occupancy: set when the front passes the stop line,
+    # cleared when the rear leaves the box on the exit street.
+    box_intersection_id: str | None = None
+    box_movement: object | None = None   # movements.Movement
+    # Seconds spent stopped while yielding (first-come-first-served tiebreak)
+    yield_wait: float = 0.0
+    # What holds the vehicle at its stop line this tick, if anything:
+    # "light", "congestion" (exit full), "yield" or None
+    stop_cause: str | None = None
+
     # Simulation bookkeeping
     distance_traveled: float = 0.0   # meters since spawn
     time_alive: float = 0.0          # seconds since spawn

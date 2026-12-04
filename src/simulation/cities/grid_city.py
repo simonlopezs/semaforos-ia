@@ -169,6 +169,25 @@ def build_grid_city(
             ))
 
     # ------------------------------------------------------------------
+    # 3b. Unsignalised T-junctions on the perimeter: the perimeter road is
+    #     the main road (has priority); the side street yields. Without
+    #     this, the right-hand rule makes perimeter traffic yield to every
+    #     side street and the border jams.
+    # ------------------------------------------------------------------
+    for col in range(cols + 1):
+        for row in range(rows + 1):
+            on_x_edge = col in (0, cols)
+            on_y_edge = row in (0, rows)
+            if on_x_edge == on_y_edge:
+                continue  # interior node (signalised) or corner (2 legs)
+            node = nodes[col][row]
+            if on_y_edge:   # south/north edge: the horizontal road is main
+                main = [h[(c, row)] for c in (col - 1, col) if (c, row) in h]
+            else:           # west/east edge: the vertical road is main
+                main = [v[(col, r)] for r in (row - 1, row) if (col, r) in v]
+            node.priority_street_ids = [st.id for st in main]
+
+    # ------------------------------------------------------------------
     # 4. Spawn / Despawn points
     #
     # Two kinds:

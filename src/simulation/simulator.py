@@ -25,6 +25,14 @@ from src.simulation.models.spawn_point import SpawnKind, SpawnPoint
 from src.simulation.models.street import Street
 from src.simulation.models.traffic_light import TrafficLight
 from src.simulation.models.vehicle import VEHICLE_SPECS, Vehicle
+from src.simulation.movements import (
+    Movement,
+    TurnType,
+    build_movement,
+    comes_from_right,
+    movements_conflict,
+    signed_turn,
+)
 from src.simulation.physics import G, compute_effective_friction
 from src.simulation.router import Route, Router
 
@@ -34,6 +42,13 @@ IDM_DELTA = 4.0
 ACC_COOLNESS = 0.99
 # How far ahead (m) a vehicle looks into the next street for a leader
 LOOKAHEAD_M = 80.0
+# Distance (m) from the stop line at which right-of-way is evaluated
+YIELD_LOOKAHEAD_M = 50.0
+# Priority vehicles farther than this from their stop line are ignored
+PRIORITY_HORIZON_M = 80.0
+# A driver waiting this long with the box clear goes anyway (breaks the
+# "everyone yields to the right" deadlock)
+YIELD_DEADLOCK_S = 8.0
 # Vehicles alive longer than this are removed and counted as aborted trips
 MAX_TRIP_S = 300.0
 
@@ -112,6 +127,25 @@ class Simulator:
         self.overlap_corrections: int = 0
 
         self._decel_cache: dict[tuple, float] = {}
+        # Intersection logic caches (the network is static)
+        self._movements: dict[tuple[str, str, str], Movement] = {}
+        self._conflicts: dict[tuple[Movement, Movement], bool] = {}
+        self._approaches: dict[str, list[tuple[Street, int]]] = {}
+        for iid, inter in city.intersections.items():
+            entering: list[tuple[Street, int]] = []
+            for sid in inter.street_ids:
+                st = city.streets.get(sid)
+                if not st:
+                    continue
+                if st.end_intersection_id == iid:
+                    entering.append((st, 0))
+                if st.is_bidirectional and st.start_intersection_id == iid:
+                    entering.append((st, 1))
+            self._approaches[iid] = entering
+        # Validation metric: pairs of vehicles inside the same box on
+        # conflicting paths. Should stay 0.
+        self.box_conflicts: int = 0
+        self._conflict_pairs_seen: set[tuple[str, str]] = set()
         self._spawn_accum: dict[str, float] = {
             sp_id: 0.0 for sp_id in city.spawn_points
         }
@@ -482,8 +516,180 @@ class Simulator:
             result = min(result, acc)
         return result
 
+    # ------------------------------------------------------------------
+    # Intersection box: movements, occupancy and right of way
+    # ------------------------------------------------------------------
+
+    def _movement(self, iid: str, from_street: Street, to_street: Street) -> Movement:
+        key = (iid, from_street.id, to_street.id)
+        m = self._movements.get(key)
+        if m is None:
+            inter = self.city.intersections[iid]
+            m = self._movements[key] = build_movement(
+                iid, inter.position, inter.stop_line_distance, from_street, to_street
+            )
+        return m
+
+    def _conflict(self, a: Movement, b: Movement) -> bool:
+        key = (a, b)
+        c = self._conflicts.get(key)
+        if c is None:
+            c = self._conflicts[key] = self._conflicts[(b, a)] = movements_conflict(a, b)
+        return c
+
+    def _box_occupancy(self) -> dict[str, list[tuple[Vehicle, Movement]]]:
+        """Vehicles currently inside each intersection box; clears those that left."""
+        occ: dict[str, list[tuple[Vehicle, Movement]]] = {}
+        for v in self.city.vehicles.values():
+            iid = v.box_intersection_id
+            if iid is None:
+                continue
+            m: Movement = v.box_movement  # type: ignore[assignment]
+            if v.current_street_id == m.to_street_id:
+                st = self.city.streets[m.to_street_id]
+                entry_fwd = st.start_intersection_id == iid
+                front = (v.street_progress if entry_fwd else 1.0 - v.street_progress) * st.length
+                if front - v.length > self.city.intersections[iid].stop_line_distance:
+                    v.box_intersection_id = None
+                    v.box_movement = None
+                    continue
+            elif v.current_street_id != m.from_street_id:
+                v.box_intersection_id = None
+                v.box_movement = None
+                continue
+            occ.setdefault(iid, []).append((v, m))
+
+        # Validation: two vehicles in the same box on crossing paths
+        for iid, items in occ.items():
+            for i in range(len(items)):
+                for j in range(i + 1, len(items)):
+                    (va, ma), (vb, mb) = items[i], items[j]
+                    if ma.to_street_id != mb.to_street_id and self._conflict(ma, mb):
+                        pair = (min(va.id, vb.id), max(va.id, vb.id))
+                        if pair not in self._conflict_pairs_seen:
+                            self._conflict_pairs_seen.add(pair)
+                            self.box_conflicts += 1
+        if len(self._conflict_pairs_seen) > 10_000:
+            self._conflict_pairs_seen.clear()
+        return occ
+
+    @staticmethod
+    def _is_open(signal: TrafficLightState | None) -> bool:
+        return signal in (TrafficLightState.GREEN, TrafficLightState.YELLOW,
+                          TrafficLightState.FLASHING_YELLOW)
+
+    def _other_has_priority(
+        self,
+        me: Movement,
+        my_signal: TrafficLightState | None,
+        other: Movement,
+        other_signal: TrafficLightState | None,
+    ) -> bool:
+        """Does `other` have right of way over `me` (both about to enter)?"""
+        inter = self.city.intersections[me.intersection_id]
+        signalised = my_signal is not None and my_signal not in (
+            TrafficLightState.FLASHING_YELLOW, TrafficLightState.OFF
+        )
+        if not signalised and inter.priority_street_ids:
+            mine = me.from_street_id in inter.priority_street_ids
+            theirs = other.from_street_id in inter.priority_street_ids
+            if mine != theirs:
+                return theirs
+        # Opposing traffic (and, at signals, both on green): the left
+        # turner yields to the one going straight or right.
+        my_left = me.turn in (TurnType.LEFT, TurnType.U_TURN)
+        their_left = other.turn in (TurnType.LEFT, TurnType.U_TURN)
+        if abs(signed_turn(me.in_heading, other.in_heading)) > 135.0 or signalised:
+            if my_left != their_left:
+                return my_left
+        # Otherwise: yield to the one coming from the right
+        return comes_from_right(me, other)
+
+    def _must_yield(
+        self,
+        v: Vehicle,
+        mv: Movement,
+        my_signal: TrafficLightState | None,
+        occupancy: dict[str, list[tuple[Vehicle, Movement]]],
+        lanes: dict[tuple[str, int], list[Vehicle]],
+    ) -> str | None:
+        """Why `v` must wait at its stop line: "box", "priority" or None."""
+        iid = mv.intersection_id
+        # 1. Someone is inside the box on a crossing path: wait for them to clear.
+        #    (Same exit = merge: we will simply follow them.)
+        box_busy = False
+        for o, om in occupancy.get(iid, ()):
+            if o is not v and om.to_street_id != mv.to_street_id and self._conflict(mv, om):
+                box_busy = True
+                break
+        if box_busy:
+            return "box"
+        # After a long wait (e.g. four drivers each yielding to the one on
+        # their right) stop deferring to *stopped* vehicles; moving
+        # traffic is still respected.
+        deadlock = v.yield_wait > YIELD_DEADLOCK_S
+
+        # 2. Approaching vehicles with right of way, arriving within our gap
+        t_c = v.driver.critical_gap(mv.turn.value)
+        box_half = self.city.intersections[iid].stop_line_distance
+        for ap_street, lane_idx in self._approaches.get(iid, ()):
+            if ap_street.id == mv.from_street_id:
+                continue
+            # First vehicle of that approach not yet inside the box (those
+            # inside are already handled by rule 1).
+            f = next(
+                (x for x in lanes.get((ap_street.id, lane_idx), ())
+                 if x.box_intersection_id != iid),
+                None,
+            )
+            if f is None:
+                continue
+            f_dist = (
+                (1.0 - f.street_progress) if lane_idx == 0 else f.street_progress
+            ) * ap_street.length - box_half
+            if f_dist > PRIORITY_HORIZON_M:
+                continue
+            f_next = self._next_street(f, iid)
+            if f_next is None:
+                continue
+            fm = self._movement(iid, ap_street, f_next)
+            if not self._conflict(mv, fm):
+                continue
+            f_signal = self._signal_for(iid, ap_street.id)
+            if f_signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED) and (
+                f.yellow_decision is not True
+            ):
+                continue  # they have to stop: no threat
+            if f_signal == TrafficLightState.YELLOW and f.yellow_decision is False:
+                continue
+            if f.speed < 0.5:
+                if f.stop_cause in ("light", "congestion"):
+                    continue  # held at its line: no threat
+                if deadlock and not (
+                    f.yield_wait > YIELD_DEADLOCK_S
+                    and (f.yield_wait, v.id) > (v.yield_wait, f.id)
+                ):
+                    # Breaking a deadlock: ignore stopped vehicles, except
+                    # another deadlocked one that has waited longer (so only
+                    # one of them goes).
+                    continue
+            # A stopped vehicle that is itself yielding still goes before us
+            # if it has priority over us; if we have priority, it waits.
+            if not self._other_has_priority(mv, my_signal, fm, f_signal):
+                continue
+            if f.speed >= 1.0:
+                t_arrive = max(f_dist, 0.0) / f.speed
+            else:
+                # Stopped or creeping but free to go (start-up, queue moving)
+                a = max(0.5, f.max_acceleration * f.driver.acceleration_usage)
+                t_arrive = f.startup_timer + (2.0 * max(f_dist, 0.5) / a) ** 0.5
+            if t_arrive < t_c:
+                return "priority"
+        return None
+
     def _update_vehicles(self, dt: float) -> None:
         lanes = self._lanes()
+        occupancy = self._box_occupancy()
         to_transfer: list[Vehicle] = []
 
         for v in list(self.city.vehicles.values()):
@@ -551,7 +757,10 @@ class Simulator:
                         # is): if that is not enough
                         # for us, don't enter the box.
                         final_room = room + rear_speed ** 2 / (2.0 * max(2.0, -rear_acc))
-                        if final_room < v.length + s0:
+                        # We must fit entirely past the box edge, or our rear
+                        # would stay in the box and block cross traffic.
+                        exit_box = self.city.intersections[target_iid].stop_line_distance
+                        if final_room < v.length + s0 + exit_box:
                             must_stop_congestion = True
                         else:
                             # Follow the last car of the exit street across
@@ -559,7 +768,36 @@ class Simulator:
                             # lane: after the turn it becomes our leader.
                             obstacles.append((dist_to_end + room, rear_speed, rear_acc))
 
-            if must_stop_for_light or must_stop_congestion:
+            # --- 3b. Right of way in the intersection box ---
+            must_yield = False
+            mv: Movement | None = None
+            if next_street is not None and v.box_intersection_id != target_iid:
+                mv = self._movement(target_iid, street, next_street)
+                yield_reason = None
+                if not must_stop_for_light and -0.1 < dist_to_line < YIELD_LOOKAHEAD_M:
+                    yield_reason = self._must_yield(v, mv, signal, occupancy, lanes)
+                if yield_reason is not None:
+                    # Only if we can still stop; at low speed anyone can
+                    # (a hard stop at walking pace). Fast and too close:
+                    # committed, we go through.
+                    needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
+                    must_yield = (
+                        v.speed < 6.0 or needed <= self._max_physical_decel(v, street)
+                    )
+                # Deadlock timer: only time spent waiting for other drivers,
+                # not for an occupied box (that one always clears).
+                if must_yield and yield_reason == "priority" and v.speed < 0.5:
+                    v.yield_wait += dt
+                elif not must_yield:
+                    v.yield_wait = 0.0
+            v.stop_cause = (
+                "light" if must_stop_for_light
+                else "congestion" if must_stop_congestion
+                else "yield" if must_yield
+                else None
+            )
+
+            if must_stop_for_light or must_stop_congestion or must_yield:
                 # Virtual stopped vehicle placed so that IDM's rest gap s0
                 # ends exactly at the stop line.
                 obstacles.append((dist_to_line + s0, 0.0, 0.0))
@@ -616,7 +854,7 @@ class Simulator:
                 ):
                     v.street_progress = route.destination_progress
                     v.speed = 0.0
-            if must_stop_for_light or must_stop_congestion:
+            if must_stop_for_light or must_stop_congestion or must_yield:
                 if is_forward:
                     stop_progress = 1.0 - stop_margin / L
                     if v.street_progress > stop_progress:
@@ -631,7 +869,9 @@ class Simulator:
             # --- State label ---
             if v.speed < 0.1:
                 v.state = (
-                    VehicleState.WAITING_LIGHT if must_stop_for_light else VehicleState.STOPPED
+                    VehicleState.WAITING_LIGHT if must_stop_for_light
+                    else VehicleState.YIELDING if must_yield
+                    else VehicleState.STOPPED
                 )
             elif acc > 0.1:
                 v.state = VehicleState.ACCELERATING
@@ -639,6 +879,15 @@ class Simulator:
                 v.state = VehicleState.DECELERATING
             else:
                 v.state = VehicleState.CRUISING
+
+            # --- Enter the box when the front passes the stop line ---
+            if mv is not None and v.box_intersection_id != target_iid:
+                new_dist_end = (
+                    (1.0 - v.street_progress) if is_forward else v.street_progress
+                ) * L
+                if new_dist_end < stop_margin:
+                    v.box_intersection_id = target_iid
+                    v.box_movement = mv
 
             clamped_progress = max(0.0, min(1.0, v.street_progress))
             pos, heading = street.point_at_distance(clamped_progress * L)

@@ -43,6 +43,9 @@ class Intersection:
     stop_line_distance: float = 3.0    # meters from center to stop line
     is_roundabout: bool = False
     has_stop_sign: bool = False        # all-way stop if True and no lights
+    # Unsignalised only: streets that form the main road. Their traffic has
+    # priority over the rest. Empty = right-hand rule (the default in Chile).
+    priority_street_ids: list[str] = field(default_factory=list)
 
     # ---------------------------------------------------------------------------
     # Helpers
