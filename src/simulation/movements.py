@@ -44,6 +44,7 @@ class Movement:
     exit: tuple[float, float]
     in_heading: float   # travel heading when entering (deg, CCW from East)
     out_heading: float  # travel heading when leaving
+    turn_name: str = ""  # turn.value, kept as a plain string (hot path)
 
 
 def _outward_heading(street: Street, intersection_id: str) -> float:
@@ -128,6 +129,7 @@ def build_movement(
         exit=exit_,
         in_heading=in_heading,
         out_heading=out_heading,
+        turn_name=turn.value,
     )
 
 

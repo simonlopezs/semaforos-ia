@@ -110,6 +110,8 @@ class Vehicle:
     """
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    # Spawn order: a deterministic identity for tie-breaks (ids are random)
+    serial: int = 0
     vehicle_type: VehicleType = VehicleType.CAR
 
     # Physical characteristics (may differ slightly from spec defaults)
@@ -175,6 +177,11 @@ class Vehicle:
     delay_s: float = 0.0
     stops: int = 0
     stop_armed: bool = False   # True once moving again: next standstill is a stop
+
+    # Simulator caches (navigation and braking capacity for the current
+    # street); rebuilt by the simulator when stale
+    nav_cache: object | None = field(default=None, repr=False, compare=False)
+    decel_cache: tuple | None = field(default=None, repr=False, compare=False)
 
     # Simulation bookkeeping
     distance_traveled: float = 0.0   # meters since spawn

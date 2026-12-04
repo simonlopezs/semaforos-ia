@@ -2,6 +2,49 @@
 
 Herramienta IA para semáforos.
 
+## Simulador
+
+Microsimulación de tránsito urbano para entrenar y evaluar el control de
+semáforos. Grilla de cuadras con pistas por sentido, pistas de viraje,
+controladores por cruce (etapas, amarillo, todo rojo, flecha protegida),
+conductores con el modelo ACC (IDM + CAH), cambios de pista MOBIL, caja del
+cruce con conflictos y preferencia de paso, demanda por hora del día con
+matriz origen-destino, y medidas de ingeniería de tránsito.
+
+```bash
+uv pip install --python .venv/bin/python pygame-ce pytest
+.venv/bin/python run_simulation.py --traffic 1.0 --profile weekday --start-hour 7
+.venv/bin/python run_simulation.py --lanes 2 --arrows       # 2 pistas + flecha izquierda
+.venv/bin/python -m pytest -q -p no:asyncio tests
+```
+
+`--traffic 1.0` = hora punta al ~90 % de la capacidad de la grilla 4×4 de
+una pista (~4.700 veh/h); sobre ~1.15 se satura.
+
+### API para un optimizador
+
+```python
+from src.simulation.parallel import EnvSpec, VecSim, build_sim, run_many
+
+sim = build_sim(EnvSpec(seed=1, external_control=True, config={"traffic_level": 1.0}))
+ids = sim.signalised_ids               # cruces en orden fijo (por posición)
+sim.request_stage(ids[0], 1)           # pedir etapa; respeta verde mínimo, amarillo y todo rojo
+sim.step(5.0)                          # avanzar 5 s (pasos fijos de 0,1 s)
+sim.observe(ids[0])                    # etapa, tiempo en ella; por acceso: cola, llegando, desborde
+sim.metrics.window()                   # demora, detenciones, viajes, espera de entrada… desde la última llamada
+
+# Muchas simulaciones a la vez, una por núcleo, en lock-step:
+with VecSim([EnvSpec(seed=i, external_control=True) for i in range(14)]) as vec:
+    out = vec.step(5.0, actions)       # actions[env][k] = etapa para ids[k] (o None)
+```
+
+Mismo `EnvSpec` ⇒ mismos números en cualquier proceso (tests/test_parallel.py).
+
+Módulos: `simulator.py` (motor), `car_following.py` (ACC), `right_of_way.py`
+(caja del cruce), `movements.py` (geometría de virajes), `demand.py`,
+`metrics.py`, `parallel.py`, `models/` (calle, pista, vehículo, conductor,
+controlador), `cities/grid_city.py`.
+
 ## Stack
 
 - **Backend:** FastAPI (Python 3.11)

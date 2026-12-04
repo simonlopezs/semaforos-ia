@@ -139,8 +139,12 @@ class Street:
 
     @property
     def effective_max_speed_ms(self) -> float:
-        """Actual achievable top speed considering pavement."""
-        return self.max_speed_ms * self.speed_factor
+        """Actual achievable top speed considering pavement (cached: hot path)."""
+        key = (self.max_speed_kmh, self.pavement_condition)
+        cached = self.__dict__.get("_vmax")
+        if cached is None or cached[0] != key:
+            cached = self.__dict__["_vmax"] = (key, self.max_speed_ms * self.speed_factor)
+        return cached[1]
 
     @property
     def effective_max_speed_kmh(self) -> float:
@@ -277,10 +281,23 @@ class Street:
 
     def pose(self, forward: bool, lane_pos: float) -> tuple[Point2D, float]:
         """Centre-line point and travel heading at `lane_pos` m from the lane entry."""
-        L = self.length
-        d = max(0.0, min(L, lane_pos if forward else L - lane_pos))
-        point, heading = self.point_at_distance(d)
-        return point, (heading if forward else (heading + 180.0) % 360.0)
+        segs, lengths, starts, bearings, L = self._geometry()
+        d = lane_pos if forward else L - lane_pos
+        if d < 0.0:
+            d = 0.0
+        elif d > L:
+            d = L
+        if not segs:
+            return self.nodes[-1], 0.0
+        i = len(segs) - 1
+        while i > 0 and d < starts[i]:
+            i -= 1
+        seg_len = lengths[i]
+        t = (d - starts[i]) / seg_len if seg_len > 0 else 0.0
+        if t > 1.0:
+            t = 1.0
+        heading = bearings[i]
+        return segs[i].point_at(t), (heading if forward else (heading + 180.0) % 360.0)
 
     # ---------------------------------------------------------------------------
     # Geometry helpers

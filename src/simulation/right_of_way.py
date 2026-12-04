@@ -194,7 +194,7 @@ class RightOfWay:
         deadlock = v.yield_wait > YIELD_DEADLOCK_S
 
         # 2. Approaching vehicles with right of way, arriving within our gap
-        t_c = v.driver.critical_gap(mv.turn.value)
+        t_c = v.driver.critical_gap(mv.turn_name)
         box_half = self.city.intersections[iid].stop_line_distance
         for ap_street, fwd, lane in self._approaches.get(iid, ()):
             if ap_street.id == mv.from_street_id:
@@ -217,7 +217,7 @@ class RightOfWay:
             fm = self._movement(iid, ap_street, f_next)
             if not self._conflict(mv, fm):
                 continue
-            f_signal = self._signal_for(iid, ap_street.id, fm.turn.value)
+            f_signal = self._signal_for(iid, ap_street.id, fm.turn_name)
             if f_signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED) and (
                 f.yellow_decision is not True
             ):
@@ -229,7 +229,7 @@ class RightOfWay:
                     continue  # held at its line: no threat
                 if deadlock and not (
                     f.yield_wait > YIELD_DEADLOCK_S
-                    and (f.yield_wait, v.id) > (v.yield_wait, f.id)
+                    and (f.yield_wait, v.serial) > (v.yield_wait, f.serial)
                 ):
                     # Breaking a deadlock: ignore stopped vehicles, except
                     # another deadlocked one that has waited longer (so only

@@ -141,7 +141,6 @@ class Simulator(RightOfWay):
         # correct car-following model this should stay ~0.
         self.overlap_corrections: int = 0
 
-        self._decel_cache: dict[tuple, float] = {}
         self._init_right_of_way()
         self.metrics = TrafficMetrics(self)
         # (street, direction, lane) → vehicles waiting to merge into it
@@ -221,14 +220,16 @@ class Simulator(RightOfWay):
         """Ask an intersection to give green to `stage` as soon as it safely can."""
         self.city.signal_controllers[intersection_id].request_stage(stage)
 
-    def observe(self, intersection_id: str) -> dict:
+    def observe(self, intersection_id: str, queues: dict | None = None) -> dict:
         """
         What an agent controlling `intersection_id` sees now: the signal
         state and, per incoming approach (ordered by heading, so the order
-        is stable), queue, vehicles approaching, arrivals so far.
+        is stable), queue, vehicles approaching, arrivals so far. Pass
+        `queues` (metrics.queues()) when observing several intersections.
         """
         ctrl = self.city.signal_controllers.get(intersection_id)
-        queues = self.metrics.queues()
+        if queues is None:
+            queues = self.metrics.queues()
         approaches = []
         for street, fwd, lane in self._approaches.get(intersection_id, ()):
             if lane:
@@ -254,6 +255,19 @@ class Simulator(RightOfWay):
             "time_in_interval": ctrl.time_in_interval if ctrl else 0.0,
             "approaches": approaches,
         }
+
+    @property
+    def signalised_ids(self) -> list[str]:
+        """Signalised intersections in a fixed order (by position), the same
+        in every process: ids are random, positions are not."""
+        cached = self.__dict__.get("_signalised_ids")
+        if cached is None:
+            pos = self.city.intersections
+            cached = self.__dict__["_signalised_ids"] = sorted(
+                self.city.signal_controllers,
+                key=lambda i: (round(pos[i].position.x, 3), round(pos[i].position.y, 3)),
+            )
+        return cached
 
     @property
     def clock_hour(self) -> float:
@@ -481,8 +495,9 @@ class Simulator(RightOfWay):
             return "blocked"  # no room here right now
 
         vehicle.state = VehicleState.ACCELERATING
-        self.city.add_vehicle(vehicle)
         self.total_spawned += 1
+        vehicle.serial = self.total_spawned
+        self.city.add_vehicle(vehicle)
         return "ok"
 
     # ------------------------------------------------------------------
@@ -501,15 +516,45 @@ class Simulator(RightOfWay):
         return lanes
 
     def _max_physical_decel(self, v: Vehicle, street: Street) -> float:
-        # Cached per (vehicle, pavement, weather): it is asked every tick.
-        key = (v.id, street.pavement_condition, self.config.weather)
-        val = self._decel_cache.get(key)
-        if val is None:
-            mu = compute_effective_friction(
-                self.config.weather, street.pavement_condition, v.mass
-            )
-            val = self._decel_cache[key] = min(mu * G, v.emergency_deceleration)
+        # Asked several times per tick: cached on the vehicle per
+        # (pavement, weather), which only change between streets.
+        key = (street.pavement_condition, self.config.weather)
+        c = v.decel_cache
+        if c is not None and c[0] == key:
+            return c[1]
+        mu = compute_effective_friction(self.config.weather, street.pavement_condition, v.mass)
+        val = min(mu * G, v.emergency_deceleration)
+        v.decel_cache = (key, val)
         return val
+
+    def _nav(self, v: Vehicle, street: Street) -> tuple:
+        """
+        Route-derived facts for `v` on `street`, which only change when it
+        changes street or route: (exit intersection, next street, movement,
+        lanes allowed on the next street, lanes allowed on this one).
+        """
+        route: Route | None = v.planned_route  # type: ignore[assignment]
+        key = (
+            street.id, v.forward,
+            (route.current_index, id(route.intersection_ids), route.on_final_street)
+            if route else None,
+        )
+        c = v.nav_cache
+        if c is not None and c[0] == key:
+            return c[1]
+        target_iid = street.exit_intersection(v.forward)
+        next_street = (
+            self._next_street(v, target_iid) if route and not route.on_final_street else None
+        )
+        mv = self._movement(target_iid, street, next_street) if next_street is not None else None
+        exit_lanes = None
+        if next_street is not None:
+            exit_fwd = next_street.direction_from(target_iid)
+            if exit_fwd is not None:
+                exit_lanes = (exit_fwd, self._lane_candidates(v, next_street, exit_fwd))
+        nav = (target_iid, next_street, mv, exit_lanes, self._lane_candidates(v, street, v.forward))
+        v.nav_cache = (key, nav)
+        return nav
 
     def _next_street(self, v: Vehicle, iid: str) -> Street | None:
         """The street the vehicle will take after intersection `iid`, per its route."""
@@ -534,7 +579,7 @@ class Simulator(RightOfWay):
         nxt = self._next_street(v, iid)
         if nxt is None:
             return None
-        return self._movement(iid, street, nxt).turn.value
+        return self._movement(iid, street, nxt).turn_name
 
     def _lane_candidates(self, v: Vehicle, street: Street, forward: bool) -> list[int]:
         """Lanes allowed for the vehicle's next turn on `street` (all if none fits)."""
@@ -572,18 +617,19 @@ class Simulator(RightOfWay):
         return False
 
     def _rearmost_on_entry(
-        self, v: Vehicle, street: Street, from_iid: str, lanes: Lanes
+        self, street: Street, exit_lanes: tuple[bool, list[int]] | None, lanes: Lanes
     ) -> tuple[float, float, float] | None:
         """
-        Of the lanes of `street` that `v` could enter from `from_iid`, the one
-        with most room: position of the rear of its last vehicle (m from the
-        entry), its speed and acceleration. None if one of them is empty.
+        Of the lanes of `street` the vehicle could enter (`exit_lanes` =
+        direction and candidate lanes, from _nav), the one with most room:
+        position of the rear of its last vehicle (m from the entry), its
+        speed and acceleration. None if one of them is empty.
         """
-        forward = street.direction_from(from_iid)
-        if forward is None:
+        if exit_lanes is None:
             return None
+        forward, cands = exit_lanes
         best: tuple[float, float, float] | None = None
-        for lane in self._lane_candidates(v, street, forward):
+        for lane in cands:
             vehs = lanes.get((street.id, forward, lane))
             if not vehs:
                 return None
@@ -673,17 +719,11 @@ class Simulator(RightOfWay):
                     obstacles.append((gap, r.speed, r.acceleration))
 
             # Where the route goes after this street, and with which turn
-            next_street = None
-            if route and not route.on_final_street:
-                next_street = self._next_street(v, target_iid)
-            mv: Movement | None = (
-                self._movement(target_iid, street, next_street)
-                if next_street is not None else None
-            )
+            _, next_street, mv, exit_lanes, _ = self._nav(v, street)
 
             # --- 2. Signal at the stop line ---
             must_stop_for_light = False
-            signal = self._signal_for(target_iid, street.id, mv.turn.value if mv else None)
+            signal = self._signal_for(target_iid, street.id, mv.turn_name if mv else None)
             if signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED):
                 # A vehicle that committed on yellow clears on early red
                 # (that is what the all-red interval is for).
@@ -699,7 +739,7 @@ class Simulator(RightOfWay):
             # --- 3. Exit street blocked: don't enter the intersection ---
             must_stop_congestion = False
             if next_street is not None and not must_stop_for_light and dist_to_line > -0.1:
-                rear = self._rearmost_on_entry(v, next_street, target_iid, lanes)
+                rear = self._rearmost_on_entry(next_street, exit_lanes, lanes)
                 if rear is not None:
                     room, rear_speed, rear_acc = rear
                     if dist_to_end + room < LOOKAHEAD_M:
@@ -762,7 +802,7 @@ class Simulator(RightOfWay):
                 mv is not None
                 and v.box_intersection_id != target_iid
                 and dist_to_line > -0.1
-                and not street.lane(v.forward, v.current_lane_index).allows(mv.turn.value)
+                and not street.lane(v.forward, v.current_lane_index).allows(mv.turn_name)
             )
             if wrong_lane and v.speed < 0.5 and dist_to_line < 5.0:
                 v.lane_stuck_s += dt
@@ -770,8 +810,8 @@ class Simulator(RightOfWay):
                     v, street, target_iid
                 ):
                     v.lane_stuck_s = 0.0
-                    next_street = self._next_street(v, target_iid)
-                    mv = self._movement(target_iid, street, next_street) if next_street else None
+                    v.nav_cache = None
+                    _, next_street, mv, exit_lanes, _ = self._nav(v, street)
                     wrong_lane = False
             else:
                 v.lane_stuck_s = 0.0
@@ -858,7 +898,7 @@ class Simulator(RightOfWay):
                 if L - v.lane_pos < stop_margin:
                     v.box_intersection_id = target_iid
                     v.box_movement = mv
-                    self.metrics.on_enter_box(target_iid, street.id, mv.turn.value)
+                    self.metrics.on_enter_box(target_iid, street.id, mv.turn_name)
 
             # --- State label ---
             if v.speed < 0.1:
@@ -941,7 +981,7 @@ class Simulator(RightOfWay):
                 dist_to_line = street.length - v.lane_pos - stop_margin
                 if dist_to_line < -0.1:
                     continue
-                allowed = self._lane_candidates(v, street, forward)
+                allowed = self._nav(v, street)[4]
                 mandatory = lane not in allowed
                 if mandatory:
                     target = min(allowed, key=lambda i: abs(i - lane))
@@ -978,7 +1018,7 @@ class Simulator(RightOfWay):
             fwd = nxt.direction_from(iid) if nxt else None
             if nxt is None or fwd is None:
                 continue
-            if not lane.allows(self._movement(iid, street, nxt).turn.value):
+            if not lane.allows(self._movement(iid, street, nxt).turn_name):
                 continue
             far = nxt.exit_intersection(fwd)
             r = self.router.find_route(far, dest_node)
@@ -1238,9 +1278,6 @@ class Simulator(RightOfWay):
                 to_remove.append(v.id)
 
         self.aborted_trips += len(to_remove)
-        if len(self._decel_cache) > 20 * max(1, len(self.city.vehicles)):
-            alive = self.city.vehicles
-            self._decel_cache = {k: x for k, x in self._decel_cache.items() if k[0] in alive}
         for vid in to_remove:
             self.city.remove_vehicle(vid)
             self.total_despawned += 1
