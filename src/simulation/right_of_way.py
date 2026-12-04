@@ -93,6 +93,11 @@ class RightOfWay:
             )
         return m
 
+    def _exit_lanes(self, mv: Movement) -> int:
+        st = self.city.streets[mv.to_street_id]
+        fwd = st.direction_from(mv.intersection_id)
+        return st.lanes_in(fwd) if fwd is not None else 0
+
     def _conflict(self, a: Movement, b: Movement) -> bool:
         key = (a, b)
         c = self._conflicts.get(key)
@@ -168,13 +173,21 @@ class RightOfWay:
         my_signal: TrafficLightState | None,
         occupancy: Occupancy,
         lanes: Lanes,
-    ) -> str | None:
-        """Why `v` must wait at its stop line: "box", "priority" or None."""
+    ) -> tuple[str, Vehicle | None] | None:
+        """
+        Why `v` must wait at its stop line: ("box", None), ("priority", the
+        vehicle it yields to) or None.
+        """
         iid = mv.intersection_id
-        # 1. Someone inside the box on a crossing path: wait for them to clear.
+        # 1. Someone inside the box on a crossing path, or merging into our
+        #    single-lane exit from another approach: wait for them to clear.
+        #    (Several exit lanes: each lands in its own lane.)
+        single_exit = self._exit_lanes(mv) < 2
         for o, om in occupancy.get(iid, ()):
-            if o is not v and om.to_street_id != mv.to_street_id and self._conflict(mv, om):
-                return "box"
+            if o is v or not self._conflict(mv, om):
+                continue
+            if om.to_street_id != mv.to_street_id or single_exit:
+                return "box", None
         # After a long wait (e.g. four drivers each yielding to the one on
         # their right) stop deferring to *stopped* vehicles; moving
         # traffic is still respected.
@@ -233,5 +246,5 @@ class RightOfWay:
                 a = max(0.5, f.max_acceleration * f.driver.acceleration_usage)
                 t_arrive = f.startup_timer + (2.0 * max(f_dist, 0.5) / a) ** 0.5
             if t_arrive < t_c:
-                return "priority"
+                return "priority", f
         return None

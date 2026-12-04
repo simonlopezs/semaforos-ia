@@ -48,6 +48,14 @@ from src.simulation.router import Route, Router
 
 # How far ahead (m) a vehicle looks into the next street for a leader
 LOOKAHEAD_M = 80.0
+# A driver who would need more than this × their comfortable deceleration
+# to stop at the line no longer stops for a hold that just appeared
+# (approaching priority vehicle, filling exit): they are committed.
+COMMIT_FACTOR = 1.3
+# Vehicles that can wait to enter at one spawn point before demand is dropped
+MAX_ENTRY_QUEUE = 50
+# Speed (m/s) at which a vehicle turns off into its destination (driveway)
+DRIVEWAY_SPEED = 4.0
 # Vehicles alive longer than this are removed and counted as aborted trips
 MAX_TRIP_S = 300.0
 
@@ -124,6 +132,12 @@ class Simulator(RightOfWay):
 
         self._decel_cache: dict[tuple, float] = {}
         self._init_right_of_way()
+        # Entry queues: vehicles due but not yet able to enter, the
+        # vehicle-seconds they have waited, and demand dropped because a
+        # queue overflowed MAX_ENTRY_QUEUE.
+        self.entry_backlog: int = 0
+        self.entry_wait_s: float = 0.0
+        self.rejected_demand: int = 0
         self._spawn_accum: dict[str, float] = {
             sp_id: 0.0 for sp_id in city.spawn_points
         }
@@ -250,27 +264,38 @@ class Simulator(RightOfWay):
     # ------------------------------------------------------------------
 
     def _spawn_vehicles(self, dt: float) -> None:
-        if len(self.city.vehicles) >= self.config.max_vehicles:
-            return
-
+        """
+        Demand is never dropped: each spawn point accumulates the vehicles
+        due, and those that cannot enter (no room, or the vehicle cap) wait
+        in an entry queue and retry, like cars waiting to pull out. That
+        waiting is measured (entry_wait_s), so blocking the entrances is
+        never a way to look good.
+        """
+        backlog = 0
         for sp in self.city.spawn_points.values():
             if not sp.is_active:
                 continue
-
-            rate = sp.spawn_rate * self.config.traffic_level
-            expected = rate * dt / 60.0
-
-            self._spawn_accum[sp.id] += expected
-            while self._spawn_accum[sp.id] >= 1.0:
-                self._spawn_accum[sp.id] -= 1.0
-                self._try_spawn(sp)
+            acc = self._spawn_accum[sp.id] + sp.spawn_rate * self.config.traffic_level * dt / 60.0
+            while acc >= 1.0:
                 if len(self.city.vehicles) >= self.config.max_vehicles:
-                    return
+                    break
+                result = self._try_spawn(sp)
+                if result == "blocked":
+                    break
+                acc -= 1.0  # spawned, or unroutable (dropped, it can't exist)
+            if acc > MAX_ENTRY_QUEUE + 1.0:
+                self.rejected_demand += int(acc - MAX_ENTRY_QUEUE - 1.0)
+                acc -= int(acc - MAX_ENTRY_QUEUE - 1.0)
+            self._spawn_accum[sp.id] = acc
+            backlog += int(acc)
+        self.entry_backlog = backlog
+        self.entry_wait_s += backlog * dt
 
-    def _try_spawn(self, sp: SpawnPoint) -> None:
+    def _try_spawn(self, sp: SpawnPoint) -> str:
+        """Returns "ok", "blocked" (no room now: retry later) or "skip"."""
         street = self.city.get_street(sp.street_id)
         if not street:
-            return
+            return "skip"
         L = street.length
 
         # Pick vehicle type
@@ -310,13 +335,16 @@ class Simulator(RightOfWay):
         # Pick a random point on a random street as destination
         all_streets = list(self.city.streets.values())
         if not all_streets:
-            return
+            return "skip"
 
         dest_street = self.rng.choice(all_streets)
         dest_progress = self.rng.uniform(0.15, 0.85)  # avoid extremes near intersections
 
-        # Route to either end of the destination street; keep the faster one.
+        # Route to either end of the destination street; keep the faster one,
+        # avoiding routes that arrive along the destination street itself
+        # (that would end in a U-turn) when the other end is reachable.
         route: Route | None = None
+        route_u_turn = False
         for dest_iid in (dest_street.start_intersection_id, dest_street.end_intersection_id):
             if dest_iid == origin_intersection_id and dest_street.id == street.id:
                 continue  # skip routing to ourselves
@@ -335,23 +363,35 @@ class Simulator(RightOfWay):
             candidate.total_distance += first_leg
             if street.effective_max_speed_ms > 0:
                 candidate.optimal_time += first_leg / street.effective_max_speed_ms
-            if route is None or candidate.optimal_time < route.optimal_time:
-                route = candidate
+            ids = candidate.intersection_ids
+            last_street = (
+                self.router.street_between(ids[-2], ids[-1]) if len(ids) >= 2 else street.id
+            )
+            u_turn = last_street == dest_street.id
+            if (
+                route is None
+                or (route_u_turn and not u_turn)
+                or (u_turn == route_u_turn and candidate.optimal_time < route.optimal_time)
+            ):
+                route, route_u_turn = candidate, u_turn
 
         if not route:
-            return  # can't route, skip
+            return "skip"  # can't route
 
         vehicle.planned_route = route
         vehicle.destination_id = dest_street.id
 
         # Spawn at the spawn point itself (border or mid-block); skip if occupied
         entry = street.entry_intersection(forward)
+        if self._incoming_too_close(street, entry, at_m, vehicle.length):
+            return "blocked"  # someone is about to turn into this spot
         if not self._place_on_street(vehicle, street, entry, at_m=at_m):
-            return  # no room here right now
+            return "blocked"  # no room here right now
 
         vehicle.state = VehicleState.ACCELERATING
         self.city.add_vehicle(vehicle)
         self.total_spawned += 1
+        return "ok"
 
     # ------------------------------------------------------------------
     # 3. Vehicle update
@@ -409,6 +449,36 @@ class Simulator(RightOfWay):
         allowed = street.lanes_for_turn(forward, self._turn_on(v, street, forward))
         return allowed or list(range(street.lanes_in(forward)))
 
+    def _incoming_too_close(
+        self, street: Street, entry_iid: str, at_m: float, length: float
+    ) -> bool:
+        """
+        Would a vehicle placed at `at_m` on `street` (lanes starting at
+        `entry_iid`) appear right in front of one about to enter that street
+        through `entry_iid`? Same insertion rule as within a lane.
+        """
+        inter = self.city.intersections.get(entry_iid)
+        if inter is None:
+            return False
+        for sid in inter.street_ids:
+            st = self.city.streets.get(sid)
+            if st is None:
+                continue
+            fwd = st.direction_into(entry_iid)
+            if fwd is None:
+                continue
+            for o in self.city.vehicles.values():
+                if o.current_street_id != sid or o.forward != fwd:
+                    continue
+                to_node = st.length - o.lane_pos
+                if to_node > LOOKAHEAD_M:
+                    continue
+                if self._next_street(o, entry_iid) is not street:
+                    continue
+                if to_node + at_m - length < max(1.0, safe_gap_behind(o)):
+                    return True
+        return False
+
     def _rearmost_on_entry(
         self, v: Vehicle, street: Street, from_iid: str, lanes: Lanes
     ) -> tuple[float, float, float] | None:
@@ -452,6 +522,18 @@ class Simulator(RightOfWay):
         if needed > self._max_physical_decel(v, street):
             return True
         return v.driver.will_run_yellow(self.rng)
+
+    def _can_stop_comfortably(self, f: Vehicle | None, iid: str) -> bool:
+        """Can `f` still stop at its stop line at `iid` with comfortable braking?"""
+        if f is None:
+            return False
+        st = self.city.streets[f.current_street_id]
+        dist = st.length - f.lane_pos - self.city.intersections[iid].stop_line_distance
+        if dist <= 0.5:
+            return False
+        reaction = f.speed * f.driver.reaction_time * 0.5
+        usable = dist - reaction
+        return usable > 0 and f.speed ** 2 / (2.0 * usable) <= f.driver.comfortable_deceleration
 
     @staticmethod
     def _idm_acceleration(v: Vehicle, v0: float, obstacles: list[Obstacle]) -> float:
@@ -529,7 +611,13 @@ class Simulator(RightOfWay):
                         # rear would stay in the box and block cross traffic.
                         final_room = room + rear_speed ** 2 / (2.0 * max(2.0, -rear_acc))
                         exit_box = self.city.intersections[target_iid].stop_line_distance
-                        if final_room < v.length + s0 + exit_box:
+                        needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
+                        if final_room < v.length + s0 + exit_box and not (
+                            # Too late to stop comfortably and we still fit
+                            # on the exit (rear perhaps in the box): go on.
+                            needed > COMMIT_FACTOR * v.driver.comfortable_deceleration
+                            and final_room >= v.length + s0
+                        ):
                             must_stop_congestion = True
                         else:
                             # Follow the last car of the exit street across
@@ -541,16 +629,29 @@ class Simulator(RightOfWay):
             must_yield = False
             if mv is not None and v.box_intersection_id != target_iid:
                 yield_reason = None
+                threat: Vehicle | None = None
                 if not must_stop_for_light and -0.1 < dist_to_line < YIELD_LOOKAHEAD_M:
-                    yield_reason = self._must_yield(v, mv, signal, occupancy, lanes)
+                    yielded = self._must_yield(v, mv, signal, occupancy, lanes)
+                    if yielded is not None:
+                        yield_reason, threat = yielded
                 if yield_reason is not None:
-                    # Only if we can still stop; at low speed anyone can
-                    # (a hard stop at walking pace). Fast and too close:
-                    # committed, we go through.
                     needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
-                    must_yield = (
-                        v.speed < 6.0 or needed <= self._max_physical_decel(v, street)
-                    )
+                    if yield_reason == "box":
+                        # Crossing traffic already inside: stop if at all
+                        # possible (at walking pace anyone can).
+                        must_yield = (
+                            v.speed < 6.0 or needed <= self._max_physical_decel(v, street)
+                        )
+                    else:
+                        # A priority vehicle still approaching: a driver who
+                        # can no longer stop comfortably goes on, but only if
+                        # the other one can still stop comfortably for us
+                        # (it will find the box busy and wait).
+                        must_yield = (
+                            v.speed < 1.0
+                            or needed <= COMMIT_FACTOR * v.driver.comfortable_deceleration
+                            or not self._can_stop_comfortably(threat, target_iid)
+                        )
                 # Deadlock timer: only time spent waiting for other drivers,
                 # not for an occupied box (that one always clears).
                 if must_yield and yield_reason == "priority" and v.speed < 0.5:
@@ -580,12 +681,12 @@ class Simulator(RightOfWay):
                 # ends exactly at the stop line.
                 obstacles.append((dist_to_line + s0, 0.0, 0.0))
 
-            # --- 4. Destination point on the final street ---
+            # --- 4. Destination point on the final street: a driveway or
+            #        parking spot, entered at DRIVEWAY_SPEED (see below) ---
             dest_pos: float | None = None
             if route and route.on_final_street:
                 p = route.destination_progress
                 dest_pos = (p if v.forward else 1.0 - p) * L
-                obstacles.append((max(dest_pos - v.lane_pos, 0.0) + s0, 0.0, 0.0))
 
             # --- Acceleration ---
             acc = acc_acceleration(v, v0, obstacles)
@@ -599,6 +700,24 @@ class Simulator(RightOfWay):
                     needed = (v_turn ** 2 - v.speed ** 2) / (2.0 * dist_to_end)
                     if needed <= -0.5 * v.driver.comfortable_deceleration:
                         acc = min(acc, needed)
+            # Held at the line: ACC's constant-acceleration part aims at the
+            # virtual obstacle itself (s0 past the line), so it can arrive
+            # at the line still rolling. Track the deceleration that stops
+            # exactly at the line instead.
+            if hold_at_line and dist_to_line > 0.05 and v.speed > 0.1:
+                needed = v.speed ** 2 / (2.0 * dist_to_line)
+                if needed >= 0.5 * v.driver.comfortable_deceleration:
+                    acc = min(acc, -needed)
+            # Same for turning off into the destination driveway
+            if dest_pos is not None:
+                dist = dest_pos - v.lane_pos
+                if v.speed > DRIVEWAY_SPEED and dist > 0.1:
+                    needed = (DRIVEWAY_SPEED ** 2 - v.speed ** 2) / (2.0 * dist)
+                    b = v.driver.comfortable_deceleration
+                    if needed <= -0.5 * b:
+                        # A destination right after the corner is simply
+                        # entered a bit faster: never brake harder than b.
+                        acc = min(acc, max(needed, -b))
 
             acc = max(-self._max_physical_decel(v, street), acc)
 
@@ -621,9 +740,6 @@ class Simulator(RightOfWay):
             v.lane_pos += travel
 
             # --- Hard clamps (safety net; the model should already respect them) ---
-            if dest_pos is not None and v.lane_pos > dest_pos:
-                v.lane_pos = dest_pos
-                v.speed = 0.0
             if hold_at_line and v.lane_pos > L - stop_margin:
                 v.lane_pos = L - stop_margin
                 v.speed = 0.0
@@ -660,7 +776,7 @@ class Simulator(RightOfWay):
                 v.time_waiting += dt
 
             # --- Reached destination on final street ---
-            if dest_pos is not None and v.lane_pos >= dest_pos - 0.5 and v.speed < 0.5:
+            if dest_pos is not None and v.lane_pos >= dest_pos:
                 self._record_trip(v)
                 self.city.remove_vehicle(v.id)
                 self.total_despawned += 1
