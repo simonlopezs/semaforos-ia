@@ -23,13 +23,14 @@ Coordinate system: origin at bottom-left corner, meters.
 """
 from __future__ import annotations
 
-from src.simulation.enums import PavementCondition, TrafficLightState, VehicleType
+from src.simulation.enums import PavementCondition, VehicleType
 from src.simulation.models.city import City, CityBounds
 from src.simulation.models.geometry import Point2D
 from src.simulation.models.intersection import Intersection
 from src.simulation.models.spawn_point import SpawnPoint, DespawnPoint, SpawnKind
 from src.simulation.models.street import Street
-from src.simulation.models.traffic_light import TrafficLight, standard_phases
+from src.simulation.models.signal_controller import SignalController, Stage
+from src.simulation.models.traffic_light import TrafficLight
 
 
 def build_grid_city(
@@ -40,6 +41,7 @@ def build_grid_city(
     green_ns: float = 30.0,         # green duration for N-S traffic
     green_ew: float = 30.0,         # green duration for E-W traffic
     yellow: float = 4.0,
+    all_red: float = 2.0,
     spawn_rate: float = 8.0,        # vehicles / minute per spawn point
 ) -> City:
     """
@@ -82,6 +84,11 @@ def build_grid_city(
     # 2. Create streets
     # ------------------------------------------------------------------
 
+    # Handles to wire signal approaches: h[(col,row)] = street from node
+    # (col,row) to (col+1,row); v[(col,row)] = street from (col,row) to (col,row+1)
+    h: dict[tuple[int, int], Street] = {}
+    v: dict[tuple[int, int], Street] = {}
+
     # Horizontal streets (West→East) — one per row, spanning each block
     for row in range(rows + 1):
         for col in range(cols):
@@ -100,6 +107,7 @@ def build_grid_city(
                 zone="urban_grid",
             )
             city.add_street(street)
+            h[(col, row)] = street
             west_node.add_street(street.id)
             east_node.add_street(street.id)
 
@@ -121,55 +129,44 @@ def build_grid_city(
                 zone="urban_grid",
             )
             city.add_street(street)
+            v[(col, row)] = street
             south_node.add_street(street.id)
             north_node.add_street(street.id)
 
     # ------------------------------------------------------------------
-    # 3. Add traffic lights at interior intersections
-    #    Each interior node gets 4 lights (one per approach).
-    #    N-S approaches: green_ns first; E-W approaches offset by green_ns+yellow.
+    # 3. Signals at interior intersections
+    #    One controller per node with two stages (N-S, E-W) and one signal
+    #    head per approach. Each head knows the street it governs.
     # ------------------------------------------------------------------
-    red_ns = green_ew + yellow          # red for N-S = green+yellow of E-W
-    red_ew = green_ns + yellow          # red for E-W = green+yellow of N-S
-
     for col in range(1, cols):
         for row in range(1, rows):
             node = nodes[col][row]
-            offset_ew = green_ns + yellow  # E-W lights start after N-S green+yellow
+            from_south = v[(col, row - 1)]   # vehicles heading north (90°)
+            from_north = v[(col, row)]       # heading south (270°)
+            from_west = h[(col - 1, row)]    # heading east (0°)
+            from_east = h[(col, row)]        # heading west (180°)
 
-            # N-S approaches (bearings ≈ 90° northbound / 270° southbound)
-            for bearing_deg, label in [(90.0, "northbound"), (270.0, "southbound")]:
-                light = TrafficLight(
+            for street, bearing in (
+                (from_south, 90.0), (from_north, 270.0),
+                (from_west, 0.0), (from_east, 180.0),
+            ):
+                city.add_traffic_light(TrafficLight(
                     position=node.position,
-                    orientation_deg=bearing_deg,
+                    orientation_deg=bearing,
                     intersection_id=node.id,
-                    phases=standard_phases(
-                        green_duration=green_ns,
-                        yellow_duration=yellow,
-                        red_duration=red_ns,
-                    ),
-                    phase_offset=0.0,
-                )
-                city.add_traffic_light(light)
+                    controlled_street_id=street.id,
+                ))
 
-            # E-W approaches (bearings ≈ 0° eastbound / 180° westbound)
-            for bearing_deg, label in [(0.0, "eastbound"), (180.0, "westbound")]:
-                light = TrafficLight(
-                    position=node.position,
-                    orientation_deg=bearing_deg,
-                    intersection_id=node.id,
-                    phases=standard_phases(
-                        green_duration=green_ew,
-                        yellow_duration=yellow,
-                        red_duration=red_ew,
-                    ),
-                    phase_offset=offset_ew,
-                )
-                city.add_traffic_light(light)
-
-            # Apply offsets so lights start at the right phase
-            for lid in node.traffic_light_ids:
-                city.traffic_lights[lid].apply_offset()
+            city.add_signal_controller(SignalController(
+                intersection_id=node.id,
+                stages=[
+                    Stage("NS", frozenset({from_south.id, from_north.id})),
+                    Stage("EW", frozenset({from_west.id, from_east.id})),
+                ],
+                fixed_green=[green_ns, green_ew],
+                yellow=yellow,
+                all_red=all_red,
+            ))
 
     # ------------------------------------------------------------------
     # 4. Spawn / Despawn points

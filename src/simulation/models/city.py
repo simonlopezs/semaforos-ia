@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from src.simulation.models.geometry import Point2D
 from src.simulation.models.street import Street
 from src.simulation.models.intersection import Intersection
+from src.simulation.models.signal_controller import SignalController
 from src.simulation.models.traffic_light import TrafficLight
 from src.simulation.models.vehicle import Vehicle
 from src.simulation.models.spawn_point import SpawnPoint, DespawnPoint
@@ -66,6 +67,8 @@ class City:
 
     # Traffic control
     traffic_lights: dict[str, TrafficLight] = field(default_factory=dict)
+    # One controller per signalised intersection, keyed by intersection ID
+    signal_controllers: dict[str, SignalController] = field(default_factory=dict)
 
     # Moving entities
     vehicles: dict[str, Vehicle] = field(default_factory=dict)
@@ -92,6 +95,10 @@ class City:
         if light.intersection_id and light.intersection_id in self.intersections:
             self.intersections[light.intersection_id].add_traffic_light(light.id)
         return light
+
+    def add_signal_controller(self, ctrl: SignalController) -> SignalController:
+        self.signal_controllers[ctrl.intersection_id] = ctrl
+        return ctrl
 
     def add_vehicle(self, vehicle: Vehicle) -> Vehicle:
         self.vehicles[vehicle.id] = vehicle
@@ -178,6 +185,7 @@ class City:
             "streets": len(self.streets),
             "intersections": len(self.intersections),
             "traffic_lights": len(self.traffic_lights),
+            "signal_controllers": len(self.signal_controllers),
             "vehicles": len(self.vehicles),
             "spawn_points": len(self.spawn_points),
             "despawn_points": len(self.despawn_points),

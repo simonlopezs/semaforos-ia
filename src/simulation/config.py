@@ -30,11 +30,10 @@ class SimulationConfig:
     time_scale: float = 1.0          # >1 = fast-forward
     fps: int = 60
 
-    # --- Physics defaults (used when vehicle spec isn't consulted yet) ---
-    default_acceleration: float = 2.5    # m/s²  comfortable accel
-    default_deceleration: float = 3.5    # m/s²  comfortable braking
+    # --- Geometry fallback ---
+    # Acceleration, braking and following gaps now come from each vehicle's
+    # spec and its driver (IDM); see Driver.time_headway / min_gap.
     stop_margin: float = 1.5             # meters before intersection center (stop line)
-    min_following_gap: float = 1.0       # meters bumper-to-bumper minimum
 
     # --- Rendering ---
     window_width: int = 1100

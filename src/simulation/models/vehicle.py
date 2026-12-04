@@ -143,6 +143,13 @@ class Vehicle:
     # Destination despawn point ID
     destination_id: str | None = None
 
+    # Per-street behaviour, sampled when entering a street
+    desired_speed_factor: float = 1.0   # × posted limit (driver compliance)
+    # Yellow-light decision, taken once per approach: None = undecided
+    yellow_decision: bool | None = None  # True = will go through
+    # Seconds left before reacting to a cleared way (start-up lost time)
+    startup_timer: float = 0.0
+
     # Simulation bookkeeping
     distance_traveled: float = 0.0   # meters since spawn
     time_alive: float = 0.0          # seconds since spawn

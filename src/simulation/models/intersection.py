@@ -3,10 +3,8 @@ Intersection model.
 
 An intersection is a node in the road graph where streets meet.
 It holds references to the streets that connect through it, and to the
-traffic lights that regulate movements at that node.
-
-Signal groups: a SignalGroup clusters the lights that are green at the
-same time (conflicting movements must never share a group).
+traffic lights (signal heads) at that node. Timing lives in the node's
+SignalController (City.signal_controllers), not here.
 """
 from __future__ import annotations
 
@@ -14,17 +12,6 @@ import uuid
 from dataclasses import dataclass, field
 
 from src.simulation.models.geometry import Point2D
-
-
-@dataclass
-class SignalGroup:
-    """
-    A set of traffic light IDs that display the same state simultaneously.
-    Used to model coordinated phases at complex intersections.
-    """
-    id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    name: str = ""                       # e.g. "NS_through", "EW_left_turn"
-    traffic_light_ids: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -37,7 +24,6 @@ class Intersection:
     position        : geometric center of the intersection box
     street_ids      : IDs of all streets that start or end here
     traffic_light_ids : IDs of all traffic lights at this intersection
-    signal_groups   : optional grouping of lights into coordinated phases
     stop_line_distance: how far back from center vehicles stop (meters)
     is_roundabout   : if True, yield-at-entry rules apply instead of signals
     has_stop_sign   : if True and no signals, vehicles yield in priority order
@@ -52,7 +38,6 @@ class Intersection:
 
     # Traffic control
     traffic_light_ids: list[str] = field(default_factory=list)
-    signal_groups: list[SignalGroup] = field(default_factory=list)
 
     # Geometry / rules
     stop_line_distance: float = 3.0    # meters from center to stop line
@@ -81,9 +66,6 @@ class Intersection:
     def add_traffic_light(self, light_id: str) -> None:
         if light_id not in self.traffic_light_ids:
             self.traffic_light_ids.append(light_id)
-
-    def add_signal_group(self, group: SignalGroup) -> None:
-        self.signal_groups.append(group)
 
     def __repr__(self) -> str:
         ctrl = "signalised" if self.is_signalised else (

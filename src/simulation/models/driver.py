@@ -192,6 +192,40 @@ class Driver:
             profile=profile,
         )
 
+    # --- Car-following parameters (Intelligent Driver Model) ---
+    # Derived from the personality attributes above so every driver trait
+    # has an effect on motion. Typical IDM urban values: T≈1.0–1.5 s,
+    # s0≈2 m, a≈1–2 m/s², b≈1.5–3 m/s².
+
+    @property
+    def time_headway(self) -> float:
+        """T (s): desired time gap to the vehicle ahead."""
+        return max(0.6, min(2.5, 1.2 * self.following_distance_factor))
+
+    @property
+    def min_gap(self) -> float:
+        """s0 (m): bumper-to-bumper gap kept when stopped in a queue."""
+        return 1.0 + self.following_distance_factor
+
+    @property
+    def acceleration_usage(self) -> float:
+        """Fraction of the vehicle's max acceleration this driver uses."""
+        return 0.45 + 0.45 * self.impulsivity
+
+    @property
+    def comfortable_deceleration(self) -> float:
+        """b (m/s²): braking the driver accepts without discomfort."""
+        return 2.0 + 1.5 * self.impulsivity
+
+    @property
+    def startup_delay(self) -> float:
+        """
+        Seconds a stopped driver in a queue needs to react when the way
+        clears. Shorter than `reaction_time` (a surprise-braking value): the
+        driver is already watching the vehicle ahead. Typical ~0.5–1.2 s.
+        """
+        return max(0.3, min(1.5, 0.45 * self.reaction_time * (1.5 - 0.5 * self.attention)))
+
     def effective_speed_limit(self, posted_limit_ms: float, rng: random.Random) -> float:
         """
         Return the speed this driver will actually target on a segment.

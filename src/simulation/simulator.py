@@ -2,79 +2,85 @@
 Core simulation engine.
 
 Responsibilities:
-  1. Advance traffic lights each tick.
-  2. Spawn vehicles at SpawnPoints with a route to a random DespawnPoint.
-  3. Move vehicles along streets at street speed.
-  4. Brake at red/yellow lights — vehicles queue behind each other with 1m gap.
-  5. Follow the planned route at each intersection.
-  6. Despawn vehicles when they reach their destination.
+  1. Step each intersection's SignalController and mirror its state onto
+     the signal heads (TrafficLight).
+  2. Spawn vehicles at SpawnPoints with a route to a random point.
+  3. Move vehicles with the Intelligent Driver Model (IDM): each vehicle
+     reacts to the most restrictive of its leader, a red/yellow stop line,
+     a blocked exit street and its destination.
+  4. Follow the planned route at each intersection.
+  5. Despawn vehicles when they reach their destination.
 """
 from __future__ import annotations
 
+import math
 import random
 
 from src.simulation.config import SimulationConfig
-from src.simulation.enums import VehicleState, VehicleType, TrafficLightState
+from src.simulation.enums import TrafficLightState, VehicleState, VehicleType
 from src.simulation.models.city import City
 from src.simulation.models.driver import Driver
-from src.simulation.models.geometry import Point2D
+from src.simulation.models.signal_controller import ControlMode, Interval
+from src.simulation.models.spawn_point import SpawnKind, SpawnPoint
 from src.simulation.models.street import Street
-from src.simulation.models.traffic_light import TrafficLight, TrafficLightPhase
-from src.simulation.models.vehicle import Vehicle, VEHICLE_SPECS
-from src.simulation.models.spawn_point import SpawnPoint, SpawnKind
-from src.simulation.physics import emergency_braking
-from src.simulation.router import Router, Route
+from src.simulation.models.traffic_light import TrafficLight
+from src.simulation.models.vehicle import VEHICLE_SPECS, Vehicle
+from src.simulation.physics import G, compute_effective_friction
+from src.simulation.router import Route, Router
+
+# IDM acceleration exponent (standard value)
+IDM_DELTA = 4.0
+# ACC 'coolness' c: 0 = pure IDM, 1 = pure CAH. 0.99 is the published value.
+ACC_COOLNESS = 0.99
+# How far ahead (m) a vehicle looks into the next street for a leader
+LOOKAHEAD_M = 80.0
+# Vehicles alive longer than this are removed and counted as aborted trips
+MAX_TRIP_S = 300.0
 
 
 # ---------------------------------------------------------------------------
-# Traffic-light randomisation helper
+# Turning
 # ---------------------------------------------------------------------------
 
-def randomize_traffic_lights(city: City, seed: int = 0) -> None:
+def heading_change(from_deg: float, to_deg: float) -> float:
+    """Absolute heading change in degrees, 0–180."""
+    return abs(((to_deg - from_deg + 180) % 360) - 180)
+
+
+def turn_speed(from_deg: float, to_deg: float) -> float:
+    """
+    Comfortable speed (m/s) to take a turn of the given heading change.
+    Straight on: no limit. Right angle ≈ 5.5 m/s (20 km/h), U-turn 3 m/s.
+    Roughly v = √(a_lat·R) with a_lat ≈ 2 m/s² and urban corner radii.
+    """
+    angle = heading_change(from_deg, to_deg)
+    if angle < 20.0:
+        return float("inf")
+    return max(3.0, 8.0 - 5.0 * angle / 180.0)
+
+
+def street_heading_from(street: Street, intersection_id: str) -> float:
+    """Heading of travel on `street` when leaving `intersection_id`."""
+    if street.start_intersection_id == intersection_id:
+        return street.bearing_deg
+    return (street.bearing_deg + 180.0) % 360.0
+
+
+# ---------------------------------------------------------------------------
+# Signal timing randomisation helper
+# ---------------------------------------------------------------------------
+
+def randomize_signal_timings(city: City, seed: int = 0) -> None:
+    """Give every fixed-time controller random greens (15–45 s) and yellow (3–5 s)."""
     rng = random.Random(seed)
-    by_intersection: dict[str, list[TrafficLight]] = {}
-    for light in city.traffic_lights.values():
-        by_intersection.setdefault(light.intersection_id, []).append(light)
-
-    for iid, lights in by_intersection.items():
-        green_ns = rng.uniform(15, 45)
-        green_ew = rng.uniform(15, 45)
-        yellow = rng.uniform(3, 5)
-        all_red = 2.0  # clearance interval — both directions red
-
-        # Full cycle sequence (shared by all lights at this intersection):
-        #   NS_GREEN → NS_YELLOW → ALL_RED → EW_GREEN → EW_YELLOW → ALL_RED
-        #
-        # NS sees: GREEN, YELLOW, RED,   RED,     RED,     RED
-        # EW sees: RED,   RED,    RED,   GREEN,   YELLOW,  RED
-        #
-        # We express this as explicit phase lists with NO offsets,
-        # so both directions share the exact same clock.
-
-        for light in lights:
-            is_ns = abs(light.orientation_deg % 180 - 90) < 45
-            if is_ns:
-                light.phases = [
-                    TrafficLightPhase(TrafficLightState.GREEN, green_ns),
-                    TrafficLightPhase(TrafficLightState.YELLOW, yellow),
-                    TrafficLightPhase(TrafficLightState.RED, all_red),       # clearance
-                    TrafficLightPhase(TrafficLightState.RED, green_ew),      # EW has green
-                    TrafficLightPhase(TrafficLightState.RED, yellow),        # EW has yellow
-                    TrafficLightPhase(TrafficLightState.RED, all_red),       # clearance
-                ]
-            else:
-                light.phases = [
-                    TrafficLightPhase(TrafficLightState.RED, green_ns),      # NS has green
-                    TrafficLightPhase(TrafficLightState.RED, yellow),        # NS has yellow
-                    TrafficLightPhase(TrafficLightState.RED, all_red),       # clearance
-                    TrafficLightPhase(TrafficLightState.GREEN, green_ew),
-                    TrafficLightPhase(TrafficLightState.YELLOW, yellow),
-                    TrafficLightPhase(TrafficLightState.RED, all_red),       # clearance
-                ]
-
-            light.phase_offset = 0.0
-            light.current_phase_index = 0
-            light.time_in_current_phase = 0.0
+    for ctrl in city.signal_controllers.values():
+        ctrl.fixed_green = [rng.uniform(15, 45) for _ in ctrl.stages]
+        ctrl.yellow = rng.uniform(3, 5)
+        ctrl.all_red = 2.0
+        ctrl.current_stage = 0
+        ctrl.interval = Interval.GREEN
+        ctrl.time_in_interval = 0.0
+        ctrl.target_stage = None
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +88,13 @@ def randomize_traffic_lights(city: City, seed: int = 0) -> None:
 # ---------------------------------------------------------------------------
 
 class Simulator:
-    def __init__(self, city: City, config: SimulationConfig, seed: int = 42):
+    def __init__(
+        self,
+        city: City,
+        config: SimulationConfig,
+        seed: int = 42,
+        randomize_signals: bool = True,
+    ):
         self.city = city
         self.config = config
         self.rng = random.Random(seed)
@@ -93,12 +105,28 @@ class Simulator:
         # Optimality tracking: ratio of optimal_time / actual_time for completed trips
         self.completed_trips: int = 0
         self.optimality_sum: float = 0.0  # sum of (optimal / actual) per trip
+        # Trips removed before arriving (MAX_TRIP_S exceeded / left the map)
+        self.aborted_trips: int = 0
+        # Times the overlap safety net had to push a vehicle back. With a
+        # correct car-following model this should stay ~0.
+        self.overlap_corrections: int = 0
 
         self._spawn_accum: dict[str, float] = {
             sp_id: 0.0 for sp_id in city.spawn_points
         }
 
-        randomize_traffic_lights(city, seed=seed)
+        # (intersection_id, approach street_id) → signal head
+        self._heads: dict[tuple[str, str], TrafficLight] = {
+            (light.intersection_id, light.controlled_street_id): light
+            for light in city.traffic_lights.values()
+            if light.controlled_street_id
+        }
+
+        if randomize_signals:
+            randomize_signal_timings(city, seed=seed)
+        for ctrl in city.signal_controllers.values():
+            ctrl.apply_offset()
+        self._sync_heads()
         self.router = Router(city)
 
         # Pre-spawn vehicles so the city isn't empty at start
@@ -132,6 +160,18 @@ class Simulator:
             attempts += 1
 
     # ------------------------------------------------------------------
+    # External control (for an optimising agent)
+    # ------------------------------------------------------------------
+
+    def set_control_mode(self, mode: ControlMode) -> None:
+        for ctrl in self.city.signal_controllers.values():
+            ctrl.mode = mode
+
+    def request_stage(self, intersection_id: str, stage: int) -> None:
+        """Ask an intersection to give green to `stage` as soon as it safely can."""
+        self.city.signal_controllers[intersection_id].request_stage(stage)
+
+    # ------------------------------------------------------------------
     # Main tick
     # ------------------------------------------------------------------
 
@@ -147,8 +187,21 @@ class Simulator:
     # ------------------------------------------------------------------
 
     def _advance_lights(self, dt: float) -> None:
+        for ctrl in self.city.signal_controllers.values():
+            ctrl.step(dt)
+        self._sync_heads()
+
+    def _sync_heads(self) -> None:
+        """Copy each controller's decision onto the lamps vehicles look at."""
         for light in self.city.traffic_lights.values():
-            light.advance(dt)
+            ctrl = self.city.signal_controllers.get(light.intersection_id)
+            if ctrl and light.controlled_street_id:
+                light.state = ctrl.state_for_approach(light.controlled_street_id)
+
+    def _signal_for(self, intersection_id: str, street_id: str) -> TrafficLightState | None:
+        """What the head facing `street_id` at `intersection_id` shows, if any."""
+        head = self._heads.get((intersection_id, street_id))
+        return head.current_state if head else None
 
     # ------------------------------------------------------------------
     # 2. Spawn
@@ -259,8 +312,11 @@ class Simulator:
             else street.end_intersection_id
         )
 
-        # Use _place_on_street to position behind existing queue
-        placed = self._place_on_street(vehicle, street, entry_intersection)
+        # Spawn at the spawn point itself (border or mid-block); skip if occupied
+        from_entry = (
+            vehicle.street_progress if forward else 1.0 - vehicle.street_progress
+        ) * street.length
+        placed = self._place_on_street(vehicle, street, entry_intersection, at_m=from_entry)
         if not placed:
             return  # street is full, skip this spawn
 
@@ -278,251 +334,321 @@ class Simulator:
     # 3. Vehicle update
     # ------------------------------------------------------------------
 
-    def _update_vehicles(self, dt: float) -> None:
-        # Build per-street, per-direction sorted vehicle lists for queuing
-        # Key: (street_id, lane_index) → vehicles sorted by progress toward end
-        lane_vehicles: dict[tuple[str, int], list[Vehicle]] = {}
+    def _lanes(self) -> dict[tuple[str, int], list[Vehicle]]:
+        """(street_id, lane_index) → vehicles, the one closest to the lane's end first."""
+        lanes: dict[tuple[str, int], list[Vehicle]] = {}
         for v in self.city.vehicles.values():
             if v.current_street_id:
-                key = (v.current_street_id, v.current_lane_index)
-                lane_vehicles.setdefault(key, []).append(v)
-
-        # Sort: vehicle closest to the end of the street first
-        for key, vehs in lane_vehicles.items():
-            _, lane_idx = key
+                lanes.setdefault((v.current_street_id, v.current_lane_index), []).append(v)
+        for (_, lane_idx), vehs in lanes.items():
             if lane_idx == 0:  # forward: higher progress = closer to end
-                vehs.sort(key=lambda v: -v.street_progress)
-            else:  # backward: lower progress = closer to end
-                vehs.sort(key=lambda v: v.street_progress)
+                vehs.sort(key=lambda x: -x.street_progress)
+            else:              # backward: lower progress = closer to end
+                vehs.sort(key=lambda x: x.street_progress)
+        return lanes
 
+    def _max_physical_decel(self, v: Vehicle, street: Street) -> float:
+        mu = compute_effective_friction(self.config.weather, street.pavement_condition, v.mass)
+        return min(mu * G, v.emergency_deceleration)
+
+    def _next_street(self, v: Vehicle, target_iid: str) -> Street | None:
+        """The street the vehicle will take after `target_iid`, per its route."""
+        route: Route | None = v.planned_route  # type: ignore[assignment]
+        if not route or route.on_final_street:
+            return None
+        if route.next_intersection_id != target_iid:
+            return None
+        peek = route.current_index + 1
+        if peek < len(route.intersection_ids):
+            sid = self.router.street_between(target_iid, route.intersection_ids[peek])
+            return self.city.get_street(sid) if sid else None
+        if route.destination_street_id:
+            return self.city.get_street(route.destination_street_id)
+        return None
+
+    def _rearmost_on_entry(
+        self,
+        street: Street,
+        from_iid: str,
+        lanes: dict[tuple[str, int], list[Vehicle]],
+    ) -> tuple[float, float, float] | None:
+        """
+        For the lane of `street` that starts at `from_iid`: distance (m) from
+        the lane entry to the rear of its last vehicle, its speed and acceleration.
+        None if the lane is empty or doesn't start at `from_iid`.
+        """
+        if street.start_intersection_id == from_iid:
+            lane_idx = 0
+        elif street.end_intersection_id == from_iid:
+            lane_idx = 1
+        else:
+            return None
+        vehs = lanes.get((street.id, lane_idx))
+        if not vehs:
+            return None
+        last = vehs[-1]
+        front_from_entry = (
+            last.street_progress if lane_idx == 0 else 1.0 - last.street_progress
+        ) * street.length
+        return front_from_entry - last.length, last.speed, last.acceleration
+
+    def _decide_yellow(self, v: Vehicle, street: Street, dist_to_line: float) -> bool:
+        """
+        Taken once, when the vehicle first sees yellow. True = go through.
+        Stop if the driver can do it comfortably; go if it is physically
+        impossible; in between (the "dilemma zone") the driver's temperament
+        decides.
+        """
+        if dist_to_line <= 0.0:
+            return True
+        if v.speed < 0.5:
+            return False
+        # Distance covered while reacting (already alert: reduced reaction)
+        usable = dist_to_line - v.speed * v.driver.reaction_time * 0.3
+        if usable <= 0.0:
+            return True
+        needed = v.speed ** 2 / (2.0 * usable)
+        if needed <= v.driver.comfortable_deceleration:
+            return False
+        if needed > self._max_physical_decel(v, street):
+            return True
+        return v.driver.will_run_yellow(self.rng)
+
+    @staticmethod
+    def _idm_acceleration(
+        v: Vehicle, v0: float, obstacles: list[tuple[float, float, float]]
+    ) -> float:
+        """
+        ACC model (Kesting, Treiber & Helbing 2010): the Intelligent Driver
+        Model blended with the Constant-Acceleration Heuristic, which removes
+        IDM's over-braking when a gap closes but the situation is not
+        actually critical.
+
+            IDM:  a = a_max · [1 − (v/v0)^δ − (s*/s)²]
+                  s* = s0 + max(0, v·T + v·Δv / (2·√(a_max·b)))
+            CAH:  what is needed assuming the leader keeps its acceleration
+            ACC:  a_IDM if a_IDM ≥ a_CAH, else
+                  (1−c)·a_IDM + c·[a_CAH + b·tanh((a_IDM − a_CAH)/b)]
+
+        `obstacles` are (gap m, speed m/s, acceleration m/s²) of everything
+        ahead the vehicle must not hit; the most restrictive one wins.
+        """
+        d = v.driver
+        a_max = max(0.1, v.max_acceleration * d.acceleration_usage)
+        b = d.comfortable_deceleration
+        s0, T = d.min_gap, d.time_headway
+        speed = v.speed
+        free = 1.0 - (speed / v0) ** IDM_DELTA if v0 > 0.1 else -1.0
+        # Above the desired speed (new, slower street), plain IDM brakes far
+        # too hard; like IIDM, cap that "too fast" braking at comfortable b.
+        result = max(a_max * free, -b)
+        for gap, lead_speed, lead_acc in obstacles:
+            s = max(gap, 0.1)
+            dv = speed - lead_speed
+            s_star = s0 + max(0.0, speed * T + speed * dv / (2.0 * math.sqrt(a_max * b)))
+            a_idm = a_max * (free - (s_star / s) ** 2)
+
+            a_l = min(lead_acc, a_max)
+            if lead_speed * dv <= -2.0 * s * a_l:
+                denom = lead_speed ** 2 - 2.0 * s * a_l
+                a_cah = speed ** 2 * a_l / denom if denom > 1e-6 else a_l
+            else:
+                a_cah = a_l - (max(dv, 0.0) ** 2) / (2.0 * s)
+
+            if a_idm >= a_cah:
+                acc = a_idm
+            else:
+                acc = (1 - ACC_COOLNESS) * a_idm + ACC_COOLNESS * (
+                    a_cah + b * math.tanh((a_idm - a_cah) / b)
+                )
+            result = min(result, acc)
+        return result
+
+    def _update_vehicles(self, dt: float) -> None:
+        lanes = self._lanes()
         to_transfer: list[Vehicle] = []
 
         for v in list(self.city.vehicles.values()):
             street = self.city.get_street(v.current_street_id) if v.current_street_id else None
-            if not street:
+            if not street or street.length <= 0:
                 continue
 
             is_forward = v.current_lane_index == 0
-            target_speed = street.effective_max_speed_ms
-
-            # Distance from front of vehicle to the intersection ahead
             if is_forward:
                 dist_to_end = (1.0 - v.street_progress) * street.length
-                target_intersection_id = street.end_intersection_id
+                target_iid = street.end_intersection_id
             else:
                 dist_to_end = v.street_progress * street.length
-                target_intersection_id = street.start_intersection_id
+                target_iid = street.start_intersection_id
 
-            # --- Stop line distance from intersection geometry ---
-            target_inter = self.city.get_intersection(target_intersection_id)
-            stop_margin = target_inter.stop_line_distance if target_inter else self.config.stop_margin
-
-            # --- Check traffic light ---
-            must_stop_for_light = False
-            light = self._find_light_for_approach(target_intersection_id, v.heading)
-            if light and dist_to_end < 120:
-                if light.current_state == TrafficLightState.RED:
-                    must_stop_for_light = True
-                elif light.current_state == TrafficLightState.YELLOW:
-                    # Can we physically stop before the intersection?
-                    stop_dist = dist_to_end - stop_margin
-                    braking = emergency_braking(
-                        speed_ms=v.speed,
-                        mass_kg=v.mass,
-                        distance_available=max(0.0, stop_dist),
-                        weather=self.config.weather,
-                        pavement=street.pavement_condition,
-                        reaction_time=v.driver.reaction_time * 0.3,  # reduced: already alert
-                    )
-                    if braking.can_stop:
-                        # Physics says we CAN stop → brake
-                        must_stop_for_light = True
-                    # else: can't stop safely → commit to crossing
-
-            # --- Check if next street is full (don't enter intersection) ---
-            must_stop_congestion = False
-            route_obj_check: Route | None = v.planned_route  # type: ignore[assignment]
-            if route_obj_check and not must_stop_for_light and dist_to_end < 30:
-                if route_obj_check.on_final_street:
-                    pass  # already on destination street, no next street to check
-                else:
-                    # Find the next street the vehicle wants to enter
-                    next_iid = route_obj_check.next_intersection_id
-                    if next_iid and next_iid == target_intersection_id:
-                        # Check one step further
-                        peek_idx = route_obj_check.current_index + 1
-                        if peek_idx < len(route_obj_check.intersection_ids):
-                            after_iid = route_obj_check.intersection_ids[peek_idx]
-                            next_sid = self.router.street_between(target_intersection_id, after_iid)
-                            if next_sid:
-                                next_st = self.city.get_street(next_sid)
-                                if next_st and not self._has_room(next_st, target_intersection_id, v.length):
-                                    must_stop_congestion = True
-                    elif next_iid:
-                        next_sid = self.router.street_between(target_intersection_id, next_iid)
-                        if next_sid:
-                            next_st = self.city.get_street(next_sid)
-                            if next_st and not self._has_room(next_st, target_intersection_id, v.length):
-                                must_stop_congestion = True
-
-            # --- Calculate stop target from traffic light or congestion ---
-            # The stop point is at the edge of the intersection square.
-            light_stop_dist: float | None = None
-            if must_stop_for_light or must_stop_congestion:
-                light_stop_dist = dist_to_end - stop_margin
-
-            # --- Calculate stop target from vehicle ahead ---
-            # gap = distance from my front to the rear of the vehicle ahead
-            key = (v.current_street_id, v.current_lane_index)
-            vehs_sorted = lane_vehicles.get(key, [])
-            ahead_stop_dist: float | None = None
-            gap_ahead = self._gap_to_vehicle_ahead(v, vehs_sorted, street)
-            if gap_ahead is not None:
-                # We want to keep exactly 1 meter behind the rear of the vehicle ahead
-                desired_gap = 1.0
-                # Distance we can travel before hitting the desired gap
-                ahead_stop_dist = gap_ahead - desired_gap
-                if ahead_stop_dist < 0:
-                    ahead_stop_dist = 0.0
-
-            # --- Calculate stop target from destination (final street) ---
-            dest_stop_dist: float | None = None
-            route_obj: Route | None = v.planned_route  # type: ignore[assignment]
-            if route_obj and route_obj.on_final_street:
-                if is_forward:
-                    dest_stop_dist = (route_obj.destination_progress - v.street_progress) * street.length
-                else:
-                    dest_stop_dist = (v.street_progress - route_obj.destination_progress) * street.length
-                if dest_stop_dist < 0:
-                    dest_stop_dist = 0.0
-
-            # --- Pick the more restrictive stop target ---
-            effective_stop_dist: float | None = None
-            for candidate in (light_stop_dist, ahead_stop_dist, dest_stop_dist):
-                if candidate is not None:
-                    if effective_stop_dist is None or candidate < effective_stop_dist:
-                        effective_stop_dist = candidate
-
-            # --- Decide acceleration ---
-            # Compute physics-based max deceleration for this vehicle + conditions
-            from src.simulation.physics import compute_effective_friction, G
-            import math
-
-            mu_eff = compute_effective_friction(
-                self.config.weather, street.pavement_condition, v.mass
+            target_inter = self.city.get_intersection(target_iid)
+            stop_margin = (
+                target_inter.stop_line_distance if target_inter else self.config.stop_margin
             )
-            max_decel = mu_eff * G  # physics-limited deceleration
-            accel = self.config.default_acceleration
+            dist_to_line = dist_to_end - stop_margin
+            s0 = v.driver.min_gap
+            v0 = min(street.effective_max_speed_ms * v.desired_speed_factor, v.max_speed)
+            route: Route | None = v.planned_route  # type: ignore[assignment]
 
-            if effective_stop_dist is not None and effective_stop_dist <= 0.05:
-                # Already at stop point — full stop
+            obstacles: list[tuple[float, float, float]] = []
+
+            # --- 1. Leader in the same lane ---
+            vehs = lanes.get((v.current_street_id, v.current_lane_index), [])
+            idx = vehs.index(v)
+            if idx > 0:
+                ahead = vehs[idx - 1]
+                gap = abs(ahead.street_progress - v.street_progress) * street.length - ahead.length
+                obstacles.append((gap, ahead.speed, ahead.acceleration))
+
+            # --- 2. Signal at the stop line ---
+            must_stop_for_light = False
+            signal = self._signal_for(target_iid, street.id)
+            if signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED):
+                # A vehicle that committed on yellow clears on early red
+                # (that is what the all-red interval is for).
+                if v.yellow_decision is not True and dist_to_line > -0.1:
+                    must_stop_for_light = True
+            elif signal == TrafficLightState.YELLOW:
+                if v.yellow_decision is None:
+                    v.yellow_decision = self._decide_yellow(v, street, dist_to_line)
+                must_stop_for_light = not v.yellow_decision and dist_to_line > -0.1
+            else:
+                v.yellow_decision = None
+
+            # --- 3. Exit street blocked: don't enter the intersection ---
+            must_stop_congestion = False
+            next_street = None
+            if route and not route.on_final_street:
+                next_street = self._next_street(v, target_iid)
+            if next_street is not None and not must_stop_for_light and dist_to_line > -0.1:
+                rear = self._rearmost_on_entry(next_street, target_iid, lanes)
+                if rear is not None:
+                    room, rear_speed, rear_acc = rear
+                    if dist_to_end + room < LOOKAHEAD_M:
+                        # Room the exit will have once its last car stops
+                        # (braking at least 2 m/s², or harder if it already
+                        # is): if that is not enough
+                        # for us, don't enter the box.
+                        final_room = room + rear_speed ** 2 / (2.0 * max(2.0, -rear_acc))
+                        if final_room < v.length + s0:
+                            must_stop_congestion = True
+                        else:
+                            # Follow the last car of the exit street across
+                            # the intersection, even with a leader in our
+                            # lane: after the turn it becomes our leader.
+                            obstacles.append((dist_to_end + room, rear_speed, rear_acc))
+
+            if must_stop_for_light or must_stop_congestion:
+                # Virtual stopped vehicle placed so that IDM's rest gap s0
+                # ends exactly at the stop line.
+                obstacles.append((dist_to_line + s0, 0.0, 0.0))
+
+            # --- 4. Destination point on the final street ---
+            if route and route.on_final_street:
+                dest = (
+                    route.destination_progress - v.street_progress if is_forward
+                    else v.street_progress - route.destination_progress
+                ) * street.length
+                obstacles.append((max(dest, 0.0) + s0, 0.0, 0.0))
+
+            # --- Acceleration ---
+            acc = self._idm_acceleration(v, v0, obstacles)
+
+            # Slow down before a turn so the corner is taken at turn speed.
+            # The driver starts braking once the needed deceleration reaches
+            # half of what they find comfortable, then tracks it.
+            if next_street is not None:
+                v_turn = turn_speed(
+                    v.heading, street_heading_from(next_street, target_iid)
+                )
+                if v.speed > v_turn and dist_to_end > 0.1:
+                    needed = (v_turn ** 2 - v.speed ** 2) / (2.0 * dist_to_end)
+                    if needed <= -0.5 * v.driver.comfortable_deceleration:
+                        acc = min(acc, needed)
+
+            acc = max(-self._max_physical_decel(v, street), acc)
+
+            # Start-up lost time: a stopped driver reacts late when the way clears
+            if v.speed < 0.1:
+                if acc <= 0.0:
+                    v.startup_timer = v.driver.startup_delay  # arm while blocked
+                elif v.startup_timer > 0.0:
+                    v.startup_timer -= dt
+                    acc = 0.0
+
+            # --- Integrate (ballistic, never reversing) ---
+            if v.speed + acc * dt < 0.0:
+                travel = v.speed ** 2 / (-2.0 * acc) if acc < 0 else 0.0
                 v.speed = 0.0
-                v.acceleration = 0.0
-                v.state = (
-                    VehicleState.WAITING_LIGHT if must_stop_for_light
-                    else VehicleState.STOPPED
-                )
-            elif effective_stop_dist is not None:
-                # Max speed at which we can still brake in time:
-                #   v_max = sqrt(2 × max_decel × distance)
-                max_safe_speed = math.sqrt(
-                    2.0 * max_decel * max(effective_stop_dist, 0.01)
-                )
-                max_safe_speed = min(max_safe_speed, target_speed)
-
-                if v.speed > max_safe_speed + 0.1:
-                    # Above safe speed — brake (capped to physics limit)
-                    needed_decel = v.speed ** 2 / (2.0 * max(effective_stop_dist, 0.1))
-                    v.acceleration = -min(needed_decel, max_decel)
-                    v.state = VehicleState.DECELERATING
-                elif v.speed < max_safe_speed - 0.1:
-                    # Below safe speed — can still accelerate toward stop point
-                    v.acceleration = accel * min(1.0, effective_stop_dist / 10.0)
-                    v.state = VehicleState.ACCELERATING
-                else:
-                    v.acceleration = 0.0
-                    v.state = VehicleState.CRUISING
-            elif v.speed < target_speed:
-                v.acceleration = accel
-                v.state = VehicleState.ACCELERATING
             else:
-                v.acceleration = 0.0
-                v.speed = target_speed
-                v.state = VehicleState.CRUISING
+                travel = v.speed * dt + 0.5 * acc * dt * dt
+                v.speed += acc * dt
+            v.acceleration = acc
 
-            # --- Integrate motion ---
-            new_speed = v.speed + v.acceleration * dt
-            v.speed = max(0.0, min(new_speed, target_speed * 1.1))
+            delta = travel / street.length
+            v.street_progress += delta if is_forward else -delta
 
-            progress_delta = v.speed * dt / street.length if street.length > 0 else 0
-            if is_forward:
-                v.street_progress += progress_delta
-            else:
-                v.street_progress -= progress_delta
-
-            # --- Hard clamp: front must not pass destination point ---
-            if route_obj and route_obj.on_final_street and street.length > 0:
-                if is_forward and v.street_progress > route_obj.destination_progress:
-                    v.street_progress = route_obj.destination_progress
+            # --- Hard clamps (safety net; IDM should already respect them) ---
+            if route and route.on_final_street:
+                if (is_forward and v.street_progress > route.destination_progress) or (
+                    not is_forward and v.street_progress < route.destination_progress
+                ):
+                    v.street_progress = route.destination_progress
                     v.speed = 0.0
-                    v.acceleration = 0.0
-                elif not is_forward and v.street_progress < route_obj.destination_progress:
-                    v.street_progress = route_obj.destination_progress
-                    v.speed = 0.0
-                    v.acceleration = 0.0
-
-            # --- Hard clamp: front must not pass the stop line ---
-            if (must_stop_for_light or must_stop_congestion) and street.length > 0:
+            if must_stop_for_light or must_stop_congestion:
                 if is_forward:
                     stop_progress = 1.0 - stop_margin / street.length
                     if v.street_progress > stop_progress:
                         v.street_progress = stop_progress
                         v.speed = 0.0
-                        v.acceleration = 0.0
-                        v.state = VehicleState.WAITING_LIGHT
                 else:
                     stop_progress = stop_margin / street.length
                     if v.street_progress < stop_progress:
                         v.street_progress = stop_progress
                         v.speed = 0.0
-                        v.acceleration = 0.0
-                        v.state = VehicleState.WAITING_LIGHT
+
+            # --- State label ---
+            if v.speed < 0.1:
+                v.state = (
+                    VehicleState.WAITING_LIGHT if must_stop_for_light else VehicleState.STOPPED
+                )
+            elif acc > 0.1:
+                v.state = VehicleState.ACCELERATING
+            elif acc < -0.1:
+                v.state = VehicleState.DECELERATING
+            else:
+                v.state = VehicleState.CRUISING
 
             clamped_progress = max(0.0, min(1.0, v.street_progress))
             pos, heading = street.point_at_distance(clamped_progress * street.length)
             v.position = pos
-            if not is_forward:
-                heading = (heading + 180) % 360
-            v.heading = heading
+            v.heading = heading if is_forward else (heading + 180) % 360
 
-            v.distance_traveled += v.speed * dt
+            v.distance_traveled += travel
             v.time_alive += dt
             if v.speed < 0.1:
                 v.time_waiting += dt
 
-            # --- Check if reached destination on final street ---
-            if route_obj and route_obj.on_final_street:
-                reached_dest = False
-                if is_forward and v.street_progress >= route_obj.destination_progress - 0.005:
-                    reached_dest = True
-                elif not is_forward and v.street_progress <= route_obj.destination_progress + 0.005:
-                    reached_dest = True
-                if reached_dest and v.speed < 0.5:
+            # --- Reached destination on final street ---
+            if route and route.on_final_street:
+                reached = (
+                    v.street_progress >= route.destination_progress - 0.005 if is_forward
+                    else v.street_progress <= route.destination_progress + 0.005
+                )
+                if reached and v.speed < 0.5:
                     self._record_trip(v)
                     self.city.remove_vehicle(v.id)
                     self.total_despawned += 1
                     continue
 
-            # --- Check if reached end of street ---
-            reached_end = (
-                (is_forward and v.street_progress >= 1.0) or
-                (not is_forward and v.street_progress <= 0.0)
-            )
-            if reached_end:
+            # --- Reached end of street ---
+            if (is_forward and v.street_progress >= 1.0) or (
+                not is_forward and v.street_progress <= 0.0
+            ):
                 to_transfer.append(v)
 
         # --- Enforce no-overlap: push vehicles apart post-integration ---
-        self._resolve_overlaps(lane_vehicles)
+        self._resolve_overlaps(lanes)
 
         for v in to_transfer:
             self._transfer_vehicle(v)
@@ -544,6 +670,8 @@ class Simulator:
             if not street or street.length <= 0:
                 continue
 
+            # Vehicles removed this tick (arrived) must not push anyone.
+            vehs = [x for x in vehs if x.id in self.city.vehicles]
             # vehs is already sorted: first element is closest to the END of the street
             for i in range(1, len(vehs)):
                 ahead = vehs[i - 1]
@@ -555,13 +683,15 @@ class Simulator:
                     rear_ahead = ahead.street_progress - ahead.length / street.length
                     # Front of behind should be at most rear_ahead - gap/street.length
                     max_progress = rear_ahead - gap_m / street.length
-                    if behind.street_progress > max_progress:
+                    if behind.street_progress > max_progress + 1e-9:
+                        self.overlap_corrections += 1
                         behind.street_progress = max(0.0, max_progress)
                         behind.speed = min(behind.speed, ahead.speed)
                 else:  # backward
                     rear_ahead = ahead.street_progress + ahead.length / street.length
                     min_progress = rear_ahead + gap_m / street.length
-                    if behind.street_progress < min_progress:
+                    if behind.street_progress < min_progress - 1e-9:
+                        self.overlap_corrections += 1
                         behind.street_progress = min(1.0, min_progress)
                         behind.speed = min(behind.speed, ahead.speed)
 
@@ -572,96 +702,6 @@ class Simulator:
                 if lane_idx == 1:
                     heading = (heading + 180) % 360
                 behind.heading = heading
-
-    def _find_light_for_approach(
-        self, intersection_id: str, vehicle_heading: float
-    ) -> TrafficLight | None:
-        lights = self.city.lights_at_intersection(intersection_id)
-        if not lights:
-            return None
-
-        best_light = None
-        best_diff = 360.0
-        for light in lights:
-            diff = abs(((vehicle_heading - light.orientation_deg + 180) % 360) - 180)
-            if diff < best_diff:
-                best_diff = diff
-                best_light = light
-
-        return best_light if best_diff < 60 else None
-
-    def _has_room(self, street: Street, from_intersection_id: str, vehicle_length: float) -> bool:
-        """Check if there's room to enter a street without blocking the intersection."""
-        if street.start_intersection_id == from_intersection_id:
-            lane_idx = 0
-        elif street.end_intersection_id == from_intersection_id:
-            lane_idx = 1
-        else:
-            return True  # can't determine, assume ok
-
-        min_gap = 1.0
-        needed = vehicle_length + min_gap
-
-        # Find the rearmost vehicle in the entry lane
-        rearmost_progress: float | None = None
-        rearmost_length: float = 0.0
-        for other in self.city.vehicles.values():
-            if other.current_street_id != street.id or other.current_lane_index != lane_idx:
-                continue
-            if lane_idx == 0:
-                if rearmost_progress is None or other.street_progress < rearmost_progress:
-                    rearmost_progress = other.street_progress
-                    rearmost_length = other.length
-            else:
-                if rearmost_progress is None or other.street_progress > rearmost_progress:
-                    rearmost_progress = other.street_progress
-                    rearmost_length = other.length
-
-        if rearmost_progress is None:
-            return True  # empty lane
-
-        if street.length <= 0:
-            return False
-
-        if lane_idx == 0:
-            rear_of_rearmost = rearmost_progress - rearmost_length / street.length
-            available = rear_of_rearmost * street.length
-        else:
-            rear_of_rearmost = rearmost_progress + rearmost_length / street.length
-            available = (1.0 - rear_of_rearmost) * street.length
-
-        return available >= needed
-
-    def _gap_to_vehicle_ahead(
-        self, vehicle: Vehicle, vehicles_sorted: list[Vehicle], street: Street
-    ) -> float | None:
-        """
-        Distance in meters from the FRONT of `vehicle` to the REAR of the
-        nearest vehicle ahead in the same lane.
-        Returns None if no vehicle ahead.
-        """
-        is_forward = vehicle.current_lane_index == 0
-        best_gap: float | None = None
-
-        for other in vehicles_sorted:
-            if other.id == vehicle.id:
-                continue
-
-            if is_forward:
-                if other.street_progress <= vehicle.street_progress:
-                    continue
-                front_to_front = (other.street_progress - vehicle.street_progress) * street.length
-            else:
-                if other.street_progress >= vehicle.street_progress:
-                    continue
-                front_to_front = (vehicle.street_progress - other.street_progress) * street.length
-
-            # Gap = front-to-front distance minus the length of the vehicle ahead
-            gap = front_to_front - other.length
-            if best_gap is None or gap < best_gap:
-                best_gap = gap
-
-        return best_gap
 
     # ------------------------------------------------------------------
     # 4. Transfer & Despawn
@@ -679,6 +719,12 @@ class Simulator:
             street.end_intersection_id if is_forward
             else street.start_intersection_id
         )
+        # Meters driven past the end of this street during the last tick
+        overshoot = max(
+            0.0,
+            ((vehicle.street_progress - 1.0) if is_forward else -vehicle.street_progress)
+            * street.length,
+        )
 
         # Advance route
         route: Route | None = vehicle.planned_route  # type: ignore[assignment]
@@ -695,7 +741,7 @@ class Simulator:
                     dest_street = self.city.get_street(route.destination_street_id)
                     if dest_street:
                         placed = self._place_on_street(
-                            vehicle, dest_street, arrived_at_id
+                            vehicle, dest_street, arrived_at_id, at_m=overshoot
                         )
                         if placed:
                             route.on_final_street = True
@@ -723,7 +769,9 @@ class Simulator:
                 if street_id:
                     next_street = self.city.get_street(street_id)
                     if next_street:
-                        placed = self._place_on_street(vehicle, next_street, arrived_at_id)
+                        placed = self._place_on_street(
+                            vehicle, next_street, arrived_at_id, at_m=overshoot
+                        )
                         if not placed:
                             # Street is full — stay at end of current street, stopped
                             vehicle.speed = 0.0
@@ -744,12 +792,17 @@ class Simulator:
         self.total_despawned += 1
 
     def _place_on_street(
-        self, vehicle: Vehicle, street: Street, from_intersection_id: str
+        self,
+        vehicle: Vehicle,
+        street: Street,
+        from_intersection_id: str,
+        at_m: float = 0.0,
     ) -> bool:
         """
-        Place a vehicle on a new street coming from a given intersection.
-        Positions it behind the last vehicle in the queue (1m gap).
-        Returns False if the entry is blocked (no room).
+        Put `vehicle` on the lane of `street` that starts at
+        `from_intersection_id`, with its front `at_m` meters past the lane
+        entry. Returns False (and changes nothing) if that spot overlaps
+        another vehicle; it never moves the vehicle elsewhere to make room.
         """
         if street.start_intersection_id == from_intersection_id:
             lane_idx = 0  # forward
@@ -757,54 +810,47 @@ class Simulator:
             lane_idx = 1  # backward
         else:
             return False
+        if street.length <= 0:
+            return False
 
-        # Find the last (rearmost) vehicle in this lane to position behind it
-        entry_progress = 0.0 if lane_idx == 0 else 1.0
-        min_gap_m = 1.0  # 1 meter gap
-
-        rearmost_progress: float | None = None
-        rearmost_length: float = 0.0
+        min_gap_m = 1.0
+        front = max(0.0, min(at_m, street.length))
         for other in self.city.vehicles.values():
-            if other.current_street_id != street.id:
+            if other is vehicle or other.current_street_id != street.id:
                 continue
             if other.current_lane_index != lane_idx:
                 continue
-
-            if lane_idx == 0:
-                # Forward: entry is at progress ~0. Find vehicle with lowest progress.
-                if rearmost_progress is None or other.street_progress < rearmost_progress:
-                    rearmost_progress = other.street_progress
-                    rearmost_length = other.length
+            other_front = (
+                other.street_progress if lane_idx == 0 else 1.0 - other.street_progress
+            ) * street.length
+            if other_front >= front:
+                if other_front - other.length - front < min_gap_m:
+                    return False  # would hit the one ahead
             else:
-                # Backward: entry is at progress ~1. Find vehicle with highest progress.
-                if rearmost_progress is None or other.street_progress > rearmost_progress:
-                    rearmost_progress = other.street_progress
-                    rearmost_length = other.length
+                # Don't cut in front of someone: leave the gap they want at
+                # their speed (IDM desired gap) plus what they need to brake
+                # comfortably to our standstill, like a car pulling out of a
+                # driveway waits for a hole in the traffic.
+                needed = (
+                    other.driver.min_gap
+                    + other.speed * other.driver.time_headway
+                    + other.speed ** 2 / (2.0 * other.driver.comfortable_deceleration)
+                )
+                if front - vehicle.length - other_front < max(min_gap_m, needed):
+                    return False
 
-        if rearmost_progress is not None and street.length > 0:
-            # Need to place behind the rearmost vehicle
-            needed_space_m = rearmost_length + min_gap_m + vehicle.length
-            needed_progress = needed_space_m / street.length
-
-            if lane_idx == 0:
-                # The rearmost vehicle's rear is at progress - length/street_length
-                rear_of_rearmost = rearmost_progress - rearmost_length / street.length
-                my_progress = rear_of_rearmost - (min_gap_m + vehicle.length) / street.length
-                if my_progress < -0.05:
-                    return False  # no room
-                entry_progress = max(0.001, my_progress)
-            else:
-                rear_of_rearmost = rearmost_progress + rearmost_length / street.length
-                my_progress = rear_of_rearmost + (min_gap_m + vehicle.length) / street.length
-                if my_progress > 1.05:
-                    return False  # no room
-                entry_progress = min(0.999, my_progress)
-        else:
-            entry_progress = 0.01 if lane_idx == 0 else 0.99
+        entry_progress = front / street.length
+        if lane_idx == 1:
+            entry_progress = 1.0 - entry_progress
 
         vehicle.current_street_id = street.id
         vehicle.current_lane_index = lane_idx
         vehicle.street_progress = entry_progress
+        # New street: new approach, new speed choice
+        vehicle.yellow_decision = None
+        vehicle.desired_speed_factor = (
+            vehicle.driver.effective_speed_limit(1.0, self.rng)
+        )
 
         is_forward = lane_idx == 0
         new_heading = (
@@ -812,12 +858,9 @@ class Simulator:
             else (street.bearing_deg + 180) % 360
         )
 
-        # Reduce speed based on turn angle (sharper turn = more speed loss)
-        import math
-        angle_diff = abs(((new_heading - vehicle.heading + 180) % 360) - 180)
-        # 0° = straight → keep 90%, 90° = right angle → keep 40%, 180° = U-turn → keep 10%
-        speed_factor = max(0.1, 1.0 - 0.6 * (angle_diff / 180.0))
-        vehicle.speed *= speed_factor
+        # Safety net: the approach logic already slowed the vehicle to the
+        # turn speed; never carry more than that through the corner.
+        vehicle.speed = min(vehicle.speed, turn_speed(vehicle.heading, new_heading) + 1.0)
 
         vehicle.heading = new_heading
 
@@ -831,11 +874,12 @@ class Simulator:
     def _despawn_vehicles(self) -> None:
         to_remove: list[str] = []
         for v in self.city.vehicles.values():
-            if v.time_alive > 300:
+            if v.time_alive > MAX_TRIP_S:
                 to_remove.append(v.id)
             elif not self.city.bounds.contains(v.position):
                 to_remove.append(v.id)
 
+        self.aborted_trips += len(to_remove)
         for vid in to_remove:
             self.city.remove_vehicle(vid)
             self.total_despawned += 1
