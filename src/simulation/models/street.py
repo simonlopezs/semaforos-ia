@@ -20,7 +20,7 @@ import math
 import uuid
 from dataclasses import dataclass, field
 
-from src.simulation.enums import LaneDirection, PavementCondition
+from src.simulation.enums import PavementCondition
 from src.simulation.models.geometry import Point2D, Segment2D
 
 
@@ -49,23 +49,28 @@ _PAVEMENT_FRICTION_FACTOR: dict[PavementCondition, float] = {
 # Lane
 # ---------------------------------------------------------------------------
 
-@dataclass
+@dataclass(frozen=True)
 class Lane:
     """
-    A single lane within a street.
+    One directed lane of a street.
 
-    `index` is the lane number counting from the road centerline outward.
-    `direction` indicates whether it runs forward (start→end) or backward.
-    `width` is in meters.
+    `forward` = it runs from the street's start to its end. `index` counts
+    lanes in that direction from the centre line (0, the left-most in
+    right-hand traffic) to the kerb. `turns` are the movements allowed from
+    this lane at the intersection where it ends (movements.TurnType
+    values); empty = any.
     """
+    forward: bool
     index: int
-    direction: LaneDirection
     width: float = 3.5   # meters; standard urban lane ~3.0–3.75 m
+    turns: frozenset[str] = frozenset()
+
+    def allows(self, turn: str | None) -> bool:
+        return turn is None or not self.turns or turn in self.turns
 
     @property
     def label(self) -> str:
-        dir_char = "F" if self.direction == LaneDirection.FORWARD else "B"
-        return f"L{dir_char}{self.index}"
+        return f"L{'F' if self.forward else 'B'}{self.index}"
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +104,11 @@ class Street:
     lanes_per_direction: int = 1     # number of lanes in each direction
     max_speed_kmh: float = 50.0      # posted speed limit in km/h
     width: float = 7.0               # total road width in meters (both directions)
+    # Turns allowed per lane at the far end, per direction (True = forward):
+    # lane_turns[True][0] is the centre lane of the forward direction.
+    # Missing direction or lane = any turn. Values are TurnType values
+    # ("through", "left", "right", "u_turn").
+    lane_turns: dict[bool, list[frozenset[str]]] = field(default_factory=dict)
     has_bike_lane: bool = False
     has_bus_lane: bool = False
 
@@ -178,14 +188,31 @@ class Street:
 
     @property
     def lanes(self) -> list[Lane]:
-        """All lanes in this street, ordered centerline→kerb in each direction."""
-        result: list[Lane] = []
-        for i in range(self.lanes_per_direction):
-            result.append(Lane(index=i, direction=LaneDirection.FORWARD))
-        if self.is_bidirectional:
-            for i in range(self.lanes_per_direction):
-                result.append(Lane(index=i, direction=LaneDirection.BACKWARD))
-        return result
+        """All lanes, forward first, each direction ordered centre → kerb."""
+        return [
+            self.lane(fwd, i)
+            for fwd in (True, False)
+            for i in range(self.lanes_in(fwd))
+        ]
+
+    def lane(self, forward: bool, index: int) -> Lane:
+        per_lane = self.lane_turns.get(forward, [])
+        turns = per_lane[index] if index < len(per_lane) else frozenset()
+        return Lane(forward=forward, index=index, width=self.lane_width, turns=turns)
+
+    def lanes_for_turn(self, forward: bool, turn: str | None) -> list[int]:
+        """Lane indices in that direction from which `turn` is allowed."""
+        return [
+            i for i in range(self.lanes_in(forward))
+            if self.lane(forward, i).allows(turn)
+        ]
+
+    def lane_center_offset(self, index: int) -> float:
+        """Distance (m) from the centre line to the middle of lane `index`."""
+        if not self.is_bidirectional:
+            # One-way: lanes span the whole width, centred on the centre line
+            return (index + 0.5 - self.lanes_per_direction / 2.0) * self.lane_width
+        return (index + 0.5) * self.lane_width
 
     @property
     def bearing_deg(self) -> float:
@@ -193,6 +220,47 @@ class Street:
         if len(self.nodes) < 2:
             return 0.0
         return self.nodes[0].bearing_to(self.nodes[-1])
+
+    # ---------------------------------------------------------------------------
+    # Directed lanes
+    # ---------------------------------------------------------------------------
+
+    def lanes_in(self, forward: bool) -> int:
+        """Number of lanes travelling in this direction."""
+        return self.lanes_per_direction if (forward or self.is_bidirectional) else 0
+
+    @property
+    def lane_width(self) -> float:
+        return self.width / max(1, self.total_lanes)
+
+    def entry_intersection(self, forward: bool) -> str:
+        return self.start_intersection_id if forward else self.end_intersection_id
+
+    def exit_intersection(self, forward: bool) -> str:
+        return self.end_intersection_id if forward else self.start_intersection_id
+
+    def direction_from(self, intersection_id: str) -> bool | None:
+        """Direction of the lanes that START at `intersection_id` (None: none do)."""
+        if self.start_intersection_id == intersection_id:
+            return True
+        if self.end_intersection_id == intersection_id and self.is_bidirectional:
+            return False
+        return None
+
+    def direction_into(self, intersection_id: str) -> bool | None:
+        """Direction of the lanes that END at `intersection_id` (None: none do)."""
+        if self.end_intersection_id == intersection_id:
+            return True
+        if self.start_intersection_id == intersection_id and self.is_bidirectional:
+            return False
+        return None
+
+    def pose(self, forward: bool, lane_pos: float) -> tuple[Point2D, float]:
+        """Centre-line point and travel heading at `lane_pos` m from the lane entry."""
+        L = self.length
+        d = max(0.0, min(L, lane_pos if forward else L - lane_pos))
+        point, heading = self.point_at_distance(d)
+        return point, (heading if forward else (heading + 180.0) % 360.0)
 
     # ---------------------------------------------------------------------------
     # Geometry helpers
@@ -216,19 +284,6 @@ class Street:
                 return segs[i].end, bearings[i]  # past end → clamp to last point
         t = (distance - starts[i]) / seg_len if seg_len > 0 else 0.0
         return segs[i].point_at(t), bearings[i]
-
-    def lane_offset(self, lane: Lane, lane_width: float = 3.5) -> float:
-        """
-        Lateral offset in meters from the centerline for a given lane.
-        Positive = left side (when facing direction of travel).
-        """
-        # Forward lanes sit to the right of center (negative offset in left-hand coords)
-        # Backward lanes sit to the left
-        center_offset = (lane.index + 0.5) * lane_width
-        if lane.direction == LaneDirection.FORWARD:
-            return -center_offset
-        else:
-            return center_offset
 
     def closest_segment(self, point: Point2D) -> tuple[Segment2D, float]:
         """

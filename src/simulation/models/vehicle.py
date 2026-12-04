@@ -133,11 +133,14 @@ class Vehicle:
     state: VehicleState = VehicleState.STOPPED
     driver: Driver = field(default_factory=Driver)
 
-    # Navigation
+    # Navigation. A lane is (street, direction, index): `forward` = driving
+    # from the street's start to its end; `current_lane_index` counts lanes
+    # in that direction from the centre line (0) to the kerb.
     current_street_id: str | None = None
+    forward: bool = True
     current_lane_index: int = 0
-    # Progress along the current street's polyline [0.0 – 1.0]
-    street_progress: float = 0.0
+    # Meters from the lane entry to the vehicle's FRONT bumper
+    lane_pos: float = 0.0
     # Planned route (set by Router — typed as Any to avoid circular import)
     planned_route: object | None = None
     # Destination despawn point ID
@@ -154,10 +157,16 @@ class Vehicle:
     # cleared when the rear leaves the box on the exit street.
     box_intersection_id: str | None = None
     box_movement: object | None = None   # movements.Movement
+    # Lane changing: seconds before another change is considered; lateral
+    # offset (m) still to cover after a change, for smooth drawing only
+    lane_change_cooldown: float = 0.0
+    lane_shift: float = 0.0
+    lane_changes: int = 0
     # Seconds spent stopped while yielding (first-come-first-served tiebreak)
     yield_wait: float = 0.0
     # What holds the vehicle at its stop line this tick, if anything:
-    # "light", "congestion" (exit full), "yield" or None
+    # "light", "congestion" (exit full), "yield", "lane" (stuck in a lane
+    # that does not allow its turn) or None
     stop_cause: str | None = None
 
     # Simulation bookkeeping

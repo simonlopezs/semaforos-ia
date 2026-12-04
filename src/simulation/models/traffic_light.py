@@ -35,8 +35,10 @@ class TrafficLight:
     # The incoming street this head governs. The controller is queried with it.
     controlled_street_id: str = ""
 
-    # Optional: specific lane indices this head applies to (empty = all lanes)
-    controlled_lane_indices: list[int] = field(default_factory=list)
+    # Turns this head governs (movements.TurnType values), e.g. {"left"}
+    # for a left-arrow head. Empty = a general head: every turn without a
+    # head of its own; it displays the through movement's state.
+    controlled_turns: frozenset[str] = frozenset()
 
     # Displayed state, written by the simulator from the controller
     state: TrafficLightState = TrafficLightState.RED

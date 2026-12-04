@@ -1,7 +1,8 @@
 """
 Pygame-based renderer for the traffic simulation.
 
-Streets are drawn as two parallel lanes (forward + backward).
+Streets are drawn at their real width with lane markings: centre line
+between directions, thin separators between lanes of the same direction.
 Vehicles are drawn with their FRONT at the position point, body extending backward.
 Vehicles are laterally offset to their lane (right side of the road).
 """
@@ -39,8 +40,6 @@ LIGHT_COLORS: dict[TrafficLightState, tuple[int, int, int]] = {
     TrafficLightState.OFF:             (80, 80, 80),
 }
 
-# Lane offset from centerline in meters (each lane is ~3.5m wide, offset by half)
-LANE_OFFSET_M = 2.0
 
 
 class Renderer:
@@ -163,32 +162,26 @@ class Renderer:
     # ------------------------------------------------------------------
 
     def _draw_streets(self, city: City) -> None:
-        lane_w = max(2, int(self.world_scale(3.0)))  # lane width in pixels
-        divider_color = (40, 40, 55)
+        divider_color = (150, 140, 60)
+        lane_line_color = (70, 70, 85)
 
         for street in city.streets.values():
             if len(street.nodes) < 2:
                 continue
-
-            offset = LANE_OFFSET_M
-
-            # Forward lane (right side of the road direction)
-            fwd_nodes = self._offset_polyline(street.nodes, offset)
-            fwd_pts = [self.world_to_screen(n, city) for n in fwd_nodes]
-            if len(fwd_pts) >= 2:
-                pygame.draw.lines(self.screen, self.config.street_color, False, fwd_pts, lane_w)
+            road_px = max(3, int(self.world_scale(street.width)))
+            pts = [self.world_to_screen(n, city) for n in street.nodes]
+            pygame.draw.lines(self.screen, self.config.street_color, False, pts, road_px)
 
             if street.is_bidirectional:
-                # Backward lane (left side)
-                bwd_nodes = self._offset_polyline(street.nodes, -offset)
-                bwd_pts = [self.world_to_screen(n, city) for n in bwd_nodes]
-                if len(bwd_pts) >= 2:
-                    pygame.draw.lines(self.screen, self.config.street_color, False, bwd_pts, lane_w)
-
-                # Center divider line (thin, dashed look via thin line)
-                center_pts = [self.world_to_screen(n, city) for n in street.nodes]
-                if len(center_pts) >= 2:
-                    pygame.draw.lines(self.screen, divider_color, False, center_pts, 1)
+                pygame.draw.lines(self.screen, divider_color, False, pts, 1)
+            # Separators between lanes of the same direction
+            for fwd in (True, False):
+                n = street.lanes_in(fwd)
+                for i in range(n - 1):
+                    off = (street.lane_center_offset(i) + street.lane_center_offset(i + 1)) / 2
+                    line = self._offset_polyline(street.nodes, off if fwd else -off)
+                    lpts = [self.world_to_screen(p, city) for p in line]
+                    pygame.draw.lines(self.screen, lane_line_color, False, lpts, 1)
 
     def _draw_direction_arrows(self, city: City) -> None:
         """Draw small arrows alongside each lane at mid-block to show direction."""
@@ -204,8 +197,8 @@ class Renderer:
             mid_dist = street.length / 2.0
             mid_pt, bearing = street.point_at_distance(mid_dist)
 
-            # Offset further outside the lane (LANE_OFFSET_M + extra)
-            arrow_offset_m = LANE_OFFSET_M + 3.5
+            # Just outside the road edge
+            arrow_offset_m = street.width / 2 + 2.0
 
             # Forward arrow (right side of road direction)
             fwd_world = self._offset_point(mid_pt, bearing, arrow_offset_m)
@@ -260,16 +253,40 @@ class Renderer:
     def _draw_traffic_lights(self, city: City) -> None:
         for light in city.traffic_lights.values():
             color = LIGHT_COLORS.get(light.current_state, (80, 80, 80))
-
-            # Position light at the lane edge near the intersection
-            offset_m = LANE_OFFSET_M + 2.5  # slightly outside the lane
+            inter = city.get_intersection(light.intersection_id)
+            street = city.get_street(light.controlled_street_id)
+            if inter is None or street is None:
+                continue
+            # Across the box, facing the traffic it governs: kerb side for
+            # the general head, centre side for a turn-arrow head.
+            ahead_m = inter.stop_line_distance + 1.5
+            if light.controlled_turns:
+                lateral = street.lane_center_offset(0) * 0.5
+            else:
+                lateral = street.width / 2 + 1.0
             rad = math.radians(light.orientation_deg)
-            light_world = Point2D(
-                light.position.x + math.cos(rad) * offset_m,
-                light.position.y + math.sin(rad) * offset_m,
+            base = Point2D(
+                light.position.x + math.cos(rad) * ahead_m,
+                light.position.y + math.sin(rad) * ahead_m,
             )
-            pos = self.world_to_screen(light_world, city)
-            pygame.draw.circle(self.screen, color, pos, 3)
+            pos = self.world_to_screen(
+                self._offset_point(base, light.orientation_deg, lateral), city
+            )
+            if light.controlled_turns:
+                # Small triangle for arrow heads
+                r = 3
+                pygame.draw.polygon(self.screen, color, [
+                    (pos[0], pos[1] - r), (pos[0] - r, pos[1] + r), (pos[0] + r, pos[1] + r)
+                ])
+            else:
+                pygame.draw.circle(self.screen, color, pos, 3)
+
+    def _lateral(self, v, city: City) -> float:
+        """Distance right of the centre line at which `v` is drawn."""
+        street = city.get_street(v.current_street_id) if v.current_street_id else None
+        if street is None:
+            return 1.75
+        return street.lane_center_offset(v.current_lane_index) - v.lane_shift
 
     def _draw_routes(self, city: City) -> None:
         """Draw a straight line from each vehicle to its destination + X marker."""
@@ -289,8 +306,7 @@ class Renderer:
             color = VEHICLE_COLORS.get(v.vehicle_type, (200, 200, 200))
 
             # Vehicle screen position
-            lateral = LANE_OFFSET_M
-            offset_pos = self._offset_point(v.position, v.heading, lateral)
+            offset_pos = self._offset_point(v.position, v.heading, self._lateral(v, city))
             veh_screen = self.world_to_screen(offset_pos, city)
 
             # Destination screen position
@@ -318,10 +334,7 @@ class Renderer:
 
             # Both directions use their RIGHT side (right-hand traffic).
             # _offset_point with positive lateral gives right side of heading.
-            lateral = LANE_OFFSET_M
-
-            # Offset position perpendicular to heading
-            offset_pos = self._offset_point(v.position, v.heading, lateral)
+            offset_pos = self._offset_point(v.position, v.heading, self._lateral(v, city))
             sx, sy = self.world_to_screen(offset_pos, city)
 
             length_px = max(4, int(self.world_scale(v.length)))

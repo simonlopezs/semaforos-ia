@@ -31,6 +31,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--rows", type=int, default=4, help="Grid rows")
     p.add_argument("--block", type=float, default=120.0, help="Block size in meters")
     p.add_argument("--max-vehicles", type=int, default=200, help="Max concurrent vehicles")
+    p.add_argument("--lanes", type=int, default=1, help="Through lanes per direction")
+    p.add_argument("--left-lanes", action="store_true", help="Exclusive left-turn lanes")
+    p.add_argument("--arrows", action="store_true", help="Protected left-turn stages (green arrow)")
     return p.parse_args()
 
 
@@ -45,6 +48,9 @@ def build_simulation(args: argparse.Namespace) -> tuple[Simulator, Renderer]:
         cols=args.cols,
         rows=args.rows,
         block_size=args.block,
+        lanes_per_direction=args.lanes,
+        left_turn_lanes=args.left_lanes or args.arrows,
+        protected_left=args.arrows,
     )
 
     sim = Simulator(city, config)

@@ -3,8 +3,9 @@ Movements through an intersection and the conflicts between them.
 
 A *movement* is a (from_street, to_street) pair at an intersection. Its
 path through the intersection box is approximated by a chord from its
-entry point (on the right-hand lane of the approach, at the box edge) to
-its exit point (right-hand lane of the exit street, at the box edge).
+entry point (at the box edge, on the lane it is made from) to its exit
+point (box edge, on the lane it lands in). Left turns use the centre-most
+lanes, right turns the kerb-most, through movements the middle.
 
 Two movements conflict when:
   - their chords cross (e.g. a left turn and the opposing through), or
@@ -24,7 +25,6 @@ from enum import Enum
 from src.simulation.models.geometry import Point2D
 from src.simulation.models.street import Street
 
-LANE_OFFSET_M = 1.75  # half a standard lane: centre of the right-hand lane
 
 
 class TurnType(Enum):
@@ -75,6 +75,24 @@ def classify_turn(in_heading: float, out_heading: float) -> TurnType:
     return TurnType.THROUGH
 
 
+def _lane_offset(street: Street, forward: bool | None, turn: TurnType) -> float:
+    """Distance from the centre line of the lane a `turn` uses on `street`."""
+    n = street.lanes_in(forward) if forward is not None else 1
+    if n <= 0:
+        n = 1
+    if turn in (TurnType.LEFT, TurnType.U_TURN):
+        idx = 0.0
+    elif turn is TurnType.RIGHT:
+        idx = n - 1.0
+    else:
+        idx = (n - 1) / 2.0
+    lanes = [i for i in range(n) if street.lane(bool(forward), i).allows(turn.value)]
+    if lanes:
+        # Nearest lane that actually allows the turn
+        idx = min(lanes, key=lambda i: abs(i - idx))
+    return street.lane_center_offset(int(idx)) if forward is not None else 0.0
+
+
 def build_movement(
     intersection_id: str,
     center: Point2D,
@@ -85,24 +103,27 @@ def build_movement(
     approach_dir = _outward_heading(from_street, intersection_id)
     in_heading = (approach_dir + 180.0) % 360.0  # driving toward the centre
     out_heading = _outward_heading(to_street, intersection_id)
+    turn = classify_turn(in_heading, out_heading)
+    in_off = _lane_offset(from_street, from_street.direction_into(intersection_id), turn)
+    out_off = _lane_offset(to_street, to_street.direction_from(intersection_id), turn)
 
     ua = math.radians(approach_dir)
     rx, ry = _right_of(in_heading)
     entry = (
-        center.x + box_half * math.cos(ua) + LANE_OFFSET_M * rx,
-        center.y + box_half * math.sin(ua) + LANE_OFFSET_M * ry,
+        center.x + box_half * math.cos(ua) + in_off * rx,
+        center.y + box_half * math.sin(ua) + in_off * ry,
     )
     uo = math.radians(out_heading)
     ox, oy = _right_of(out_heading)
     exit_ = (
-        center.x + box_half * math.cos(uo) + LANE_OFFSET_M * ox,
-        center.y + box_half * math.sin(uo) + LANE_OFFSET_M * oy,
+        center.x + box_half * math.cos(uo) + out_off * ox,
+        center.y + box_half * math.sin(uo) + out_off * oy,
     )
     return Movement(
         intersection_id=intersection_id,
         from_street_id=from_street.id,
         to_street_id=to_street.id,
-        turn=classify_turn(in_heading, out_heading),
+        turn=turn,
         entry=entry,
         exit=exit_,
         in_heading=in_heading,

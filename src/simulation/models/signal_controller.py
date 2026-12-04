@@ -2,9 +2,12 @@
 Signal controller — one per signalised intersection.
 
 The controller, not the individual signal heads, owns the timing. It
-cycles through *stages*: a stage is the set of approaches that have
-right of way at the same time (e.g. "north-south" or "east-west").
-Conflicting approaches must never share a stage.
+cycles through *stages*: a stage is the set of approaches, or of single
+movements of an approach, that have green at the same time (e.g.
+"north-south", or "north-south left arrows"). Conflicting movements must
+never share a stage. A left turn that is green together with the opposing
+through traffic is *permitted* (it yields, see right_of_way.py); one that
+is green alone is *protected*.
 
 Between two stages the controller always runs the safety intervals:
 
@@ -41,11 +44,26 @@ class Interval(Enum):
 
 @dataclass
 class Stage:
-    """A set of approaches (incoming street IDs) that move together."""
+    """
+    What moves together. `approach_street_ids`: every movement from those
+    incoming streets. `movements`: single (incoming street ID, turn)
+    pairs, e.g. a green left arrow; turn is a movements.TurnType value.
+    """
     name: str
-    approach_street_ids: frozenset[str]
+    approach_street_ids: frozenset[str] = frozenset()
     min_green: float = 7.0      # s — never cut a green shorter than this
     max_green: float = 90.0     # s — in EXTERNAL mode, force a change after this
+    movements: frozenset[tuple[str, str]] = frozenset()
+
+    def grants(self, street_id: str, turn: str | None) -> bool:
+        """Green for `turn` from `street_id`? turn None = the through movement."""
+        if street_id in self.approach_street_ids:
+            return True
+        return (street_id, turn or "through") in self.movements
+
+    @property
+    def streets(self) -> frozenset[str]:
+        return self.approach_street_ids | {sid for sid, _ in self.movements}
 
 
 @dataclass
@@ -92,9 +110,9 @@ class SignalController:
     def in_transition(self) -> bool:
         return self.interval is not Interval.GREEN
 
-    def state_for_approach(self, street_id: str) -> TrafficLightState:
-        """What a vehicle arriving from `street_id` sees."""
-        if street_id not in self.stages[self.current_stage].approach_street_ids:
+    def state_for_approach(self, street_id: str, turn: str | None = None) -> TrafficLightState:
+        """What a vehicle arriving from `street_id` to make `turn` sees."""
+        if not self.stages[self.current_stage].grants(street_id, turn):
             return TrafficLightState.RED
         if self.interval is Interval.GREEN:
             return TrafficLightState.GREEN
@@ -103,7 +121,16 @@ class SignalController:
         return TrafficLightState.RED
 
     def controls(self, street_id: str) -> bool:
-        return any(street_id in st.approach_street_ids for st in self.stages)
+        return street_id in self._controlled
+
+    @property
+    def _controlled(self) -> frozenset[str]:
+        cache = self.__dict__.get("_controlled_cache")
+        if cache is None:
+            cache = self.__dict__["_controlled_cache"] = frozenset().union(
+                *(st.streets for st in self.stages)
+            )
+        return cache
 
     # ------------------------------------------------------------------
     # Commands

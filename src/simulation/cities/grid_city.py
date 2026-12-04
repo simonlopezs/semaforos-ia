@@ -7,7 +7,8 @@ Layout (block_size=100m, 3 columns × 3 rows):
   Intersections at every grid node.
   Horizontal streets run West→East.
   Vertical streets run South→North.
-  All streets are bidirectional, 1 lane per direction, 50 km/h limit.
+  All streets are bidirectional, 50 km/h limit, `lanes_per_direction`
+  through lanes per direction (+1 left-turn lane if `left_turn_lanes`).
   Signalised intersections at every interior node.
   Spawn/despawn points at every border node.
 
@@ -33,6 +34,26 @@ from src.simulation.models.signal_controller import SignalController, Stage
 from src.simulation.models.traffic_light import TrafficLight
 
 
+LEFT_TURNS = frozenset({"left", "u_turn"})
+
+
+def _lane_turns(through_lanes: int, left_lane: bool) -> list[frozenset[str]]:
+    """Allowed turns per lane, centre lane first."""
+    if left_lane:
+        rest = _lane_turns(through_lanes, False)
+        # The through lanes no longer turn left
+        rest = [frozenset(t - LEFT_TURNS) or frozenset({"through"}) for t in rest]
+        if through_lanes == 1:
+            rest = [frozenset({"through", "right"})]
+        return [LEFT_TURNS] + rest
+    if through_lanes == 1:
+        return [frozenset()]  # single lane: any turn
+    turns = [frozenset({"through"}) for _ in range(through_lanes)]
+    turns[0] = LEFT_TURNS | {"through"}
+    turns[-1] = frozenset({"through", "right"})
+    return turns
+
+
 def build_grid_city(
     cols: int = 4,
     rows: int = 4,
@@ -43,11 +64,25 @@ def build_grid_city(
     yellow: float = 4.0,
     all_red: float = 2.0,
     spawn_rate: float = 8.0,        # vehicles / minute per spawn point
+    lanes_per_direction: int = 1,   # through lanes per direction
+    left_turn_lanes: bool = False,  # add an exclusive left-turn lane (centre)
+    protected_left: bool = False,   # left arrows in their own stage (no permitted left)
+    lane_width: float = 3.5,
 ) -> City:
     """
     Build a `cols × rows` block grid city.
     Node count: (cols+1) × (rows+1).
+
+    Lane use (lane 0 = centre, right-hand traffic):
+      - exclusive left lane: lane 0 left/U-turn only, the rest through,
+        the kerb lane also right;
+      - otherwise, with several lanes: lane 0 left + through, kerb lane
+        through + right, middle lanes through.
+    With `protected_left` each signal runs four stages: NS left arrows,
+    NS through/right, EW left arrows, EW through/right.
     """
+    lanes = lanes_per_direction + (1 if left_turn_lanes else 0)
+    lane_turns = _lane_turns(lanes_per_direction, left_turn_lanes)
     city = City(
         name=f"Grid {cols}×{rows}",
         bounds=CityBounds(
@@ -101,7 +136,9 @@ def build_grid_city(
                 start_intersection_id=west_node.id,
                 end_intersection_id=east_node.id,
                 is_bidirectional=True,
-                lanes_per_direction=1,
+                lanes_per_direction=lanes,
+                width=2 * lanes * lane_width,
+                lane_turns={True: lane_turns, False: lane_turns},
                 max_speed_kmh=max_speed_kmh,
                 pavement_condition=PavementCondition.GOOD,
                 zone="urban_grid",
@@ -123,7 +160,9 @@ def build_grid_city(
                 start_intersection_id=south_node.id,
                 end_intersection_id=north_node.id,
                 is_bidirectional=True,
-                lanes_per_direction=1,
+                lanes_per_direction=lanes,
+                width=2 * lanes * lane_width,
+                lane_turns={True: lane_turns, False: lane_turns},
                 max_speed_kmh=max_speed_kmh,
                 pavement_condition=PavementCondition.GOOD,
                 zone="urban_grid",
@@ -156,14 +195,41 @@ def build_grid_city(
                     intersection_id=node.id,
                     controlled_street_id=street.id,
                 ))
+                if protected_left:
+                    city.add_traffic_light(TrafficLight(
+                        position=node.position,
+                        orientation_deg=bearing,
+                        intersection_id=node.id,
+                        controlled_street_id=street.id,
+                        controlled_turns=LEFT_TURNS,
+                    ))
 
-            city.add_signal_controller(SignalController(
-                intersection_id=node.id,
-                stages=[
+            if protected_left:
+                def arrows(*sts: Street) -> frozenset[tuple[str, str]]:
+                    return frozenset((st.id, t) for st in sts for t in LEFT_TURNS)
+
+                def straight(*sts: Street) -> frozenset[tuple[str, str]]:
+                    return frozenset(
+                        (st.id, t) for st in sts for t in ("through", "right")
+                    )
+
+                stages = [
+                    Stage("NS-left", movements=arrows(from_south, from_north), min_green=5),
+                    Stage("NS", movements=straight(from_south, from_north)),
+                    Stage("EW-left", movements=arrows(from_west, from_east), min_green=5),
+                    Stage("EW", movements=straight(from_west, from_east)),
+                ]
+                greens = [10.0, green_ns, 10.0, green_ew]
+            else:
+                stages = [
                     Stage("NS", frozenset({from_south.id, from_north.id})),
                     Stage("EW", frozenset({from_west.id, from_east.id})),
-                ],
-                fixed_green=[green_ns, green_ew],
+                ]
+                greens = [green_ns, green_ew]
+            city.add_signal_controller(SignalController(
+                intersection_id=node.id,
+                stages=stages,
+                fixed_green=greens,
                 yellow=yellow,
                 all_red=all_red,
             ))
