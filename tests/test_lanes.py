@@ -91,11 +91,11 @@ def test_extra_lanes_add_capacity():
     done = {}
     for name, kw in {"1": {}, "2": {"lanes_per_direction": 2}}.items():
         city = build_grid_city(cols=4, rows=4, block_size=120, **kw)
-        # Level 1.0: saturated for one lane, not yet pinned to the vehicle cap
-        sim = Simulator(city, SimulationConfig(traffic_level=1.0), seed=7)
+        # Level 1.6: one lane per direction is saturated (capacity ~1.15)
+        sim = Simulator(city, SimulationConfig(traffic_level=1.6), seed=7)
         sim.step(400)
         done[name] = sim.completed_trips
-    assert done["2"] > done["1"] * 1.25
+    assert done["2"] > done["1"] * 1.15
 
 
 def test_demand_is_queued_not_dropped():

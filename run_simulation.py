@@ -19,13 +19,15 @@ import pygame
 
 from src.simulation.config import SimulationConfig
 from src.simulation.cities.grid_city import build_grid_city
+from src.simulation.demand import FLAT_PROFILE, WEEKDAY_PROFILE, DemandModel
 from src.simulation.simulator import Simulator
 from src.simulation.renderer import Renderer
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Semáforos IA — Traffic Simulation")
-    p.add_argument("--traffic", type=float, default=0.5, help="Traffic level 0.0–1.0")
+    p.add_argument("--traffic", type=float, default=0.8,
+                   help="Traffic level: 1.0 = peak hour near the grid's capacity")
     p.add_argument("--speed", type=float, default=1.0, help="Simulation speed multiplier")
     p.add_argument("--cols", type=int, default=4, help="Grid columns")
     p.add_argument("--rows", type=int, default=4, help="Grid rows")
@@ -34,6 +36,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--lanes", type=int, default=1, help="Through lanes per direction")
     p.add_argument("--left-lanes", action="store_true", help="Exclusive left-turn lanes")
     p.add_argument("--arrows", action="store_true", help="Protected left-turn stages (green arrow)")
+    p.add_argument("--profile", choices=["flat", "weekday"], default="flat",
+                   help="Demand by time of day")
+    p.add_argument("--start-hour", type=float, default=8.0, help="Simulated clock at start")
     return p.parse_args()
 
 
@@ -53,7 +58,9 @@ def build_simulation(args: argparse.Namespace) -> tuple[Simulator, Renderer]:
         protected_left=args.arrows,
     )
 
-    sim = Simulator(city, config)
+    profile = WEEKDAY_PROFILE if args.profile == "weekday" else FLAT_PROFILE
+    sim = Simulator(city, config, demand=DemandModel(profile=dict(profile),
+                                                     start_hour=args.start_hour))
     renderer = Renderer(config)
     return sim, renderer
 

@@ -1,7 +1,9 @@
 """
 Global simulation configuration.
 
-traffic_level  → multiplier on all spawn rates (0.0 = empty, 1.0 = max)
+traffic_level  → multiplier on all spawn rates. 1.0 = a peak hour close to
+                 (≈90 % of) the default grid's capacity; >1.15 oversaturates.
+                 The demand model's time-of-day profile multiplies it again.
 weather        → placeholder for future: rain reduces friction, fog reduces visibility
 stress_level   → placeholder for future: rush-hour aggressiveness modifier
 """
@@ -22,7 +24,7 @@ class Weather(Enum):
 @dataclass
 class SimulationConfig:
     # --- World knobs ---
-    traffic_level: float = 0.5       # 0.0–1.0, multiplier on spawn rates
+    traffic_level: float = 0.5       # multiplier on spawn rates, 1.0 = peak near capacity
     weather: Weather = Weather.CLEAR  # no effect yet
     stress_level: float = 0.3        # no effect yet
 

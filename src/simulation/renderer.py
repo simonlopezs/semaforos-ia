@@ -356,28 +356,40 @@ class Renderer:
 
             pygame.draw.polygon(self.screen, color, corners)
 
+    _hud_cache: dict | None = None
+    _hud_cache_t: float = -1.0
+
     def _draw_hud(self, sim: Simulator) -> None:
         cfg = self.config
         x = cfg.window_width - self.hud_width + 10
         y = 20
         line_h = 20
 
+        # Network measures, refreshed twice per simulated second (queues
+        # scan every lane)
+        if sim.time - self._hud_cache_t >= 0.5 or self._hud_cache is None:
+            self._hud_cache = sim.metrics.snapshot()
+            self._hud_cache_t = sim.time
+        m = self._hud_cache
+        trips = max(1, sim.completed_trips)
+        hour = sim.clock_hour
         lines = [
             ("SIMULACIÓN", self.font_big, (220, 220, 240)),
             ("", self.font, (160, 160, 180)),
-            (f"Tiempo: {sim.time:.1f}s", self.font, (180, 180, 200)),
+            (f"Hora: {int(hour):02d}:{int(hour * 60) % 60:02d}  (t={sim.time:.0f}s)", self.font, (180, 180, 200)),
             (f"Vehículos: {len(sim.city.vehicles)}", self.font, (180, 180, 200)),
-            (f"Spawned: {sim.total_spawned}", self.font, (140, 140, 160)),
-            (f"Despawned: {sim.total_despawned}", self.font, (140, 140, 160)),
-            ("", self.font, (160, 160, 180)),
-            (f"Tráfico: {cfg.traffic_level:.1f}", self.font, (180, 180, 200)),
-            (f"Clima: {cfg.weather.value}", self.font, (180, 180, 200)),
+            (f"Tráfico: {cfg.traffic_level:.1f} × {sim.demand.multiplier(sim.time):.2f}", self.font, (180, 180, 200)),
             (f"Velocidad: {cfg.time_scale:.1f}x", self.font, (180, 180, 200)),
             ("", self.font, (160, 160, 180)),
-            ("EFICIENCIA", self.font_big, (220, 220, 240)),
+            ("MEDIDAS", self.font_big, (220, 220, 240)),
             ("", self.font, (160, 160, 180)),
-            (f"Optimalidad: {sim.avg_optimality:.0%}", self.font, (180, 180, 200)),
-            (f"Viajes comp: {sim.completed_trips}", self.font, (140, 140, 160)),
+            (f"Viajes: {sim.completed_trips}  (abort. {sim.aborted_trips})", self.font, (180, 180, 200)),
+            (f"Demora/viaje: {m['avg_delay_per_trip_s']:.0f} s", self.font, (180, 180, 200)),
+            (f"Detenciones/viaje: {m['total_stops'] / trips:.2f}", self.font, (180, 180, 200)),
+            (f"En cola ahora: {m['queued_vehicles']}", self.font, (180, 180, 200)),
+            (f"Esperando entrar: {m['entry_backlog']}", self.font, (180, 180, 200)),
+            (f"Desborde: {m['spillback_s']:.0f} s", self.font, (180, 180, 200)),
+            (f"Optimalidad: {sim.avg_optimality:.0%}", self.font, (140, 140, 160)),
             ("", self.font, (160, 160, 180)),
             ("CONTROLES", self.font_big, (220, 220, 240)),
             ("", self.font, (160, 160, 180)),

@@ -63,7 +63,11 @@ def build_grid_city(
     green_ew: float = 30.0,         # green duration for E-W traffic
     yellow: float = 4.0,
     all_red: float = 2.0,
-    spawn_rate: float = 8.0,        # vehicles / minute per spawn point
+    # Vehicles / minute per border entry at traffic_level 1.0. Calibrated
+    # so that 1.0 is a peak hour at ~90 % of the default single-lane 4×4
+    # grid's capacity (~5,000 veh/h network-wide); above ~1.15 it saturates.
+    spawn_rate: float = 4.4,
+    residential_rate: tuple[float, float] = (0.3, 1.1),  # veh/min per house
     lanes_per_direction: int = 1,   # through lanes per direction
     left_turn_lanes: bool = False,  # add an exclusive left-turn lane (centre)
     protected_left: bool = False,   # left arrows in their own stage (no permitted left)
@@ -300,6 +304,7 @@ def build_grid_city(
             kind=SpawnKind.CITY_BORDER,
             street_id=street_id,
             street_progress=1.0,
+            intersection_id=node.id,
             capture_radius=8.0,
         )
         city.add_despawn_point(dp)
@@ -335,7 +340,7 @@ def build_grid_city(
             street_id=street.id,
             street_progress=progress,
             heading=heading,
-            spawn_rate=rng.uniform(0.5, 2.0),  # much lower than border
+            spawn_rate=rng.uniform(*residential_rate),  # much lower than border
             vehicle_type_weights=residential_weights,
         )
         city.add_spawn_point(sp)

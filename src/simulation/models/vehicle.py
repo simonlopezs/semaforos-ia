@@ -162,12 +162,19 @@ class Vehicle:
     lane_change_cooldown: float = 0.0
     lane_shift: float = 0.0
     lane_changes: int = 0
+    # Seconds stopped at the line in a lane that does not allow its turn
+    lane_stuck_s: float = 0.0
     # Seconds spent stopped while yielding (first-come-first-served tiebreak)
     yield_wait: float = 0.0
     # What holds the vehicle at its stop line this tick, if anything:
     # "light", "congestion" (exit full), "yield", "lane" (stuck in a lane
     # that does not allow its turn) or None
     stop_cause: str | None = None
+
+    # Measures (see metrics.py): time lost against the speed limit, stops
+    delay_s: float = 0.0
+    stops: int = 0
+    stop_armed: bool = False   # True once moving again: next standstill is a stop
 
     # Simulation bookkeeping
     distance_traveled: float = 0.0   # meters since spawn

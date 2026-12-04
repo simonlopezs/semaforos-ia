@@ -152,7 +152,9 @@ class Street:
     # place, call `invalidate_geometry()`.
 
     def invalidate_geometry(self) -> None:
+        """Call after changing `nodes`, lanes or `lane_turns` in place."""
         self.__dict__.pop("_geom", None)
+        self.__dict__.pop("_lane_cache", None)
 
     def _geometry(self) -> tuple[list[Segment2D], list[float], list[float], list[float], float]:
         """(segments, segment lengths, cumulative start distances, bearings, total)."""
@@ -195,17 +197,35 @@ class Street:
             for i in range(self.lanes_in(fwd))
         ]
 
+    def _lanes_cache(self) -> dict:
+        cache = self.__dict__.get("_lane_cache")
+        if cache is None:
+            cache = self.__dict__["_lane_cache"] = {}
+        return cache
+
     def lane(self, forward: bool, index: int) -> Lane:
-        per_lane = self.lane_turns.get(forward, [])
-        turns = per_lane[index] if index < len(per_lane) else frozenset()
-        return Lane(forward=forward, index=index, width=self.lane_width, turns=turns)
+        cache = self._lanes_cache()
+        key = (forward, index)
+        lane = cache.get(key)
+        if lane is None:
+            per_lane = self.lane_turns.get(forward, [])
+            turns = per_lane[index] if index < len(per_lane) else frozenset()
+            lane = cache[key] = Lane(
+                forward=forward, index=index, width=self.lane_width, turns=turns
+            )
+        return lane
 
     def lanes_for_turn(self, forward: bool, turn: str | None) -> list[int]:
         """Lane indices in that direction from which `turn` is allowed."""
-        return [
-            i for i in range(self.lanes_in(forward))
-            if self.lane(forward, i).allows(turn)
-        ]
+        cache = self._lanes_cache()
+        key = ("turn", forward, turn)
+        res = cache.get(key)
+        if res is None:
+            res = cache[key] = [
+                i for i in range(self.lanes_in(forward))
+                if self.lane(forward, i).allows(turn)
+            ]
+        return res
 
     def lane_center_offset(self, index: int) -> float:
         """Distance (m) from the centre line to the middle of lane `index`."""

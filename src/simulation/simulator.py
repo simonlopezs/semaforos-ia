@@ -28,6 +28,8 @@ from src.simulation.car_following import (
     turn_speed,
 )
 from src.simulation.config import SimulationConfig
+from src.simulation.demand import DemandModel
+from src.simulation.metrics import TrafficMetrics
 from src.simulation.enums import TrafficLightState, VehicleState, VehicleType
 from src.simulation.models.city import City
 from src.simulation.models.driver import Driver
@@ -52,6 +54,8 @@ LOOKAHEAD_M = 80.0
 # to stop at the line no longer stops for a hold that just appeared
 # (approaching priority vehicle, filling exit): they are committed.
 COMMIT_FACTOR = 1.3
+# A blocked entry retries after this many seconds
+SPAWN_RETRY_S = 0.5
 # Vehicles that can wait to enter at one spawn point before demand is dropped
 MAX_ENTRY_QUEUE = 50
 # Speed (m/s) at which a vehicle turns off into its destination (driveway)
@@ -69,6 +73,11 @@ LC_THRESHOLD = 0.3
 LC_NO_VOLUNTARY_M = 20.0
 # Seconds between two changes of the same vehicle
 LC_COOLDOWN_S = 3.0
+# Drivers less aggressive than this open a gap for a vehicle that must merge
+COURTESY_MAX_AGGRESSION = 0.8
+# Seconds stuck at the line in a lane that doesn't allow the turn before
+# the driver takes another turn and re-plans
+LANE_GIVE_UP_S = 15.0
 # Lateral speed for drawing the change (m/s)
 LC_LATERAL_SPEED = 1.5
 
@@ -113,9 +122,11 @@ class Simulator(RightOfWay):
         config: SimulationConfig,
         seed: int = 42,
         randomize_signals: bool = True,
+        demand: DemandModel | None = None,
     ):
         self.city = city
         self.config = config
+        self.demand = demand or DemandModel()
         self.rng = random.Random(seed)
         self.time: float = 0.0
         self.total_spawned: int = 0
@@ -132,12 +143,16 @@ class Simulator(RightOfWay):
 
         self._decel_cache: dict[tuple, float] = {}
         self._init_right_of_way()
+        self.metrics = TrafficMetrics(self)
+        # (street, direction, lane) → vehicles waiting to merge into it
+        self._merge_requests: dict[LaneKey, list[Vehicle]] = {}
         # Entry queues: vehicles due but not yet able to enter, the
         # vehicle-seconds they have waited, and demand dropped because a
         # queue overflowed MAX_ENTRY_QUEUE.
         self.entry_backlog: int = 0
         self.entry_wait_s: float = 0.0
         self.rejected_demand: int = 0
+        self._spawn_retry_at: dict[str, float] = {}
         self._spawn_accum: dict[str, float] = {
             sp_id: 0.0 for sp_id in city.spawn_points
         }
@@ -154,6 +169,7 @@ class Simulator(RightOfWay):
             for turn in (light.controlled_turns or (None,)):
                 heads[turn] = light
         self.lane_changes: int = 0
+        self.reroutes: int = 0
 
         if randomize_signals:
             randomize_signal_timings(city, seed=seed)
@@ -179,6 +195,7 @@ class Simulator(RightOfWay):
             optimality = route.optimal_time / vehicle.time_alive
             self.optimality_sum += min(optimality, 1.0)
             self.completed_trips += 1
+            self.metrics.on_trip_end(vehicle)
 
     def _pre_spawn(self) -> None:
         """Spawn an initial batch of vehicles so the city isn't empty."""
@@ -204,6 +221,45 @@ class Simulator(RightOfWay):
         """Ask an intersection to give green to `stage` as soon as it safely can."""
         self.city.signal_controllers[intersection_id].request_stage(stage)
 
+    def observe(self, intersection_id: str) -> dict:
+        """
+        What an agent controlling `intersection_id` sees now: the signal
+        state and, per incoming approach (ordered by heading, so the order
+        is stable), queue, vehicles approaching, arrivals so far.
+        """
+        ctrl = self.city.signal_controllers.get(intersection_id)
+        queues = self.metrics.queues()
+        approaches = []
+        for street, fwd, lane in self._approaches.get(intersection_id, ()):
+            if lane:
+                continue  # one entry per approach street
+            q = queues.get((intersection_id, street.id), {})
+            st = self.metrics.approaches.get((intersection_id, street.id))
+            approaches.append({
+                "street_id": street.id,
+                "heading": street_heading_from(street, street.entry_intersection(fwd)),
+                "lanes": street.lanes_in(fwd),
+                "queue_vehicles": q.get("vehicles", 0),
+                "queue_m": q.get("length_m", 0.0),
+                "approaching": q.get("approaching", 0),
+                "spillback": q.get("spillback", False),
+                "arrivals": st.arrivals if st else 0,
+            })
+        approaches.sort(key=lambda a: a["heading"])
+        return {
+            "intersection_id": intersection_id,
+            "stage": ctrl.current_stage if ctrl else None,
+            "n_stages": len(ctrl.stages) if ctrl else 0,
+            "interval": ctrl.interval.value if ctrl else None,
+            "time_in_interval": ctrl.time_in_interval if ctrl else 0.0,
+            "approaches": approaches,
+        }
+
+    @property
+    def clock_hour(self) -> float:
+        """Simulated time of day (hours)."""
+        return self.demand.hour_at(self.time)
+
     # ------------------------------------------------------------------
     # Main tick
     # ------------------------------------------------------------------
@@ -224,6 +280,7 @@ class Simulator(RightOfWay):
         self._spawn_vehicles(dt)
         self._update_vehicles(dt)
         self._despawn_vehicles()
+        self.metrics.on_step(dt)
 
     # ------------------------------------------------------------------
     # 1. Traffic lights
@@ -275,12 +332,16 @@ class Simulator(RightOfWay):
         for sp in self.city.spawn_points.values():
             if not sp.is_active:
                 continue
-            acc = self._spawn_accum[sp.id] + sp.spawn_rate * self.config.traffic_level * dt / 60.0
-            while acc >= 1.0:
+            acc = self._spawn_accum[sp.id] + self.demand.arrivals(
+                sp, self.time, dt, self.config.traffic_level, self.rng
+            )
+            while acc >= 1.0 and self.time >= self._spawn_retry_at.get(sp.id, 0.0):
                 if len(self.city.vehicles) >= self.config.max_vehicles:
                     break
                 result = self._try_spawn(sp)
                 if result == "blocked":
+                    # The spot frees up over seconds, not steps: retry later
+                    self._spawn_retry_at[sp.id] = self.time + SPAWN_RETRY_S
                     break
                 acc -= 1.0  # spawned, or unroutable (dropped, it can't exist)
             if acc > MAX_ENTRY_QUEUE + 1.0:
@@ -332,13 +393,37 @@ class Simulator(RightOfWay):
         # street, so the first node it can choose a turn at is the one ahead.
         origin_intersection_id = street.exit_intersection(forward)
 
-        # Pick a random point on a random street as destination
-        all_streets = list(self.city.streets.values())
-        if not all_streets:
-            return "skip"
+        # Destination from the demand model's origin-destination choice
+        spawn_iid = street.entry_intersection(forward)
+        dp = self.demand.choose_destination(
+            sp, list(self.city.despawn_points.values()), self.rng,
+            origin_iid=spawn_iid if sp.kind == SpawnKind.CITY_BORDER else None,
+        )
+        if dp is not None and dp.kind == SpawnKind.CITY_BORDER:
+            # Leave the map through a border node: removed on reaching it
+            route = self.router.find_route(origin_intersection_id, dp.intersection_id)
+            if not route:
+                return "skip"
+            route.current_index = 0
+            self.router.compute_route_metrics(route)
+            first_leg = L - at_m
+            route.total_distance += first_leg
+            if street.effective_max_speed_ms > 0:
+                route.optimal_time += first_leg / street.effective_max_speed_ms
+            return self._finish_spawn(vehicle, street, forward, at_m, route, dp.id)
 
-        dest_street = self.rng.choice(all_streets)
-        dest_progress = self.rng.uniform(0.15, 0.85)  # avoid extremes near intersections
+        if dp is not None:
+            dest_street = self.city.get_street(dp.street_id)
+            dest_progress = dp.street_progress
+        else:
+            dest_street = None
+        if dest_street is None:
+            # No internal destinations defined: any point of any street
+            all_streets = list(self.city.streets.values())
+            if not all_streets:
+                return "skip"
+            dest_street = self.rng.choice(all_streets)
+            dest_progress = self.rng.uniform(0.15, 0.85)
 
         # Route to either end of the destination street; keep the faster one,
         # avoiding routes that arrive along the destination street itself
@@ -377,9 +462,16 @@ class Simulator(RightOfWay):
 
         if not route:
             return "skip"  # can't route
+        return self._finish_spawn(
+            vehicle, street, forward, at_m, route, dp.id if dp else dest_street.id
+        )
 
+    def _finish_spawn(
+        self, vehicle: Vehicle, street: Street, forward: bool, at_m: float,
+        route: Route, destination_id: str,
+    ) -> str:
         vehicle.planned_route = route
-        vehicle.destination_id = dest_street.id
+        vehicle.destination_id = destination_id
 
         # Spawn at the spawn point itself (border or mid-block); skip if occupied
         entry = street.entry_intersection(forward)
@@ -573,6 +665,12 @@ class Simulator(RightOfWay):
                 ahead = vehs[idx - 1]
                 gap = ahead.lane_pos - ahead.length - v.lane_pos
                 obstacles.append((gap, ahead.speed, ahead.acceleration))
+            # Courtesy: let in a vehicle from the next lane that must merge
+            # into ours, if it is already ahead of us
+            for r in self._merge_requests.get((street.id, v.forward, v.current_lane_index), ()):
+                gap = r.lane_pos - r.length - v.lane_pos
+                if 0.5 < gap < 40.0 and v.driver.aggression < COURTESY_MAX_AGGRESSION:
+                    obstacles.append((gap, r.speed, r.acceleration))
 
             # Where the route goes after this street, and with which turn
             next_street = None
@@ -666,6 +764,17 @@ class Simulator(RightOfWay):
                 and dist_to_line > -0.1
                 and not street.lane(v.forward, v.current_lane_index).allows(mv.turn.value)
             )
+            if wrong_lane and v.speed < 0.5 and dist_to_line < 5.0:
+                v.lane_stuck_s += dt
+                if v.lane_stuck_s > LANE_GIVE_UP_S and self._reroute_for_lane(
+                    v, street, target_iid
+                ):
+                    v.lane_stuck_s = 0.0
+                    next_street = self._next_street(v, target_iid)
+                    mv = self._movement(target_iid, street, next_street) if next_street else None
+                    wrong_lane = False
+            else:
+                v.lane_stuck_s = 0.0
             v.stop_cause = (
                 "light" if must_stop_for_light
                 else "congestion" if must_stop_congestion
@@ -749,6 +858,7 @@ class Simulator(RightOfWay):
                 if L - v.lane_pos < stop_margin:
                     v.box_intersection_id = target_iid
                     v.box_movement = mv
+                    self.metrics.on_enter_box(target_iid, street.id, mv.turn.value)
 
             # --- State label ---
             if v.speed < 0.1:
@@ -772,6 +882,7 @@ class Simulator(RightOfWay):
                 )
             v.distance_traveled += travel
             v.time_alive += dt
+            self.metrics.on_vehicle(v, street, target_iid, dt)
             if v.speed < 0.1:
                 v.time_waiting += dt
 
@@ -799,6 +910,8 @@ class Simulator(RightOfWay):
     def _change_lanes(self, lanes: Lanes, dt: float) -> None:
         """
         MOBIL lane changing (Kesting, Treiber & Helbing 2007), instantaneous.
+        A blocked mandatory change leaves a merge request that courteous
+        drivers in the target lane answer by opening a gap.
 
         Mandatory: the current lane does not allow the vehicle's next turn;
         it moves one lane toward an allowed one as soon as the gap is safe
@@ -809,6 +922,7 @@ class Simulator(RightOfWay):
         Safety, both cases: the new follower never has to brake harder than
         LC_SAFE_DECEL (LC_SAFE_DECEL_MANDATORY when forced).
         """
+        self._merge_requests = {}
         for key, vehs in list(lanes.items()):
             street_id, forward, lane = key
             street = self.city.streets[street_id]
@@ -836,9 +950,49 @@ class Simulator(RightOfWay):
                     continue
                 else:
                     options = [x for x in (lane - 1, lane + 1) if x in allowed]
+                changed = False
                 for new_lane in options:
                     if self._try_lane_change(v, street, forward, lane, new_lane, lanes, mandatory):
+                        changed = True
                         break
+                if mandatory and not changed:
+                    # Ask the target lane to make room (courtesy, see update)
+                    self._merge_requests.setdefault(
+                        (street_id, forward, options[0]), []
+                    ).append(v)
+
+    def _reroute_for_lane(self, v: Vehicle, street: Street, iid: str) -> bool:
+        """
+        Give up on a turn the vehicle cannot get into the lane for: take the
+        best movement its current lane allows and re-plan from there, like
+        a driver going round the block. Returns True if a new route exists.
+        """
+        route: Route | None = v.planned_route  # type: ignore[assignment]
+        if not route or route.next_intersection_id != iid:
+            return False
+        lane = street.lane(v.forward, v.current_lane_index)
+        dest_node = route.intersection_ids[-1]
+        best: tuple[float, list[str]] | None = None
+        for sid in self.city.intersections[iid].street_ids:
+            nxt = self.city.streets.get(sid)
+            fwd = nxt.direction_from(iid) if nxt else None
+            if nxt is None or fwd is None:
+                continue
+            if not lane.allows(self._movement(iid, street, nxt).turn.value):
+                continue
+            far = nxt.exit_intersection(fwd)
+            r = self.router.find_route(far, dest_node)
+            if r is None:
+                continue
+            self.router.compute_route_metrics(r)
+            cost = r.optimal_time + nxt.length / max(1.0, nxt.effective_max_speed_ms)
+            if best is None or cost < best[0]:
+                best = (cost, r.intersection_ids)
+        if best is None:
+            return False
+        route.intersection_ids = route.intersection_ids[: route.current_index + 1] + best[1]
+        self.reroutes += 1
+        return True
 
     def _desired_speed(self, v: Vehicle, street: Street) -> float:
         return min(street.effective_max_speed_ms * v.desired_speed_factor, v.max_speed)

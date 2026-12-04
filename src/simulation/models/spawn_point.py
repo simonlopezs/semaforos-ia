@@ -116,6 +116,9 @@ class DespawnPoint:
     # Where along the street this point sits [0.0 = start, 1.0 = end]
     street_progress: float = 1.0
 
+    # For exits through the map border: the border intersection vehicles
+    # leave through (they are removed on reaching it)
+    intersection_id: str = ""
     # Capture radius: vehicle is despawned when its front is within this distance
     capture_radius: float = 5.0    # meters
 
