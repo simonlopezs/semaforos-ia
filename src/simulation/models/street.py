@@ -136,18 +136,40 @@ class Street:
     def effective_max_speed_kmh(self) -> float:
         return self.effective_max_speed_ms * 3.6
 
+    # Geometry is read millions of times per simulated minute, so it is
+    # computed once and cached. The cache rebuilds itself if `nodes` is
+    # replaced or grows/shrinks; after editing a node's coordinates in
+    # place, call `invalidate_geometry()`.
+
+    def invalidate_geometry(self) -> None:
+        self.__dict__.pop("_geom", None)
+
+    def _geometry(self) -> tuple[list[Segment2D], list[float], list[float], list[float], float]:
+        """(segments, segment lengths, cumulative start distances, bearings, total)."""
+        cached = self.__dict__.get("_geom")
+        if cached is not None and cached[0] is self.nodes and cached[1] == len(self.nodes):
+            return cached[2]
+        segs = [Segment2D(self.nodes[i], self.nodes[i + 1]) for i in range(len(self.nodes) - 1)]
+        lengths = [sg.length for sg in segs]
+        starts: list[float] = []
+        acc = 0.0
+        for ln in lengths:
+            starts.append(acc)
+            acc += ln
+        bearings = [sg.bearing_deg for sg in segs]
+        geom = (segs, lengths, starts, bearings, acc)
+        self.__dict__["_geom"] = (self.nodes, len(self.nodes), geom)
+        return geom
+
     @property
     def segments(self) -> list[Segment2D]:
         """The polyline broken into directed segments."""
-        return [
-            Segment2D(self.nodes[i], self.nodes[i + 1])
-            for i in range(len(self.nodes) - 1)
-        ]
+        return self._geometry()[0]
 
     @property
     def length(self) -> float:
         """Total arc length of the street in meters."""
-        return sum(s.length for s in self.segments)
+        return self._geometry()[4]
 
     @property
     def total_lanes(self) -> int:
@@ -181,17 +203,19 @@ class Street:
         Return the position and heading at `distance` meters from the start.
         Returns (point, heading_deg).
         """
-        remaining = distance
-        for seg in self.segments:
-            if remaining <= seg.length:
-                t = remaining / seg.length if seg.length > 0 else 0.0
-                return seg.point_at(t), seg.bearing_deg
-            remaining -= seg.length
-        # Past end → clamp to last point
-        last_seg = self.segments[-1] if self.segments else None
-        if last_seg:
-            return last_seg.end, last_seg.bearing_deg
-        return self.nodes[-1], 0.0
+        segs, lengths, starts, bearings, _ = self._geometry()
+        if not segs:
+            return self.nodes[-1], 0.0
+        # Streets have few segments: a reverse linear scan beats bisect here.
+        i = len(segs) - 1
+        while i > 0 and distance < starts[i]:
+            i -= 1
+        seg_len = lengths[i]
+        if distance >= starts[i] + seg_len:
+            if i == len(segs) - 1:
+                return segs[i].end, bearings[i]  # past end → clamp to last point
+        t = (distance - starts[i]) / seg_len if seg_len > 0 else 0.0
+        return segs[i].point_at(t), bearings[i]
 
     def lane_offset(self, lane: Lane, lane_width: float = 3.5) -> float:
         """

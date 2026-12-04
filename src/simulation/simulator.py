@@ -111,6 +111,7 @@ class Simulator:
         # correct car-following model this should stay ~0.
         self.overlap_corrections: int = 0
 
+        self._decel_cache: dict[tuple, float] = {}
         self._spawn_accum: dict[str, float] = {
             sp_id: 0.0 for sp_id in city.spawn_points
         }
@@ -174,6 +175,16 @@ class Simulator:
     # ------------------------------------------------------------------
     # Main tick
     # ------------------------------------------------------------------
+
+    def step(self, seconds: float | None = None) -> None:
+        """
+        Advance by `seconds` (default: one physics step) using fixed
+        `config.physics_dt` steps. Use this, not tick(), from training code.
+        """
+        dt = self.config.physics_dt
+        n = 1 if seconds is None else max(1, round(seconds / dt))
+        for _ in range(n):
+            self.tick(dt)
 
     def tick(self, dt: float) -> None:
         self.time += dt
@@ -348,8 +359,15 @@ class Simulator:
         return lanes
 
     def _max_physical_decel(self, v: Vehicle, street: Street) -> float:
-        mu = compute_effective_friction(self.config.weather, street.pavement_condition, v.mass)
-        return min(mu * G, v.emergency_deceleration)
+        # Cached per (vehicle, pavement, weather): it is asked every tick.
+        key = (v.id, street.pavement_condition, self.config.weather)
+        val = self._decel_cache.get(key)
+        if val is None:
+            mu = compute_effective_friction(
+                self.config.weather, street.pavement_condition, v.mass
+            )
+            val = self._decel_cache[key] = min(mu * G, v.emergency_deceleration)
+        return val
 
     def _next_street(self, v: Vehicle, target_iid: str) -> Street | None:
         """The street the vehicle will take after `target_iid`, per its route."""
@@ -470,15 +488,18 @@ class Simulator:
 
         for v in list(self.city.vehicles.values()):
             street = self.city.get_street(v.current_street_id) if v.current_street_id else None
-            if not street or street.length <= 0:
+            if not street:
+                continue
+            L = street.length
+            if L <= 0:
                 continue
 
             is_forward = v.current_lane_index == 0
             if is_forward:
-                dist_to_end = (1.0 - v.street_progress) * street.length
+                dist_to_end = (1.0 - v.street_progress) * L
                 target_iid = street.end_intersection_id
             else:
-                dist_to_end = v.street_progress * street.length
+                dist_to_end = v.street_progress * L
                 target_iid = street.start_intersection_id
 
             target_inter = self.city.get_intersection(target_iid)
@@ -497,7 +518,7 @@ class Simulator:
             idx = vehs.index(v)
             if idx > 0:
                 ahead = vehs[idx - 1]
-                gap = abs(ahead.street_progress - v.street_progress) * street.length - ahead.length
+                gap = abs(ahead.street_progress - v.street_progress) * L - ahead.length
                 obstacles.append((gap, ahead.speed, ahead.acceleration))
 
             # --- 2. Signal at the stop line ---
@@ -548,7 +569,7 @@ class Simulator:
                 dest = (
                     route.destination_progress - v.street_progress if is_forward
                     else v.street_progress - route.destination_progress
-                ) * street.length
+                ) * L
                 obstacles.append((max(dest, 0.0) + s0, 0.0, 0.0))
 
             # --- Acceleration ---
@@ -585,7 +606,7 @@ class Simulator:
                 v.speed += acc * dt
             v.acceleration = acc
 
-            delta = travel / street.length
+            delta = travel / L
             v.street_progress += delta if is_forward else -delta
 
             # --- Hard clamps (safety net; IDM should already respect them) ---
@@ -597,12 +618,12 @@ class Simulator:
                     v.speed = 0.0
             if must_stop_for_light or must_stop_congestion:
                 if is_forward:
-                    stop_progress = 1.0 - stop_margin / street.length
+                    stop_progress = 1.0 - stop_margin / L
                     if v.street_progress > stop_progress:
                         v.street_progress = stop_progress
                         v.speed = 0.0
                 else:
-                    stop_progress = stop_margin / street.length
+                    stop_progress = stop_margin / L
                     if v.street_progress < stop_progress:
                         v.street_progress = stop_progress
                         v.speed = 0.0
@@ -620,7 +641,7 @@ class Simulator:
                 v.state = VehicleState.CRUISING
 
             clamped_progress = max(0.0, min(1.0, v.street_progress))
-            pos, heading = street.point_at_distance(clamped_progress * street.length)
+            pos, heading = street.point_at_distance(clamped_progress * L)
             v.position = pos
             v.heading = heading if is_forward else (heading + 180) % 360
 
@@ -880,6 +901,9 @@ class Simulator:
                 to_remove.append(v.id)
 
         self.aborted_trips += len(to_remove)
+        if len(self._decel_cache) > 20 * max(1, len(self.city.vehicles)):
+            alive = self.city.vehicles
+            self._decel_cache = {k: x for k, x in self._decel_cache.items() if k[0] in alive}
         for vid in to_remove:
             self.city.remove_vehicle(vid)
             self.total_despawned += 1

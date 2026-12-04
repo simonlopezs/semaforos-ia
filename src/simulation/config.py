@@ -28,6 +28,10 @@ class SimulationConfig:
 
     # --- Simulation ---
     time_scale: float = 1.0          # >1 = fast-forward
+    # Fixed physics step (s). Measured on the 4x4 grid: 0.1 s keeps queue
+    # discharge within ~6 % of a 1/60 s step; 0.25 s → −12 %, 0.5 s → −15 %
+    # (vehicles react late and bunch up). Keep 0.1 unless re-validated.
+    physics_dt: float = 0.1
     fps: int = 60
 
     # --- Geometry fallback ---

@@ -56,6 +56,9 @@ def main() -> None:
     args = parse_args()
     sim, renderer = build_simulation(args)
     paused = False
+    # Physics runs in fixed steps regardless of frame rate, so the window
+    # shows exactly what a headless (training) run would compute.
+    pending = 0.0
 
     try:
         while True:
@@ -74,6 +77,7 @@ def main() -> None:
                     elif event.key == pygame.K_r:
                         sim, renderer = build_simulation(args)
                         paused = False
+                        pending = 0.0
                     elif event.key == pygame.K_UP:
                         sim.config.traffic_level = min(5.0, sim.config.traffic_level + 0.1)
                     elif event.key == pygame.K_DOWN:
@@ -87,7 +91,12 @@ def main() -> None:
 
             # --- Update ---
             if not paused:
-                sim.tick(sim_dt)
+                step = sim.config.physics_dt
+                # Cap catch-up after a stall so the window stays responsive
+                pending = min(pending + sim_dt, 20 * step)
+                while pending >= step:
+                    sim.tick(step)
+                    pending -= step
 
             # --- Render ---
             renderer.render(sim)

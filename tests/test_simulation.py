@@ -4,7 +4,7 @@ from src.simulation.config import SimulationConfig
 from src.simulation.enums import TrafficLightState
 from src.simulation.simulator import Simulator
 
-DT = 1 / 60
+DT = 0.1  # same as SimulationConfig.physics_dt
 
 
 def _run(seconds: float, seed: int = 42) -> Simulator:
