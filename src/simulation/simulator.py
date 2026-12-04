@@ -186,32 +186,30 @@ class Simulator:
         driver = Driver.random(seed=self.rng.randint(0, 2**31))
         vehicle = Vehicle.from_spec(spec, driver=driver, seed=self.rng.randint(0, 2**31))
 
-        # Determine direction on street and origin intersection
+        # Determine direction on street.
         if sp.kind == SpawnKind.CITY_BORDER:
             start_inter = self.city.get_intersection(street.start_intersection_id)
             end_inter = self.city.get_intersection(street.end_intersection_id)
             if start_inter and sp.position.distance_to(start_inter.position) < 5:
                 forward = True
                 vehicle.street_progress = 0.01
-                origin_intersection_id = street.start_intersection_id
             elif end_inter and sp.position.distance_to(end_inter.position) < 5:
                 forward = False
                 vehicle.street_progress = 0.99
-                origin_intersection_id = street.end_intersection_id
             else:
                 forward = self.rng.choice([True, False])
                 vehicle.street_progress = sp.street_progress
-                origin_intersection_id = (
-                    street.end_intersection_id if forward
-                    else street.start_intersection_id
-                )
         else:
             forward = self.rng.choice([True, False])
             vehicle.street_progress = sp.street_progress
-            origin_intersection_id = (
-                street.end_intersection_id if forward
-                else street.start_intersection_id
-            )
+
+        # The route starts at the intersection the vehicle is driving TOWARD,
+        # not the one behind it: the vehicle is already committed to this
+        # street, so the first node it can choose a turn at is the one ahead.
+        origin_intersection_id = (
+            street.end_intersection_id if forward
+            else street.start_intersection_id
+        )
 
         # Pick a random point on a random street as destination
         all_streets = list(self.city.streets.values())
@@ -221,24 +219,33 @@ class Simulator:
         dest_street = self.rng.choice(all_streets)
         dest_progress = self.rng.uniform(0.15, 0.85)  # avoid extremes near intersections
 
-        # Route to the intersection closest to the destination point
-        # Try both ends — pick the one that gives a valid route
+        # Route to either end of the destination street; keep the faster one.
         route: Route | None = None
         for dest_iid in (dest_street.start_intersection_id, dest_street.end_intersection_id):
             if dest_iid == origin_intersection_id and dest_street.id == street.id:
                 continue  # skip routing to ourselves
             candidate = self.router.find_route(origin_intersection_id, dest_iid)
-            if candidate and not candidate.is_finished:
-                candidate.destination_street_id = dest_street.id
-                candidate.destination_progress = dest_progress
+            if not candidate:
+                continue
+            # The origin is the node ahead, not yet reached: it is the first
+            # target, so the pointer starts at 0 (find_route assumes 1).
+            candidate.current_index = 0
+            candidate.destination_street_id = dest_street.id
+            candidate.destination_progress = dest_progress
+            # Optimal travel time (all green, speed limit), plus the leg
+            # still to drive on the spawn street up to the origin node.
+            self.router.compute_route_metrics(candidate)
+            first_leg = (
+                (1.0 - vehicle.street_progress) if forward else vehicle.street_progress
+            ) * street.length
+            candidate.total_distance += first_leg
+            if street.effective_max_speed_ms > 0:
+                candidate.optimal_time += first_leg / street.effective_max_speed_ms
+            if route is None or candidate.optimal_time < route.optimal_time:
                 route = candidate
-                break
 
         if not route:
             return  # can't route, skip
-
-        # Calculate optimal travel time (all green, speed limit)
-        self.router.compute_route_metrics(route)
 
         vehicle.planned_route = route
         vehicle.destination_id = dest_street.id

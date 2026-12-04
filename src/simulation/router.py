@@ -9,6 +9,7 @@ A Route is an ordered list of intersection IDs the vehicle must visit.
 from __future__ import annotations
 
 import heapq
+import itertools
 from dataclasses import dataclass, field
 
 from src.simulation.models.city import City
@@ -105,11 +106,14 @@ class Router:
         # dist[node] = (cost, previous_node)
         dist: dict[str, float] = {origin_id: 0.0}
         prev: dict[str, str | None] = {origin_id: None}
-        # priority queue: (cost, node_id)
-        pq: list[tuple[float, str]] = [(0.0, origin_id)]
+        # priority queue: (cost, insertion order, node_id). The counter breaks
+        # ties deterministically: comparing node IDs (random UUIDs) would pick
+        # a different equal-length path on every run, breaking seed replay.
+        counter = itertools.count()
+        pq: list[tuple[float, int, str]] = [(0.0, next(counter), origin_id)]
 
         while pq:
-            cost, node = heapq.heappop(pq)
+            cost, _, node = heapq.heappop(pq)
             if node == destination_id:
                 break
             if cost > dist.get(node, float("inf")):
@@ -119,7 +123,7 @@ class Router:
                 if new_cost < dist.get(neighbor, float("inf")):
                     dist[neighbor] = new_cost
                     prev[neighbor] = node
-                    heapq.heappush(pq, (new_cost, neighbor))
+                    heapq.heappush(pq, (new_cost, next(counter), neighbor))
 
         if destination_id not in prev:
             return None
