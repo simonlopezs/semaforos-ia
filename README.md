@@ -38,7 +38,14 @@ with VecSim([EnvSpec(seed=i, external_control=True) for i in range(14)]) as vec:
     out = vec.step(5.0, actions)       # actions[env][k] = etapa para ids[k] (o None)
 ```
 
-Mismo `EnvSpec` ⇒ mismos números en cualquier proceso (tests/test_parallel.py).
+Mismo `EnvSpec` ⇒ mismos números en cualquier proceso e intérprete (tests/test_parallel.py).
+
+Rendimiento (Ryzen 7 5700G, tráfico 1.0, grilla 4×4): ~50× tiempo real por
+proceso en CPython, ~100× en PyPy (`uv python install pypy@3.11`, y
+`python="pypy"` en `VecSim`/`run_many` o `SEMAFOROS_PYTHON=pypy`). PyPy escala
+mal con muchos procesos: con 8–15 ambos topan en ~400 s simulados por segundo.
+Úsalo con pocos workers. numpy no ayuda: ~70 % del paso son decisiones con
+ramas (semáforo, derecho de paso, pistas) que no se vectorizan.
 
 Módulos: `simulator.py` (motor), `car_following.py` (ACC), `right_of_way.py`
 (caja del cruce), `movements.py` (geometría de virajes), `demand.py`,

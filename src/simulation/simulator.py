@@ -19,6 +19,7 @@ handled the same way whatever its direction.
 from __future__ import annotations
 
 import random
+from typing import NamedTuple
 
 from src.simulation.car_following import (
     Obstacle,
@@ -114,6 +115,21 @@ def randomize_signal_timings(city: City, seed: int = 0) -> None:
 # ---------------------------------------------------------------------------
 # Simulator
 # ---------------------------------------------------------------------------
+
+class Decision(NamedTuple):
+    """Outcome of Simulator._decide for one vehicle this step."""
+    next_street: Street | None
+    mv: Movement | None
+    light: bool          # held by the signal
+    congestion: bool     # exit street full
+    yield_: bool         # right of way
+    wrong_lane: bool     # lane doesn't allow its turn
+    follow: tuple[float, float, float] | None  # exit's last vehicle, as an obstacle
+
+    @property
+    def hold(self) -> bool:
+        return self.light or self.congestion or self.yield_ or self.wrong_lane
+
 
 class Simulator(RightOfWay):
     def __init__(
@@ -677,6 +693,136 @@ class Simulator(RightOfWay):
     def _idm_acceleration(v: Vehicle, v0: float, obstacles: list[Obstacle]) -> float:
         return acc_acceleration(v, v0, obstacles)
 
+    def _decide(
+        self,
+        v: Vehicle,
+        street: Street,
+        target_iid: str,
+        dist_to_end: float,
+        dist_to_line: float,
+        lanes: Lanes,
+        occupancy,
+        dt: float,
+    ) -> Decision:
+        """
+        What holds `v` at its stop line, if anything: the signal, a full
+        exit street, the right of way, a lane that doesn't allow its turn.
+        Also the exit street's last vehicle to follow across the box.
+        """
+        s0 = v.driver.min_gap
+        follow: Obstacle | None = None
+        # Where the route goes after this street, and with which turn
+        _, next_street, mv, exit_lanes, _ = self._nav(v, street)
+
+        # --- 2. Signal at the stop line ---
+        must_stop_for_light = False
+        signal = self._signal_for(target_iid, street.id, mv.turn_name if mv else None)
+        if signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED):
+            # A vehicle that committed on yellow clears on early red
+            # (that is what the all-red interval is for).
+            if v.yellow_decision is not True and dist_to_line > -0.1:
+                must_stop_for_light = True
+        elif signal == TrafficLightState.YELLOW:
+            if v.yellow_decision is None:
+                v.yellow_decision = self._decide_yellow(v, street, dist_to_line)
+            must_stop_for_light = not v.yellow_decision and dist_to_line > -0.1
+        else:
+            v.yellow_decision = None
+
+        # --- 3. Exit street blocked: don't enter the intersection ---
+        must_stop_congestion = False
+        if next_street is not None and not must_stop_for_light and dist_to_line > -0.1:
+            rear = self._rearmost_on_entry(next_street, exit_lanes, lanes)
+            if rear is not None:
+                room, rear_speed, rear_acc = rear
+                if dist_to_end + room < LOOKAHEAD_M:
+                    # Room the exit will have once its last car stops
+                    # (braking at least 2 m/s², or harder if it already
+                    # is). We must fit entirely past the box edge, or our
+                    # rear would stay in the box and block cross traffic.
+                    final_room = room + rear_speed ** 2 / (2.0 * max(2.0, -rear_acc))
+                    exit_box = self.city.intersections[target_iid].stop_line_distance
+                    needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
+                    if final_room < v.length + s0 + exit_box and not (
+                        # Too late to stop comfortably and we still fit
+                        # on the exit (rear perhaps in the box): go on.
+                        needed > COMMIT_FACTOR * v.driver.comfortable_deceleration
+                        and final_room >= v.length + s0
+                    ):
+                        must_stop_congestion = True
+                    else:
+                        # Follow the last car of the exit street across
+                        # the intersection, even with a leader in our
+                        # lane: after the turn it becomes our leader.
+                        follow = (dist_to_end + room, rear_speed, rear_acc)
+
+        # --- 3b. Right of way in the intersection box ---
+        must_yield = False
+        if mv is not None and v.box_intersection_id != target_iid:
+            yield_reason = None
+            threat: Vehicle | None = None
+            if not must_stop_for_light and -0.1 < dist_to_line < YIELD_LOOKAHEAD_M:
+                yielded = self._must_yield(v, mv, signal, occupancy, lanes)
+                if yielded is not None:
+                    yield_reason, threat = yielded
+            if yield_reason is not None:
+                needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
+                if yield_reason == "box":
+                    # Crossing traffic already inside: stop if at all
+                    # possible (at walking pace anyone can).
+                    must_yield = (
+                        v.speed < 6.0 or needed <= self._max_physical_decel(v, street)
+                    )
+                else:
+                    # A priority vehicle still approaching: a driver who
+                    # can no longer stop comfortably goes on, but only if
+                    # the other one can still stop comfortably for us
+                    # (it will find the box busy and wait).
+                    must_yield = (
+                        v.speed < 1.0
+                        or needed <= COMMIT_FACTOR * v.driver.comfortable_deceleration
+                        or not self._can_stop_comfortably(threat, target_iid)
+                    )
+            # Deadlock timer: only time spent waiting for other drivers,
+            # not for an occupied box (that one always clears).
+            if must_yield and yield_reason == "priority" and v.speed < 0.5:
+                v.yield_wait += dt
+            elif not must_yield:
+                v.yield_wait = 0.0
+        # --- 3c. In a lane that does not allow our turn: stop at the line
+        #         until a lane change succeeds ---
+        wrong_lane = (
+            mv is not None
+            and v.box_intersection_id != target_iid
+            and dist_to_line > -0.1
+            and not street.lane(v.forward, v.current_lane_index).allows(mv.turn_name)
+        )
+        if wrong_lane and v.speed < 0.5 and dist_to_line < 5.0:
+            v.lane_stuck_s += dt
+            if v.lane_stuck_s > LANE_GIVE_UP_S and self._reroute_for_lane(
+                v, street, target_iid
+            ):
+                v.lane_stuck_s = 0.0
+                v.nav_cache = None
+                _, next_street, mv, exit_lanes, _ = self._nav(v, street)
+                wrong_lane = False
+        else:
+            v.lane_stuck_s = 0.0
+        v.stop_cause = (
+            "light" if must_stop_for_light
+            else "congestion" if must_stop_congestion
+            else "yield" if must_yield
+            else "lane" if wrong_lane
+            else None
+        )
+        hold_at_line = (
+            must_stop_for_light or must_stop_congestion or must_yield or wrong_lane
+        )
+        return Decision(
+            next_street, mv, must_stop_for_light, must_stop_congestion,
+            must_yield, wrong_lane, follow,
+        )
+
     def _update_vehicles(self, dt: float) -> None:
         lanes = self._lanes()
         occupancy = self._box_occupancy()
@@ -718,113 +864,14 @@ class Simulator(RightOfWay):
                 if 0.5 < gap < 40.0 and v.driver.aggression < COURTESY_MAX_AGGRESSION:
                     obstacles.append((gap, r.speed, r.acceleration))
 
-            # Where the route goes after this street, and with which turn
-            _, next_street, mv, exit_lanes, _ = self._nav(v, street)
-
-            # --- 2. Signal at the stop line ---
-            must_stop_for_light = False
-            signal = self._signal_for(target_iid, street.id, mv.turn_name if mv else None)
-            if signal in (TrafficLightState.RED, TrafficLightState.FLASHING_RED):
-                # A vehicle that committed on yellow clears on early red
-                # (that is what the all-red interval is for).
-                if v.yellow_decision is not True and dist_to_line > -0.1:
-                    must_stop_for_light = True
-            elif signal == TrafficLightState.YELLOW:
-                if v.yellow_decision is None:
-                    v.yellow_decision = self._decide_yellow(v, street, dist_to_line)
-                must_stop_for_light = not v.yellow_decision and dist_to_line > -0.1
-            else:
-                v.yellow_decision = None
-
-            # --- 3. Exit street blocked: don't enter the intersection ---
-            must_stop_congestion = False
-            if next_street is not None and not must_stop_for_light and dist_to_line > -0.1:
-                rear = self._rearmost_on_entry(next_street, exit_lanes, lanes)
-                if rear is not None:
-                    room, rear_speed, rear_acc = rear
-                    if dist_to_end + room < LOOKAHEAD_M:
-                        # Room the exit will have once its last car stops
-                        # (braking at least 2 m/s², or harder if it already
-                        # is). We must fit entirely past the box edge, or our
-                        # rear would stay in the box and block cross traffic.
-                        final_room = room + rear_speed ** 2 / (2.0 * max(2.0, -rear_acc))
-                        exit_box = self.city.intersections[target_iid].stop_line_distance
-                        needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
-                        if final_room < v.length + s0 + exit_box and not (
-                            # Too late to stop comfortably and we still fit
-                            # on the exit (rear perhaps in the box): go on.
-                            needed > COMMIT_FACTOR * v.driver.comfortable_deceleration
-                            and final_room >= v.length + s0
-                        ):
-                            must_stop_congestion = True
-                        else:
-                            # Follow the last car of the exit street across
-                            # the intersection, even with a leader in our
-                            # lane: after the turn it becomes our leader.
-                            obstacles.append((dist_to_end + room, rear_speed, rear_acc))
-
-            # --- 3b. Right of way in the intersection box ---
-            must_yield = False
-            if mv is not None and v.box_intersection_id != target_iid:
-                yield_reason = None
-                threat: Vehicle | None = None
-                if not must_stop_for_light and -0.1 < dist_to_line < YIELD_LOOKAHEAD_M:
-                    yielded = self._must_yield(v, mv, signal, occupancy, lanes)
-                    if yielded is not None:
-                        yield_reason, threat = yielded
-                if yield_reason is not None:
-                    needed = v.speed ** 2 / (2.0 * max(dist_to_line, 0.1))
-                    if yield_reason == "box":
-                        # Crossing traffic already inside: stop if at all
-                        # possible (at walking pace anyone can).
-                        must_yield = (
-                            v.speed < 6.0 or needed <= self._max_physical_decel(v, street)
-                        )
-                    else:
-                        # A priority vehicle still approaching: a driver who
-                        # can no longer stop comfortably goes on, but only if
-                        # the other one can still stop comfortably for us
-                        # (it will find the box busy and wait).
-                        must_yield = (
-                            v.speed < 1.0
-                            or needed <= COMMIT_FACTOR * v.driver.comfortable_deceleration
-                            or not self._can_stop_comfortably(threat, target_iid)
-                        )
-                # Deadlock timer: only time spent waiting for other drivers,
-                # not for an occupied box (that one always clears).
-                if must_yield and yield_reason == "priority" and v.speed < 0.5:
-                    v.yield_wait += dt
-                elif not must_yield:
-                    v.yield_wait = 0.0
-            # --- 3c. In a lane that does not allow our turn: stop at the line
-            #         until a lane change succeeds ---
-            wrong_lane = (
-                mv is not None
-                and v.box_intersection_id != target_iid
-                and dist_to_line > -0.1
-                and not street.lane(v.forward, v.current_lane_index).allows(mv.turn_name)
-            )
-            if wrong_lane and v.speed < 0.5 and dist_to_line < 5.0:
-                v.lane_stuck_s += dt
-                if v.lane_stuck_s > LANE_GIVE_UP_S and self._reroute_for_lane(
-                    v, street, target_iid
-                ):
-                    v.lane_stuck_s = 0.0
-                    v.nav_cache = None
-                    _, next_street, mv, exit_lanes, _ = self._nav(v, street)
-                    wrong_lane = False
-            else:
-                v.lane_stuck_s = 0.0
-            v.stop_cause = (
-                "light" if must_stop_for_light
-                else "congestion" if must_stop_congestion
-                else "yield" if must_yield
-                else "lane" if wrong_lane
-                else None
-            )
-            hold_at_line = (
-                must_stop_for_light or must_stop_congestion or must_yield or wrong_lane
-            )
+            # Signal, full exit, right of way, lane: what holds us at the line
+            d = self._decide(v, street, target_iid, dist_to_end, dist_to_line,
+                             lanes, occupancy, dt)
+            next_street, mv = d.next_street, d.mv
+            must_stop_for_light, must_yield = d.light, d.yield_
+            hold_at_line = d.hold
+            if d.follow is not None:
+                obstacles.append(d.follow)
             if hold_at_line:
                 # Virtual stopped vehicle placed so that IDM's rest gap s0
                 # ends exactly at the stop line.

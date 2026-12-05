@@ -16,6 +16,11 @@ runs them in worker processes.
                 every intersection and the measures of the window. This is
                 the shape a reinforcement-learning loop needs.
 
+Workers are separate interpreters (src/simulation/worker.py) talking over
+pipes, so they can be PyPy while the caller is CPython: `python="pypy"`
+(or a path, or the SEMAFOROS_PYTHON environment variable) runs the engine
+1.5–3× faster per core with identical results. Default: this interpreter.
+
 Intersections are addressed by position in `Simulator.signalised_ids`
 (a fixed order by coordinates): intersection ids are random UUIDs and
 differ between processes.
@@ -25,9 +30,15 @@ process (see tests/test_parallel.py).
 """
 from __future__ import annotations
 
-import multiprocessing as mp
 import os
+import pickle
+import shutil
+import subprocess
+import sys
+import threading
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from queue import Queue
 from typing import Any
 
 from src.simulation.cities.grid_city import build_grid_city
@@ -66,126 +77,175 @@ def build_sim(spec: EnvSpec) -> Simulator:
     return sim
 
 
-def _observe_all(sim: Simulator) -> list[dict]:
-    queues = sim.metrics.queues()
-    return [sim.observe(iid, queues) for iid in sim.signalised_ids]
+# ---------------------------------------------------------------------------
+# Worker processes
+# ---------------------------------------------------------------------------
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def resolve_python(python: str | None = None) -> str:
+    """Interpreter for the workers: a path, "pypy" (found on PATH or via uv),
+    $SEMAFOROS_PYTHON, or this interpreter."""
+    python = python or os.environ.get("SEMAFOROS_PYTHON")
+    if not python:
+        return sys.executable
+    if os.path.sep in python:
+        return python
+    found = shutil.which(python) or shutil.which(python + "3")
+    if found:
+        return found
+    if python.startswith("pypy") and shutil.which("uv"):
+        r = subprocess.run(["uv", "python", "find", "pypy@3.11"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    raise FileNotFoundError(
+        f"interpreter {python!r} not found (install PyPy with: uv python install pypy@3.11)"
+    )
+
+
+def default_processes() -> int:
+    return max(1, (os.cpu_count() or 2) - 1)
+
+
+class _Worker:
+    def __init__(self, python: str):
+        self.proc = subprocess.Popen(
+            [python, "-m", "src.simulation.worker"],
+            cwd=REPO_ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        )
+
+    def send(self, cmd: str, payload=None) -> None:
+        pickle.dump((cmd, payload), self.proc.stdin, protocol=4)
+        self.proc.stdin.flush()
+
+    def recv(self):
+        try:
+            status, value = pickle.load(self.proc.stdout)
+        except EOFError:
+            raise RuntimeError(f"simulation worker died (exit {self.proc.poll()})") from None
+        if status != "ok":
+            raise RuntimeError("simulation worker failed:\n" + value)
+        return value
+
+    def call(self, cmd: str, payload=None):
+        self.send(cmd, payload)
+        return self.recv()
+
+    def close(self) -> None:
+        if self.proc.poll() is None:
+            try:
+                self.send("close")
+                self.proc.stdin.close()
+            except (BrokenPipeError, OSError, ValueError):
+                pass
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
 
 
 # ---------------------------------------------------------------------------
 # Batch runs
 # ---------------------------------------------------------------------------
 
-def _run_one(args: tuple[EnvSpec, float]) -> dict:
-    spec, seconds = args
-    sim = build_sim(spec)
-    sim.step(seconds)
-    out = sim.metrics.window()
-    out["seed"] = spec.seed
-    return out
+def run_many(
+    specs: list[EnvSpec], seconds: float,
+    processes: int | None = None, python: str | None = None,
+) -> list[dict]:
+    """Run every spec for `seconds` (after its warm-up); measures in spec order.
+    Specs are handed to whichever worker is free."""
+    exe = resolve_python(python)
+    n_workers = min(len(specs), processes or default_processes())
+    jobs: Queue = Queue()
+    for i, s in enumerate(specs):
+        jobs.put((i, asdict(s)))
+    results: list = [None] * len(specs)
+    errors: list[BaseException] = []
 
+    def drain(w: _Worker) -> None:
+        try:
+            while not errors:
+                try:
+                    i, spec = jobs.get_nowait()
+                except Exception:
+                    return
+                results[i] = w.call("run", (spec, seconds))
+        except BaseException as e:  # noqa: BLE001 - reported below
+            errors.append(e)
 
-def run_many(specs: list[EnvSpec], seconds: float, processes: int | None = None) -> list[dict]:
-    """Run every spec for `seconds` (after its warm-up); measures in spec order."""
-    processes = processes or max(1, (os.cpu_count() or 2) - 1)
-    ctx = mp.get_context("spawn")
-    with ctx.Pool(processes) as pool:
-        return pool.map(_run_one, [(s, seconds) for s in specs], chunksize=1)
+    workers = [_Worker(exe) for _ in range(n_workers)]
+    try:
+        threads = [threading.Thread(target=drain, args=(w,)) for w in workers]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    finally:
+        for w in workers:
+            w.close()
+    if errors:
+        raise errors[0]
+    return results
 
 
 # ---------------------------------------------------------------------------
 # Lock-step vectorised environments
 # ---------------------------------------------------------------------------
 
-def _worker(conn, specs: list[dict]) -> None:
-    sims = [build_sim(EnvSpec(**s)) for s in specs]
-    try:
-        while True:
-            cmd, payload = conn.recv()
-            if cmd == "step":
-                seconds, actions = payload
-                out = []
-                for sim, acts in zip(sims, actions):
-                    if acts is not None:
-                        ids = sim.signalised_ids
-                        for k, stage in enumerate(acts):
-                            if stage is not None:
-                                sim.request_stage(ids[k], int(stage))
-                    sim.step(seconds)
-                    out.append((_observe_all(sim), sim.metrics.window()))
-                conn.send(out)
-            elif cmd == "observe":
-                conn.send([(_observe_all(sim), sim.metrics.snapshot()) for sim in sims])
-            elif cmd == "reset":
-                sims = [build_sim(EnvSpec(**s)) for s in payload]
-                conn.send([(_observe_all(sim), sim.metrics.snapshot()) for sim in sims])
-            elif cmd == "close":
-                break
-    finally:
-        conn.close()
-
-
 class VecSim:
     """
     N simulations stepped in lock-step across worker processes.
 
-        vec = VecSim([EnvSpec(seed=i, external_control=True) for i in range(14)])
+        vec = VecSim([EnvSpec(seed=i, external_control=True) for i in range(15)],
+                     python="pypy")
         obs = vec.observe()                      # [(observations, measures)] per env
         out = vec.step(5.0, actions)             # actions[env][k] = stage for
                                                  # signalised_ids[k], or None
         vec.close()
     """
 
-    def __init__(self, specs: list[EnvSpec], processes: int | None = None):
+    def __init__(
+        self, specs: list[EnvSpec], processes: int | None = None, python: str | None = None,
+    ):
         self.n = len(specs)
-        processes = min(self.n, processes or max(1, (os.cpu_count() or 2) - 1))
-        ctx = mp.get_context("spawn")
+        exe = resolve_python(python)
+        n_workers = min(self.n, processes or default_processes())
         # Round-robin envs over workers
-        self._slices = [list(range(w, self.n, processes)) for w in range(processes)]
-        self._conns = []
-        self._procs = []
-        for idx in self._slices:
-            parent, child = ctx.Pipe()
-            p = ctx.Process(
-                target=_worker, args=(child, [asdict(specs[i]) for i in idx]), daemon=True
-            )
-            p.start()
-            child.close()
-            self._conns.append(parent)
-            self._procs.append(p)
+        self._slices = [list(range(w, self.n, n_workers)) for w in range(n_workers)]
+        self._workers = [_Worker(exe) for _ in range(n_workers)]
+        try:
+            self._broadcast("init", [[asdict(specs[i]) for i in idx] for idx in self._slices])
+        except BaseException:
+            self.close()
+            raise
 
-    def _gather(self, replies: list[list]) -> list:
+    def _broadcast(self, cmd: str, payloads: list) -> list:
+        for w, p in zip(self._workers, payloads):
+            w.send(cmd, p)
         out: list = [None] * self.n
-        for idx, rep in zip(self._slices, replies):
-            for i, r in zip(idx, rep):
+        for w, idx in zip(self._workers, self._slices):
+            for i, r in zip(idx, w.recv()):
                 out[i] = r
         return out
 
     def observe(self) -> list[tuple[list[dict], dict]]:
-        for c in self._conns:
-            c.send(("observe", None))
-        return self._gather([c.recv() for c in self._conns])
+        return self._broadcast("observe", [None] * len(self._workers))
 
     def step(self, seconds: float, actions: list[list[int | None] | None] | None = None):
         """Advance every env by `seconds`; returns [(observations, window measures)]."""
         actions = actions or [None] * self.n
-        for c, idx in zip(self._conns, self._slices):
-            c.send(("step", (seconds, [actions[i] for i in idx])))
-        return self._gather([c.recv() for c in self._conns])
+        return self._broadcast(
+            "step", [(seconds, [actions[i] for i in idx]) for idx in self._slices]
+        )
 
     def reset(self, specs: list[EnvSpec]):
         assert len(specs) == self.n
-        for c, idx in zip(self._conns, self._slices):
-            c.send(("reset", [asdict(specs[i]) for i in idx]))
-        return self._gather([c.recv() for c in self._conns])
+        return self._broadcast("reset", [[asdict(specs[i]) for i in idx] for idx in self._slices])
 
     def close(self) -> None:
-        for c in self._conns:
-            try:
-                c.send(("close", None))
-            except (BrokenPipeError, OSError):
-                pass
-        for p in self._procs:
-            p.join(timeout=5)
+        for w in self._workers:
+            w.close()
 
     def __enter__(self) -> VecSim:
         return self
