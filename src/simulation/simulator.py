@@ -309,6 +309,7 @@ class Simulator(RightOfWay):
 
     def tick(self, dt: float) -> None:
         self.time += dt
+        self._street_index = None  # rebuilt on first use this tick
         self._advance_lights(dt)
         self._spawn_vehicles(dt)
         self._update_vehicles(dt)
@@ -1248,6 +1249,20 @@ class Simulator(RightOfWay):
         self.city.remove_vehicle(vehicle.id)
         self.total_despawned += 1
 
+    def _vehicles_by_street(self) -> dict[tuple[str, bool], list[Vehicle]]:
+        """(street, direction) → vehicles on it, for placing vehicles without
+        scanning them all. Built once per tick and kept up to date by
+        _place_on_street, the only place where a vehicle changes street;
+        removed vehicles are filtered on read."""
+        index = getattr(self, "_street_index", None)
+        if index is None:
+            index = {}
+            for v in self.city.vehicles.values():
+                if v.current_street_id:
+                    index.setdefault((v.current_street_id, v.forward), []).append(v)
+            self._street_index = index
+        return index
+
     def _place_on_street(
         self,
         vehicle: Vehicle,
@@ -1271,12 +1286,10 @@ class Simulator(RightOfWay):
             i: float("inf") for i in range(street.lanes_in(forward))
         }
         min_gap_m = 1.0
-        for other in self.city.vehicles.values():
-            if (
-                other is vehicle
-                or other.current_street_id != street.id
-                or other.forward != forward
-            ):
+        index = self._vehicles_by_street()
+        alive = self.city.vehicles
+        for other in index.get((street.id, forward), ()):
+            if other is vehicle or alive.get(other.id) is not other:
                 continue
             lane_i = other.current_lane_index
             r = room.get(lane_i)
@@ -1304,6 +1317,10 @@ class Simulator(RightOfWay):
         if lane is None:
             return False
 
+        old_key = (vehicle.current_street_id, vehicle.forward)
+        if old_key in index:
+            index[old_key] = [x for x in index[old_key] if x is not vehicle]
+        index.setdefault((street.id, forward), []).append(vehicle)
         vehicle.current_street_id = street.id
         vehicle.forward = forward
         vehicle.current_lane_index = lane

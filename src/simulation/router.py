@@ -1,7 +1,7 @@
 """
 Pathfinding router for the road network.
 
-Uses Dijkstra's algorithm on the intersection graph, weighted by
+Uses A* (Dijkstra with a straight-line estimate) on the intersection graph, weighted by
 street length, to find the shortest route between two intersections.
 
 A Route is an ordered list of intersection IDs the vehicle must visit.
@@ -68,7 +68,7 @@ class Route:
 
 class Router:
     """
-    Builds shortest-path routes on the city's road graph using Dijkstra.
+    Builds shortest-path routes on the city's road graph (A*).
     Caches the adjacency list for fast repeated queries.
     """
 
@@ -79,6 +79,9 @@ class Router:
         self._build_adjacency()
 
     def _build_adjacency(self) -> None:
+        self._pos = {
+            iid: (i.position.x, i.position.y) for iid, i in self.city.intersections.items()
+        }
         self._adj.clear()
         for iid in self.city.intersections:
             self._adj[iid] = []
@@ -94,7 +97,7 @@ class Router:
 
     def find_route(self, origin_id: str, destination_id: str) -> Route | None:
         """
-        Dijkstra shortest path from origin to destination.
+        Shortest path (A*) from origin to destination.
         Returns a Route or None if no path exists.
         """
         if origin_id == destination_id:
@@ -106,24 +109,38 @@ class Router:
         # dist[node] = (cost, previous_node)
         dist: dict[str, float] = {origin_id: 0.0}
         prev: dict[str, str | None] = {origin_id: None}
-        # priority queue: (cost, insertion order, node_id). The counter breaks
-        # ties deterministically: comparing node IDs (random UUIDs) would pick
-        # a different equal-length path on every run, breaking seed replay.
+        # A*: the straight-line distance to the destination never exceeds
+        # the road distance (streets run between their nodes' centres), so
+        # the path is still the shortest; it explores far fewer nodes on a
+        # real city than plain Dijkstra.
+        # Queue entries: (cost + estimate, insertion order, node). The counter
+        # breaks ties deterministically: comparing node IDs (random UUIDs)
+        # would pick a different equal-length path on every run.
+        pos = self._pos
+        gx, gy = pos[destination_id]
+
+        def h(n: str) -> float:
+            x, y = pos[n]
+            return ((x - gx) ** 2 + (y - gy) ** 2) ** 0.5
+
         counter = itertools.count()
-        pq: list[tuple[float, int, str]] = [(0.0, next(counter), origin_id)]
+        pq: list[tuple[float, int, str]] = [(h(origin_id), next(counter), origin_id)]
+        closed: set[str] = set()
 
         while pq:
-            cost, _, node = heapq.heappop(pq)
+            _, _, node = heapq.heappop(pq)
             if node == destination_id:
                 break
-            if cost > dist.get(node, float("inf")):
+            if node in closed:
                 continue
+            closed.add(node)
+            cost = dist[node]
             for neighbor, weight, _ in self._adj.get(node, []):
                 new_cost = cost + weight
                 if new_cost < dist.get(neighbor, float("inf")):
                     dist[neighbor] = new_cost
                     prev[neighbor] = node
-                    heapq.heappush(pq, (new_cost, next(counter), neighbor))
+                    heapq.heappush(pq, (new_cost + h(neighbor), next(counter), neighbor))
 
         if destination_id not in prev:
             return None

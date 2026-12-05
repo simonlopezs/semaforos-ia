@@ -22,3 +22,16 @@ Se convierte a red del simulador con:
     --name "La Serena centro"
 .venv/bin/python run_simulation.py --city data/cities/la-serena-centro.json --max-vehicles 3000
 ```
+
+## Conurbación La Serena - Coquimbo (no está en git: 8,7 MB + 5,9 MB)
+
+```bash
+.venv/bin/python -m src.simulation.cities.osm_import data/osm/la-serena-coquimbo.json --fetch \
+    --bbox=-30.0100,-71.3700,-29.8550,-71.1800 -o data/cities/la-serena-coquimbo.json \
+    --name "La Serena - Coquimbo"
+```
+
+Resultado el 04-12-2026: 11.190 cruces, 17.002 calles, 160 cruces con
+semáforo, 1.443 señales PARE/CEDA. Con `build_osm_city(...,
+residential_total_veh_h=15000)` (~21.600 veh/h en total a nivel 1) mantiene
+~5.500 vehículos y corre a ~0,6× tiempo real por proceso.

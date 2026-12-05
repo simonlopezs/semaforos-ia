@@ -4,6 +4,9 @@ OpenStreetMap → network JSON for the simulator.
     python -m src.simulation.cities.osm_import data/osm/la-serena-centro.json \\
         --bbox -29.9110,-71.2640,-29.8950,-71.2400 -o data/cities/la-serena-centro.json
 
+With --fetch the Overpass answer is downloaded first (and saved to the
+given input path).
+
 Input: an Overpass API JSON answer with the drivable ways of an area and
 their nodes (see data/osm/README.md for the query). Pure Python, no
 dependencies. Output: a network description that `osm_city.build_osm_city`
@@ -37,6 +40,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import time
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 
 DRIVABLE = {
@@ -51,6 +57,41 @@ LANE_WIDTH = 3.5
 MERGE_M = 30.0                # junction nodes closer than this are one crossing (boulevard medians)
 SIGNAL_SNAP_M = 35.0          # approach signal → junction ahead within this
 ROUNDABOUT_RANK = 10
+
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
+OVERPASS_QUERY = (
+    '[out:json][timeout:180];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|'
+    'unclassified|residential|living_street|motorway_link|trunk_link|primary_link|'
+    'secondary_link|tertiary_link)$"]({bbox});node["highway"="traffic_signals"]({bbox});'
+    'node["highway"~"^(stop|give_way)$"]({bbox}););(._;>;);out body;'
+)
+
+
+def fetch_overpass(bbox: tuple[float, float, float, float], path: str) -> None:
+    """Download drivable ways and signals of `bbox` (S, W, N, E) to `path`,
+    trying each Overpass server in turn."""
+    q = OVERPASS_QUERY.format(bbox=",".join(f"{x:.6f}" for x in bbox))
+    body = urllib.parse.urlencode({"data": q}).encode()
+    last: Exception | None = None
+    for attempt in range(3):
+        for url in OVERPASS_URLS:
+            try:
+                req = urllib.request.Request(
+                    url, data=body, headers={"User-Agent": "semaforos-ia-importer/0.1"}
+                )
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    raw = r.read()
+                json.loads(raw)  # an error page is not JSON
+                with open(path, "wb") as f:
+                    f.write(raw)
+                return
+            except Exception as e:  # noqa: BLE001 - try the next server
+                last = e
+        time.sleep(20 * (attempt + 1))
+    raise RuntimeError(f"Overpass download failed: {last}")
 
 
 def _num(v, default=None):
@@ -310,40 +351,47 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
     def attrs(ed):
         return (ed["oneway"], ed["lanes"], ed["speed"], ed["class"], ed["roundabout"])
 
-    changed = True
-    while changed:
-        changed = False
-        at = defaultdict(list)
-        for i, ed in enumerate(E):
-            at[ed["a"]].append(i)
-            at[ed["b"]].append(i)
-        for node in sorted(at):
-            ids = at[node]
-            if len(ids) != 2 or node in signalised or is_border.get(node):
-                continue
-            e1, e2 = E[ids[0]], E[ids[1]]
-            if e1 is e2 or attrs(e1) != attrs(e2):
-                continue
-            # orient e1 → node → e2
-            if e1["b"] != node:
-                if e1["oneway"]:
-                    e1, e2 = e2, e1
-                else:
-                    e1 = {**e1, "a": e1["b"], "b": e1["a"], "pts": e1["pts"][::-1]}
-            if e1["b"] != node:
-                continue
-            if e2["a"] != node:
-                if e2["oneway"]:
-                    continue  # two one-ways pointing at each other: not a pass
-                e2 = {**e2, "a": e2["b"], "b": e2["a"], "pts": e2["pts"][::-1]}
-            if e1["a"] == e2["b"]:
-                continue  # would form a loop
-            merged = {**e1, "b": e2["b"], "pts": e1["pts"] + e2["pts"][1:],
-                      "name": e1["name"] or e2["name"],
-                      "yield_ends": (e1["yield_ends"] | e2["yield_ends"]) - {node}}
-            E = [x for k, x in enumerate(E) if k not in ids] + [merged]
-            changed = True
-            break
+    # One pass: a merge replaces two edges by one at the far ends, so no
+    # other node's number of legs changes.
+    live = dict(enumerate(E))
+    at = defaultdict(set)
+    for k, ed in live.items():
+        at[ed["a"]].add(k)
+        at[ed["b"]].add(k)
+    next_id = len(E)
+    for node in sorted(at):
+        ids = sorted(at[node])
+        if len(ids) != 2 or node in signalised or is_border.get(node):
+            continue
+        e1, e2 = live[ids[0]], live[ids[1]]
+        if attrs(e1) != attrs(e2):
+            continue
+        # orient e1 → node → e2
+        if e1["b"] != node:
+            if e1["oneway"]:
+                e1, e2 = e2, e1
+            else:
+                e1 = {**e1, "a": e1["b"], "b": e1["a"], "pts": e1["pts"][::-1]}
+        if e1["b"] != node:
+            continue
+        if e2["a"] != node:
+            if e2["oneway"]:
+                continue  # two one-ways pointing at each other: not a pass
+            e2 = {**e2, "a": e2["b"], "b": e2["a"], "pts": e2["pts"][::-1]}
+        if e1["a"] == e2["b"] or e1["a"] == node or e2["b"] == node:
+            continue  # would form a loop
+        merged = {**e1, "b": e2["b"], "pts": e1["pts"] + e2["pts"][1:],
+                  "name": e1["name"] or e2["name"],
+                  "yield_ends": (e1["yield_ends"] | e2["yield_ends"]) - {node}}
+        for k in ids:
+            ed = live.pop(k)
+            at[ed["a"]].discard(k)
+            at[ed["b"]].discard(k)
+        live[next_id] = merged
+        at[merged["a"]].add(next_id)
+        at[merged["b"]].add(next_id)
+        next_id += 1
+    E = list(live.values())
 
     # Parallel duplicates (same direction, same ends): keep the widest
     best = {}
@@ -586,8 +634,11 @@ def main() -> None:
     ap.add_argument("--bbox", required=True, help="south,west,north,east")
     ap.add_argument("-o", "--output", required=True)
     ap.add_argument("--name", default="")
+    ap.add_argument("--fetch", action="store_true", help="download from Overpass first")
     args = ap.parse_args()
     bbox = tuple(float(x) for x in args.bbox.split(","))
+    if args.fetch:
+        fetch_overpass(bbox, args.overpass_json)  # type: ignore[arg-type]
     with open(args.overpass_json) as f:
         data = json.load(f)
     net = import_overpass(data, bbox, name=args.name)  # type: ignore[arg-type]

@@ -42,7 +42,14 @@ def build_osm_city(
     entry_rate: dict[int, float] | None = None,
     residential_rate: tuple[float, float] = (0.3, 1.1),
     residential_share: float = 0.25,
+    residential_total_veh_h: float | None = None,
 ) -> City:
+    """
+    `residential_total_veh_h`: total vehicles per hour (at traffic_level
+    1.0) starting from residential points, spread over them with ±50 %
+    variation. None: each point draws its rate from `residential_rate`
+    (veh/min), which only suits small areas.
+    """
     net = json.loads(Path(path).read_text())
     rates = entry_rate or DEFAULT_ENTRY_RATE
 
@@ -132,13 +139,18 @@ def build_osm_city(
              and streets[s["key"]].length > 40.0]
     weights = {VehicleType.CAR.value: 0.85, VehicleType.MOTORCYCLE.value: 0.10,
                VehicleType.VAN.value: 0.05}
-    for st in rng.sample(local, k=int(len(local) * residential_share)):
+    chosen = rng.sample(local, k=int(len(local) * residential_share))
+    for st in chosen:
         progress = rng.uniform(0.2, 0.8)
+        if residential_total_veh_h is None:
+            rate = rng.uniform(*residential_rate)
+        else:
+            rate = residential_total_veh_h / 60.0 / max(1, len(chosen)) * rng.uniform(0.5, 1.5)
         pos, heading = st.point_at_distance(progress * st.length)
         city.add_spawn_point(SpawnPoint(
             name=f"House@{st.name}", position=pos, kind=SpawnKind.RESIDENTIAL,
             street_id=st.id, street_progress=progress, heading=heading,
-            spawn_rate=rng.uniform(*residential_rate), vehicle_type_weights=weights,
+            spawn_rate=rate, vehicle_type_weights=weights,
         ))
         city.add_despawn_point(DespawnPoint(
             name=f"Home@{st.name}", position=pos, kind=SpawnKind.RESIDENTIAL,

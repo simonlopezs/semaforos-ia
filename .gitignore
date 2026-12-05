@@ -31,3 +31,7 @@ htmlcov/
 # Misc
 .DS_Store
 *.log
+
+# Conurbation map data: regenerate with osm_import --fetch (data/osm/README.md)
+data/osm/la-serena-coquimbo.json
+data/cities/la-serena-coquimbo.json
