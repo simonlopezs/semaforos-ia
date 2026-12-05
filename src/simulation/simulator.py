@@ -61,8 +61,11 @@ SPAWN_RETRY_S = 0.5
 MAX_ENTRY_QUEUE = 50
 # Speed (m/s) at which a vehicle turns off into its destination (driveway)
 DRIVEWAY_SPEED = 4.0
-# Vehicles alive longer than this are removed and counted as aborted trips
+# Vehicles alive longer than max(MAX_TRIP_S, TRIP_TIMEOUT_FACTOR × the
+# route's free-flow time + MAX_TRIP_S / 2.5) are removed and counted as
+# aborted trips: a safety net against gridlock, scaled to the trip.
 MAX_TRIP_S = 300.0
+TRIP_TIMEOUT_FACTOR = 6.0
 
 # Lane changing (MOBIL, Kesting/Treiber/Helbing 2007)
 # Strongest braking a lane change may impose on the new follower (m/s²)
@@ -463,6 +466,8 @@ class Simulator(RightOfWay):
         for dest_iid in (dest_street.start_intersection_id, dest_street.end_intersection_id):
             if dest_iid == origin_intersection_id and dest_street.id == street.id:
                 continue  # skip routing to ourselves
+            if dest_street.direction_from(dest_iid) is None:
+                continue  # one-way: it can't be entered from this end
             candidate = self.router.find_route(origin_intersection_id, dest_iid)
             if not candidate:
                 continue
@@ -1320,7 +1325,10 @@ class Simulator(RightOfWay):
         to_remove: list[str] = []
         for v in self.city.vehicles.values():
             if v.time_alive > MAX_TRIP_S:
-                to_remove.append(v.id)
+                route = v.planned_route
+                ideal = route.optimal_time if route is not None else 0.0
+                if v.time_alive > TRIP_TIMEOUT_FACTOR * ideal + MAX_TRIP_S / 2.5:
+                    to_remove.append(v.id)
             elif not self.city.bounds.contains(v.position):
                 to_remove.append(v.id)
 

@@ -19,6 +19,7 @@ import pygame
 
 from src.simulation.config import SimulationConfig
 from src.simulation.cities.grid_city import build_grid_city
+from src.simulation.cities.osm_city import build_osm_city
 from src.simulation.demand import FLAT_PROFILE, WEEKDAY_PROFILE, DemandModel
 from src.simulation.simulator import Simulator
 from src.simulation.renderer import Renderer
@@ -29,6 +30,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--traffic", type=float, default=0.8,
                    help="Traffic level: 1.0 = peak hour near the grid's capacity")
     p.add_argument("--speed", type=float, default=1.0, help="Simulation speed multiplier")
+    p.add_argument("--city", default=None,
+                   help="Network JSON of a real map (data/cities/*.json); default: grid")
     p.add_argument("--cols", type=int, default=4, help="Grid columns")
     p.add_argument("--rows", type=int, default=4, help="Grid rows")
     p.add_argument("--block", type=float, default=120.0, help="Block size in meters")
@@ -49,14 +52,17 @@ def build_simulation(args: argparse.Namespace) -> tuple[Simulator, Renderer]:
         max_vehicles=args.max_vehicles,
     )
 
-    city = build_grid_city(
-        cols=args.cols,
-        rows=args.rows,
-        block_size=args.block,
-        lanes_per_direction=args.lanes,
-        left_turn_lanes=args.left_lanes or args.arrows,
-        protected_left=args.arrows,
-    )
+    if args.city:
+        city = build_osm_city(args.city)
+    else:
+        city = build_grid_city(
+            cols=args.cols,
+            rows=args.rows,
+            block_size=args.block,
+            lanes_per_direction=args.lanes,
+            left_turn_lanes=args.left_lanes or args.arrows,
+            protected_left=args.arrows,
+        )
 
     profile = WEEKDAY_PROFILE if args.profile == "weekday" else FLAT_PROFILE
     sim = Simulator(city, config, demand=DemandModel(profile=dict(profile),

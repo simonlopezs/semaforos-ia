@@ -1,0 +1,600 @@
+"""
+OpenStreetMap → network JSON for the simulator.
+
+    python -m src.simulation.cities.osm_import data/osm/la-serena-centro.json \\
+        --bbox -29.9110,-71.2640,-29.8950,-71.2400 -o data/cities/la-serena-centro.json
+
+Input: an Overpass API JSON answer with the drivable ways of an area and
+their nodes (see data/osm/README.md for the query). Pure Python, no
+dependencies. Output: a network description that `osm_city.build_osm_city`
+turns into a City; it is deterministic (same input, same file).
+
+Steps:
+  1. Keep drivable ways (no motorways: grade-separated, no signals). Read
+     one-way (including roundabouts), lanes, maxspeed, class, name.
+  2. Project to metres (equirectangular around the bbox centre; x East,
+     y North) and split ways at junctions (nodes shared by several ways).
+  3. Clip: keep edges with at least one end inside the bbox. Ends outside
+     become border nodes (where traffic enters and leaves the map).
+  4. Merge junction nodes closer than MERGE_M (one physical crossing that
+     OSM draws as several nodes, e.g. a boulevard's two carriageways).
+  5. Signals: a traffic_signals node on a junction signalises it; one on
+     the approach (how Chile is usually mapped: at the stop line) signalises
+     the junction it leads to if within SIGNAL_SNAP_M. Others are mid-block
+     pedestrian crossings and are reported, not modelled. Signalised nodes
+     with fewer than 3 legs, or whose approaches all share one axis, are
+     dropped (pedestrian signals).
+  6. Join edges through pass-through nodes (2 legs, same attributes).
+  7. Keep the strongly connected part of the network (every trip can get
+     anywhere and leave), counting the outside as one node joined to every
+     border node.
+  8. Stages: the approaches of each signal split into two groups by axis.
+     Unsignalised junctions: the streets of the highest class have priority
+     (roundabout ring over its entries); equal classes → right-hand rule.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from collections import defaultdict
+
+DRIVABLE = {
+    "trunk": 6, "primary": 5, "secondary": 4, "tertiary": 3,
+    "unclassified": 2, "residential": 2, "living_street": 1,
+    "trunk_link": 5, "primary_link": 4, "secondary_link": 3, "tertiary_link": 2,
+}
+DEFAULT_SPEED_KMH = {"trunk": 60, "trunk_link": 50, "living_street": 20}
+URBAN_SPEED_KMH = 50          # Chilean urban limit
+DEFAULT_LANES_ONEWAY = {"trunk": 2, "primary": 2, "secondary": 2}
+LANE_WIDTH = 3.5
+MERGE_M = 30.0                # junction nodes closer than this are one crossing (boulevard medians)
+SIGNAL_SNAP_M = 35.0          # approach signal → junction ahead within this
+ROUNDABOUT_RANK = 10
+
+
+def _num(v, default=None):
+    try:
+        return float(str(v).split(";")[0].strip())
+    except (TypeError, ValueError):
+        return default
+
+
+class _UF:
+    def __init__(self):
+        self.p: dict = {}
+
+    def find(self, a):
+        self.p.setdefault(a, a)
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]
+            a = self.p[a]
+        return a
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            # deterministic root: smallest id
+            lo, hi = sorted((ra, rb))
+            self.p[hi] = lo
+
+
+def _bearing(p, q) -> float:
+    return math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) % 360.0
+
+
+def _length(pts) -> float:
+    return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: str = "") -> dict:
+    s, w, n, e = bbox
+    lat0, lon0 = (s + n) / 2.0, (w + e) / 2.0
+    kx = math.cos(math.radians(lat0)) * 111_320.0
+    ky = 110_540.0
+
+    elements = data["elements"]
+    osm_nodes = {el["id"]: el for el in elements if el["type"] == "node"}
+
+    cut_xy: dict[int, tuple[float, float]] = {}  # border nodes made by clipping
+
+    def xy(nid):
+        if nid in cut_xy:
+            return cut_xy[nid]
+        nd = osm_nodes[nid]
+        return ((nd["lon"] - lon0) * kx, (nd["lat"] - lat0) * ky)
+
+    box = ((w - lon0) * kx, (s - lat0) * ky, (e - lon0) * kx, (n - lat0) * ky)
+
+    def clip(pts):
+        """Cut a polyline that starts inside the box where it first leaves it."""
+        x0, y0, x1, y1 = box
+        out = [pts[0]]
+        for p, q in zip(pts, pts[1:]):
+            if x0 <= q[0] <= x1 and y0 <= q[1] <= y1:
+                out.append(q)
+                continue
+            # first exit: smallest t in (0, 1] where the segment meets the box
+            t = 1.0
+            for i, (lo, hi) in enumerate(((x0, x1), (y0, y1))):
+                d = q[i] - p[i]
+                for lim in (lo, hi):
+                    if d and 0.0 < (lim - p[i]) / d <= t:
+                        tt = (lim - p[i]) / d
+                        o = p[1 - i] + tt * (q[1 - i] - p[1 - i])
+                        olo, ohi = (y0, y1) if i == 0 else (x0, x1)
+                        if olo - 1e-6 <= o <= ohi + 1e-6:
+                            t = tt
+            out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+            break
+        return out
+
+    def inside(nid):
+        nd = osm_nodes[nid]
+        return s <= nd["lat"] <= n and w <= nd["lon"] <= e
+
+    # ---- 1. ways ---------------------------------------------------------
+    ways = []
+    for el in sorted((x for x in elements if x["type"] == "way"), key=lambda x: x["id"]):
+        t = el.get("tags", {})
+        hw = t.get("highway")
+        if hw not in DRIVABLE or t.get("access") in ("no", "private") or t.get("area") == "yes":
+            continue
+        nodes = [nid for nid in el["nodes"] if nid in osm_nodes]
+        if len(nodes) < 2:
+            continue
+        ring = t.get("junction") in ("roundabout", "circular")
+        ow = t.get("oneway", "yes" if ring else "no")
+        if ow == "-1":
+            nodes = nodes[::-1]
+            oneway = True
+        else:
+            oneway = ow in ("yes", "true", "1")
+        lanes_tag = _num(t.get("lanes"))
+        if oneway:
+            lanes = int(lanes_tag or DEFAULT_LANES_ONEWAY.get(hw, 1))
+        else:
+            fwd, bwd = _num(t.get("lanes:forward")), _num(t.get("lanes:backward"))
+            if fwd or bwd:
+                lanes = int(max(fwd or 1, bwd or 1))
+            else:
+                lanes = int(max(1, (lanes_tag or 2) // 2))
+        lanes = max(1, min(lanes, 4))
+        speed = _num(t.get("maxspeed"), DEFAULT_SPEED_KMH.get(hw, URBAN_SPEED_KMH))
+        ways.append({
+            "osm_id": el["id"], "nodes": nodes, "class": hw,
+            "rank": ROUNDABOUT_RANK if ring else DRIVABLE[hw],
+            "oneway": oneway, "lanes": lanes, "speed": speed,
+            "name": t.get("name", ""), "roundabout": ring,
+        })
+
+    # ---- 2. split at junctions ------------------------------------------
+    uses: dict[int, int] = defaultdict(int)
+    for wy in ways:
+        for nid in wy["nodes"]:
+            uses[nid] += 1
+        uses[wy["nodes"][0]] += 1
+        uses[wy["nodes"][-1]] += 1
+    junction = {nid for nid, c in uses.items() if c >= 2}
+
+    edges = []           # each: dict with a, b (osm node ids), pts, attrs
+    node_on_edge = {}    # osm node id → (edge index, metres from a, metres to b)
+    for wy in ways:
+        seg = [wy["nodes"][0]]
+        for nid in wy["nodes"][1:]:
+            seg.append(nid)
+            if nid in junction:
+                pts = [xy(k) for k in seg]
+                idx = len(edges)
+                L = _length(pts)
+                acc = 0.0
+                for k, (p, q) in zip(seg[1:-1], zip(pts, pts[1:])):
+                    acc += math.dist(p, q)
+                    node_on_edge[k] = (idx, acc, L - acc)
+                edges.append({
+                    "a": seg[0], "b": nid, "pts": pts,
+                    **{k: wy[k] for k in ("class", "rank", "oneway", "lanes", "speed",
+                                           "name", "roundabout", "osm_id")},
+                })
+                seg = [nid]
+
+    # ---- 3. clip ----------------------------------------------------------
+    kept = []
+    border: set[int] = set()
+    for ed in edges:
+        ia, ib = inside(ed["a"]), inside(ed["b"])
+        if not (ia or ib):
+            continue
+        if ed["a"] == ed["b"]:
+            continue
+        if not ia:
+            pts = clip(ed["pts"][::-1])[::-1]
+            cut = -(len(cut_xy) + 1)
+            cut_xy[cut] = pts[0]
+            ed["a"], ed["pts"] = cut, pts
+            border.add(cut)
+        if not ib:
+            pts = clip(ed["pts"])
+            cut = -(len(cut_xy) + 1)
+            cut_xy[cut] = pts[-1]
+            ed["b"], ed["pts"] = cut, pts
+            border.add(cut)
+        if _length(ed["pts"]) < 5.0:
+            continue
+        kept.append(ed)
+    index_of = {id(ed): i for i, ed in enumerate(edges)}
+    kept_idx = {index_of[id(ed)] for ed in kept}
+
+    # ---- 4. merge close junctions ----------------------------------------
+    uf = _UF()
+    for ed in kept:
+        uf.find(ed["a"])
+        uf.find(ed["b"])
+        if (_length(ed["pts"]) < MERGE_M and ed["a"] not in border and ed["b"] not in border):
+            uf.union(ed["a"], ed["b"])
+    members: dict[int, list[int]] = defaultdict(list)
+    for ed in kept:
+        for k in (ed["a"], ed["b"]):
+            r = uf.find(k)
+            if k not in members[r]:
+                members[r].append(k)
+    centre = {
+        r: (sum(xy(k)[0] for k in ms) / len(ms), sum(xy(k)[1] for k in ms) / len(ms))
+        for r, ms in members.items()
+    }
+    is_border = {r: any(k in border for k in ms) for r, ms in members.items()}
+
+    E = []  # contracted edges: a, b are cluster roots
+    for ed in kept:
+        ra, rb = uf.find(ed["a"]), uf.find(ed["b"])
+        if ra == rb:
+            continue  # inside a merged crossing
+        pts = [centre[ra]] + ed["pts"][1:-1] + [centre[rb]]
+        E.append({**ed, "a": ra, "b": rb, "pts": pts, "src": index_of[id(ed)],
+                  "yield_ends": set()})
+
+    # ---- 5. signals ------------------------------------------------------
+    legs = defaultdict(int)
+    for ed in E:
+        legs[ed["a"]] += 1
+        legs[ed["b"]] += 1
+    signalised: set[int] = set()
+    midblock = 0
+    for nid, nd in osm_nodes.items():
+        if nd.get("tags", {}).get("highway") != "traffic_signals":
+            continue
+        if nid in uf.p and uf.find(nid) in legs:
+            signalised.add(uf.find(nid))
+            continue
+        loc = node_on_edge.get(nid)
+        if loc is None or loc[0] not in kept_idx:
+            continue
+        ed = edges[loc[0]]
+        _, from_a, to_b = loc
+        # the junction ahead: for one-way edges only the downstream end
+        cands = [(to_b, ed["b"])] if ed["oneway"] else [(to_b, ed["b"]), (from_a, ed["a"])]
+        cands = [(d, k) for d, k in cands if d <= SIGNAL_SNAP_M]
+        if cands:
+            signalised.add(uf.find(min(cands)[1]))
+        else:
+            midblock += 1
+    signalised = {r for r in signalised if legs[r] >= 3 and not is_border.get(r)}
+
+    # Stop / give-way signs: the approach they sit on yields at the junction
+    # ahead (direction=forward/backward says which way, for two-way streets)
+    by_src = defaultdict(list)
+    for ed in E:
+        by_src[ed["src"]].append(ed)
+    signs = 0
+    for nid, nd in osm_nodes.items():
+        tags = nd.get("tags", {})
+        if tags.get("highway") not in ("stop", "give_way"):
+            continue
+        loc = node_on_edge.get(nid)
+        if loc is None:
+            continue
+        idx, from_a, to_b = loc
+        for ed in by_src.get(idx, ()):
+            d = tags.get("direction")
+            if ed["oneway"] or d == "forward":
+                end, dist = ed["b"], to_b
+            elif d == "backward":
+                end, dist = ed["a"], from_a
+            else:
+                end, dist = (ed["b"], to_b) if to_b <= from_a else (ed["a"], from_a)
+            if dist <= SIGNAL_SNAP_M:
+                ed["yield_ends"].add(end)
+                signs += 1
+
+    # ---- 6. join pass-through nodes --------------------------------------
+    def attrs(ed):
+        return (ed["oneway"], ed["lanes"], ed["speed"], ed["class"], ed["roundabout"])
+
+    changed = True
+    while changed:
+        changed = False
+        at = defaultdict(list)
+        for i, ed in enumerate(E):
+            at[ed["a"]].append(i)
+            at[ed["b"]].append(i)
+        for node in sorted(at):
+            ids = at[node]
+            if len(ids) != 2 or node in signalised or is_border.get(node):
+                continue
+            e1, e2 = E[ids[0]], E[ids[1]]
+            if e1 is e2 or attrs(e1) != attrs(e2):
+                continue
+            # orient e1 → node → e2
+            if e1["b"] != node:
+                if e1["oneway"]:
+                    e1, e2 = e2, e1
+                else:
+                    e1 = {**e1, "a": e1["b"], "b": e1["a"], "pts": e1["pts"][::-1]}
+            if e1["b"] != node:
+                continue
+            if e2["a"] != node:
+                if e2["oneway"]:
+                    continue  # two one-ways pointing at each other: not a pass
+                e2 = {**e2, "a": e2["b"], "b": e2["a"], "pts": e2["pts"][::-1]}
+            if e1["a"] == e2["b"]:
+                continue  # would form a loop
+            merged = {**e1, "b": e2["b"], "pts": e1["pts"] + e2["pts"][1:],
+                      "name": e1["name"] or e2["name"],
+                      "yield_ends": (e1["yield_ends"] | e2["yield_ends"]) - {node}}
+            E = [x for k, x in enumerate(E) if k not in ids] + [merged]
+            changed = True
+            break
+
+    # Parallel duplicates (same direction, same ends): keep the widest
+    best = {}
+    for ed in E:
+        keys = [(ed["a"], ed["b"])] + ([] if ed["oneway"] else [(ed["b"], ed["a"])])
+        for k in keys:
+            if k not in best or (ed["lanes"], -_length(ed["pts"])) > (best[k]["lanes"], -_length(best[k]["pts"])):
+                best[k] = ed
+    E = [ed for ed in E if all(best.get(k) is ed for k in
+                               [(ed["a"], ed["b"])] + ([] if ed["oneway"] else [(ed["b"], ed["a"])]))]
+
+    # ---- 7. strongly connected part --------------------------------------
+    OUT = "out"
+    adj = defaultdict(set)
+    for ed in E:
+        adj[ed["a"]].add(ed["b"])
+        if not ed["oneway"]:
+            adj[ed["b"]].add(ed["a"])
+    nodes_all = {ed["a"] for ed in E} | {ed["b"] for ed in E}
+    for r in nodes_all:
+        if is_border.get(r):
+            adj[r].add(OUT)
+            adj[OUT].add(r)
+    comp = _largest_scc(nodes_all | {OUT}, adj)
+    E = [ed for ed in E if ed["a"] in comp and ed["b"] in comp
+         and (not ed["oneway"] or ed["b"] in adj[ed["a"]])]
+    used = {ed["a"] for ed in E} | {ed["b"] for ed in E}
+    signalised &= used
+
+    # ---- 8. output -------------------------------------------------------
+    node_key = {r: f"n{r}" for r in used}
+    E.sort(key=lambda ed: (ed["a"], ed["b"], ed["osm_id"]))
+    streets = []
+    for i, ed in enumerate(E):
+        ed["key"] = f"s{i}"
+        streets.append({
+            "key": ed["key"], "from": node_key[ed["a"]], "to": node_key[ed["b"]],
+            "points": [[round(x, 2), round(y, 2)] for x, y in ed["pts"]],
+            "oneway": ed["oneway"], "lanes": ed["lanes"], "speed_kmh": ed["speed"],
+            "class": ed["class"], "rank": ed["rank"], "name": ed["name"],
+            "roundabout": ed["roundabout"], "osm_way": ed["osm_id"],
+        })
+
+    at = defaultdict(list)
+    for ed in E:
+        at[ed["a"]].append(ed)
+        at[ed["b"]].append(ed)
+
+    def approach_heading(ed, node):
+        """Travel heading of `ed` arriving at `node` (None if it can't)."""
+        if ed["b"] == node:
+            return _bearing(ed["pts"][-2], ed["pts"][-1])
+        if not ed["oneway"]:
+            return _bearing(ed["pts"][1], ed["pts"][0])
+        return None
+
+    intersections, signals, dropped_axis = [], [], 0
+    for r in sorted(used):
+        ap = [(ed["key"], h) for ed in at[r] if (h := approach_heading(ed, r)) is not None]
+        stages = _split_by_axis(ap) if r in signalised else None
+        if r in signalised and not stages:
+            dropped_axis += 1
+        if stages:
+            signals.append({"node": node_key[r], "stages": stages,
+                            "headings": {k: round(h, 1) for k, h in ap}})
+        priority = [] if stages else _main_road(r, at[r])
+        intersections.append({
+            "key": node_key[r], "x": round(centre[r][0], 2), "y": round(centre[r][1], 2),
+            "border": bool(is_border.get(r)), "signal": bool(stages),
+            "roundabout": any(ed["roundabout"] for ed in at[r]),
+            "priority": [] if stages else priority,
+        })
+
+    entries, exits = [], []
+    for r in sorted(used):
+        if not is_border.get(r):
+            continue
+        for ed in at[r]:
+            if ed["a"] == r or not ed["oneway"]:
+                entries.append({"node": node_key[r], "street": ed["key"],
+                                "rank": DRIVABLE.get(ed["class"], 2)})
+            if ed["b"] == r or not ed["oneway"]:
+                exits.append({"node": node_key[r], "street": ed["key"]})
+
+    return {
+        "name": name,
+        "source": "OpenStreetMap contributors (ODbL)",
+        "bbox": [s, w, n, e],
+        "origin_latlon": [lat0, lon0],
+        "intersections": intersections,
+        "streets": streets,
+        "signals": signals,
+        "entries": entries,
+        "exits": exits,
+        "report": {
+            "osm_signal_nodes": sum(1 for nd in osm_nodes.values()
+                                    if nd.get("tags", {}).get("highway") == "traffic_signals"),
+            "signalised_junctions": len(signals),
+            "midblock_signals_ignored": midblock,
+            "signals_dropped_one_axis": dropped_axis,
+            "stop_give_way_signs": signs,
+            "junctions_right_hand_rule": sum(
+                1 for i in intersections
+                if not i["signal"] and not i["border"] and not i["priority"]
+                and len(at[int(i["key"][1:])]) >= 3
+            ),
+            "streets": len(streets),
+            "intersections": len(intersections),
+            "border_nodes": sum(1 for i in intersections if i["border"]),
+            "total_km": round(sum(_length(ed["pts"]) * (1 if ed["oneway"] else 2)
+                                  for ed in E) / 1000.0, 1),
+        },
+    }
+
+
+def _main_road(node, legs: list[dict]) -> list[str]:
+    """
+    Streets with priority at an unsignalised junction (the others yield).
+    Signed approaches (stop / give way) yield to the rest. Otherwise, as
+    SUMO's netconvert does, the main road is the highest class; among
+    several, the pair that continues straightest (same name preferred),
+    never three or more. Equal unnamed crossings: [] (right-hand rule).
+    """
+    if len(legs) < 3:
+        return []
+    signed = [ed for ed in legs if node in ed["yield_ends"]]
+    if signed and len(signed) < len(legs):
+        return sorted(ed["key"] for ed in legs if ed not in signed)
+
+    def out_heading(ed):
+        pts = ed["pts"] if ed["a"] == node else ed["pts"][::-1]
+        return _bearing(pts[0], pts[1])
+
+    def strength(ed):
+        return (ed["rank"], ed["lanes"], ed["speed"])
+
+    top = max(strength(ed) for ed in legs)
+    best = [ed for ed in legs if strength(ed) == top]
+    if len(best) == 1:
+        # One stronger street: it and its straightest continuation
+        main = best[0]
+        rest = [ed for ed in legs if ed is not main]
+        cont = max(rest, key=lambda ed: (
+            abs((out_heading(ed) - out_heading(main) + 180) % 360 - 180), strength(ed)))
+        return sorted([main["key"], cont["key"]])
+    pairs = []
+    for i, e1 in enumerate(best):
+        for e2 in best[i + 1:]:
+            turn = abs((out_heading(e1) - out_heading(e2) + 180) % 360 - 180)
+            if turn < 135.0:
+                continue  # not a through road
+            same = bool(e1["name"]) and e1["name"] == e2["name"]
+            pairs.append((same, turn, e1, e2))
+    if not pairs:
+        return []
+    if len(best) == len(legs):
+        # Every leg equal: only a named street that continues gets priority,
+        # and only if it is the only one that does
+        named = [p for p in pairs if p[0]]
+        if len(named) != 1:
+            return []
+        pairs = named
+    pairs.sort(key=lambda p: (p[0], p[1]), reverse=True)
+    _, _, e1, e2 = pairs[0]
+    return sorted([e1["key"], e2["key"]])
+
+
+def _largest_scc(nodes, adj) -> set:
+    """Tarjan, iterative."""
+    index, low, on, stack, comps = {}, {}, set(), [], []
+    counter = 0
+    for root in sorted(nodes, key=str):
+        if root in index:
+            continue
+        work = [(root, iter(sorted(adj[root], key=str)))]
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on.add(root)
+        while work:
+            v, it = work[-1]
+            nxt = next(it, None)
+            if nxt is not None:
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on.add(nxt)
+                    work.append((nxt, iter(sorted(adj[nxt], key=str))))
+                elif nxt in on:
+                    low[v] = min(low[v], index[nxt])
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+            if low[v] == index[v]:
+                comp = set()
+                while True:
+                    x = stack.pop()
+                    on.discard(x)
+                    comp.add(x)
+                    if x == v:
+                        break
+                comps.append(comp)
+    return max(comps, key=len)
+
+
+def _split_by_axis(approaches: list[tuple[str, float]]) -> list[list[str]] | None:
+    """Two stages: approaches grouped by axis (opposite headings together).
+    None if they all share one axis."""
+    if len(approaches) < 2:
+        return None
+    # Doubled angles make opposite headings coincide; best split = the axis
+    # that maximises the angular gap between the two groups
+    best = None
+    for _, h0 in approaches:
+        g1 = [k for k, h in approaches if _axis_diff(h, h0) < 45.0]
+        g2 = [k for k, h in approaches if _axis_diff(h, h0) >= 45.0]
+        if not g2:
+            continue
+        cand = (sorted(g1), sorted(g2))
+        score = sum(min(_axis_diff(h, h0), 90 - _axis_diff(h, h0)) for _, h in approaches)
+        if best is None or score < best[0]:
+            best = (score, cand)
+    if best is None:
+        return None
+    a, b = best[1]
+    return sorted([a, b])
+
+
+def _axis_diff(h1: float, h2: float) -> float:
+    """Angle between two axes (0–90°)."""
+    d = abs(h1 - h2) % 180.0
+    return min(d, 180.0 - d)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("overpass_json")
+    ap.add_argument("--bbox", required=True, help="south,west,north,east")
+    ap.add_argument("-o", "--output", required=True)
+    ap.add_argument("--name", default="")
+    args = ap.parse_args()
+    bbox = tuple(float(x) for x in args.bbox.split(","))
+    with open(args.overpass_json) as f:
+        data = json.load(f)
+    net = import_overpass(data, bbox, name=args.name)  # type: ignore[arg-type]
+    with open(args.output, "w") as f:
+        json.dump(net, f, ensure_ascii=False, separators=(",", ":"))
+    print(json.dumps(net["report"], indent=1))
+
+
+if __name__ == "__main__":
+    main()

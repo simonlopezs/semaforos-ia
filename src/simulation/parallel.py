@@ -42,6 +42,7 @@ from queue import Queue
 from typing import Any
 
 from src.simulation.cities.grid_city import build_grid_city
+from src.simulation.cities.osm_city import build_osm_city
 from src.simulation.config import SimulationConfig
 from src.simulation.demand import FLAT_PROFILE, WEEKDAY_PROFILE, DemandModel
 from src.simulation.models.signal_controller import ControlMode
@@ -53,6 +54,8 @@ PROFILES = {"flat": FLAT_PROFILE, "weekday": WEEKDAY_PROFILE}
 @dataclass
 class EnvSpec:
     seed: int = 0
+    city: str | None = None   # network JSON from osm_import (real map); None = grid
+    city_options: dict[str, Any] = field(default_factory=dict)  # build_osm_city kwargs
     grid: dict[str, Any] = field(default_factory=lambda: {"cols": 4, "rows": 4, "block_size": 120})
     config: dict[str, Any] = field(default_factory=dict)      # SimulationConfig fields
     profile: str = "flat"
@@ -63,7 +66,12 @@ class EnvSpec:
 
 
 def build_sim(spec: EnvSpec) -> Simulator:
-    city = build_grid_city(**spec.grid)
+    if spec.city:
+        path = Path(spec.city)
+        city = build_osm_city(path if path.is_absolute() else REPO_ROOT / path,
+                              **spec.city_options)
+    else:
+        city = build_grid_city(**spec.grid)
     demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
     sim = Simulator(
         city, SimulationConfig(**spec.config), seed=spec.seed,

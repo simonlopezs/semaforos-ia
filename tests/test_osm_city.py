@@ -1,0 +1,59 @@
+"""Real map: OSM import and a short run on La Serena's centre."""
+import json
+from pathlib import Path
+
+from src.simulation.cities.osm_city import build_osm_city
+from src.simulation.cities.osm_import import _main_road, _split_by_axis, import_overpass
+from src.simulation.config import SimulationConfig
+from src.simulation.simulator import Simulator
+
+ROOT = Path(__file__).resolve().parents[1]
+OSM = ROOT / "data/osm/la-serena-centro.json"
+NET = ROOT / "data/cities/la-serena-centro.json"
+BBOX = (-29.9110, -71.2640, -29.8950, -71.2400)
+
+
+def test_import_is_deterministic_and_matches_committed_network():
+    data = json.loads(OSM.read_text())
+    a = import_overpass(data, BBOX, name="La Serena centro")
+    b = import_overpass(data, BBOX, name="La Serena centro")
+    assert a == b
+    committed = json.loads(NET.read_text())
+    assert a["report"] == committed["report"]
+    r = a["report"]
+    assert r["signalised_junctions"] >= 45
+    assert r["border_nodes"] >= 30
+
+
+def test_split_by_axis_pairs_opposite_headings():
+    stages = _split_by_axis([("n", 270.0), ("s", 92.0), ("e", 178.0), ("w", 3.0)])
+    assert sorted(map(sorted, stages)) == [["e", "w"], ["n", "s"]]
+    assert _split_by_axis([("a", 0.0), ("b", 181.0)]) is None
+
+
+def _leg(key, a, b, pts, rank=2, name="", lanes=1):
+    return {"key": key, "a": a, "b": b, "pts": pts, "rank": rank, "lanes": lanes,
+            "speed": 50, "name": name, "yield_ends": set()}
+
+
+def test_main_road_is_a_straight_pair_never_three():
+    legs = [
+        _leg("e", 0, 1, [(0, 0), (100, 0)], name="Bologna"),
+        _leg("w", 0, 2, [(0, 0), (-100, 0)], name="Bologna"),
+        _leg("n", 0, 3, [(0, 0), (0, 100)], name="Bari"),
+        _leg("s", 0, 4, [(0, 0), (0, -100)], name="Messina", rank=1),
+    ]
+    assert _main_road(0, legs) == ["e", "w"]
+    legs[3]["yield_ends"].add(0)  # a stop sign on the south leg
+    assert _main_road(0, legs) == ["e", "n", "w"]
+
+
+def test_real_centre_runs_without_aborts():
+    city = build_osm_city(NET)
+    one_way = [s for s in city.streets.values() if not s.is_bidirectional]
+    assert len(one_way) > 100
+    sim = Simulator(city, SimulationConfig(traffic_level=0.4, max_vehicles=3000), seed=2)
+    sim.step(240)
+    assert sim.completed_trips > 80
+    assert sim.aborted_trips == 0
+    assert sim.box_conflicts <= 3

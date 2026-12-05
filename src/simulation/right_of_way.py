@@ -12,6 +12,7 @@ Rules (see movements.py for the conflict geometry):
   3. Vehicles held at their own line (red, full exit) are no threat.
   4. Deadlock breaker: after YIELD_DEADLOCK_S waiting on other drivers,
      only the longest-waiting one goes.
+  5. Impatience: a driver waiting for a gap accepts a shorter one.
 
 Used as a mixin by Simulator: it relies on `self.city`, `self._next_street`,
 `self._signal_for` and the lane index built each tick.
@@ -47,6 +48,9 @@ PRIORITY_HORIZON_M = 80.0
 # A driver waiting this long on other drivers goes anyway (breaks the
 # "everyone yields to the right" deadlock)
 YIELD_DEADLOCK_S = 8.0
+# Gap acceptance shrinks with waiting: × max(IMPATIENCE_MIN, 1 − wait/IMPATIENCE_S)
+IMPATIENCE_S = 60.0
+IMPATIENCE_MIN = 0.6
 
 
 class RightOfWay:
@@ -194,7 +198,11 @@ class RightOfWay:
         deadlock = v.yield_wait > YIELD_DEADLOCK_S
 
         # 2. Approaching vehicles with right of way, arriving within our gap
-        t_c = v.driver.critical_gap(mv.turn_name)
+        # Impatience: the longer a driver has waited for a gap, the shorter
+        # the gap it accepts (Mahmassani & Sheffi 1981), down to 60 %.
+        t_c = v.driver.critical_gap(mv.turn_name) * max(
+            IMPATIENCE_MIN, 1.0 - v.yield_wait / IMPATIENCE_S
+        )
         box_half = self.city.intersections[iid].stop_line_distance
         for ap_street, fwd, lane in self._approaches.get(iid, ()):
             if ap_street.id == mv.from_street_id:
