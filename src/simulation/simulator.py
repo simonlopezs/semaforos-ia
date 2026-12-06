@@ -432,6 +432,7 @@ class Simulator(RightOfWay):
         dp = self.demand.choose_destination(
             sp, list(self.city.despawn_points.values()), self.rng,
             origin_iid=spawn_iid if sp.kind == SpawnKind.CITY_BORDER else None,
+            t_s=self.time,
         )
         if dp is not None and dp.kind == SpawnKind.CITY_BORDER:
             # Leave the map through a border node: removed on reaching it

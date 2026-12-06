@@ -24,6 +24,7 @@ from src.simulation.config import SimulationConfig
 from src.simulation.cities.grid_city import build_grid_city
 from src.simulation.cities.osm_city import build_osm_city
 from src.simulation.demand import FLAT_PROFILE, WEEKDAY_PROFILE, DemandModel
+from src.simulation.eod_demand import apply_eod_demand
 from src.simulation.simulator import Simulator
 from src.simulation.renderer import Renderer
 
@@ -45,6 +46,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--profile", choices=["flat", "weekday"], default="flat",
                    help="Demand by time of day")
     p.add_argument("--start-hour", type=float, default=8.0, help="Simulated clock at start")
+    p.add_argument("--demand", choices=["profile", "eod"], default="profile",
+                   help="With --city: 'eod' = real working-day trips from the EOD 2010 survey")
+    p.add_argument("--month", type=int, default=None, choices=range(1, 13), metavar="1-12",
+                   help="With --demand eod: month factor (February ≈ summer peak)")
+    p.add_argument("--growth", type=float, default=None,
+                   help="With --demand eod: vehicle-trip growth 2010 → today (default 1.5)")
     return p.parse_args()
 
 
@@ -67,9 +74,15 @@ def build_simulation(args: argparse.Namespace) -> tuple[Simulator, Renderer]:
             protected_left=args.arrows,
         )
 
-    profile = WEEKDAY_PROFILE if args.profile == "weekday" else FLAT_PROFILE
-    sim = Simulator(city, config, demand=DemandModel(profile=dict(profile),
-                                                     start_hour=args.start_hour))
+    if args.city and args.demand == "eod":
+        kw = {} if args.growth is None else {"growth": args.growth}
+        demand, info = apply_eod_demand(city, args.city, month=args.month,
+                                        start_hour=args.start_hour, **kw)
+        print("EOD demand:", info)
+    else:
+        profile = WEEKDAY_PROFILE if args.profile == "weekday" else FLAT_PROFILE
+        demand = DemandModel(profile=dict(profile), start_hour=args.start_hour)
+    sim = Simulator(city, config, demand=demand)
     renderer = Renderer(config)
     return sim, renderer
 

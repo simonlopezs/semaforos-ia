@@ -89,7 +89,19 @@ serie mensual Ruta 5 ──► factor por mes      │
 - **La estacionalidad es interurbana:** sin conteos urbanos de verano, el factor de febrero para las calles de la ciudad es una suposición.
 - **Calibración sin conteos:** hasta tenerlos, el modelo es «plausible», no «realista». Para la prueba de concepto ANID basta con plausible y documentado.
 
-## 5. Siguiente paso concreto
+## 5. Avance
+
+- 06-12-2026, fase A: `src/simulation/cities/eod_import.py` → `data/demand/eod2010-laboral.json`
+  (214.609 viajes en vehículo en un día laboral de 2010).
+- 06-12-2026, fases B y C: `src/simulation/eod_demand.py` y `--demand eod --month N --growth X`.
+  Crecimiento 1,5 (supuesto), factor de cada mes según la concesión (febrero 1,96 en
+  carretera, 1,29 en la ciudad). Hay tráfico interurbano por los accesos principales
+  de la conurbación (TMDA del MOP). En un recorte, los viajes entre zonas de afuera
+  cruzan el mapa solo si les queda de camino en línea recta, hasta la fase D.
+- De paso: el importador ahora incluye los tramos `motorway` (la Ruta 5 entre las dos
+  ciudades y la Ruta 43 se perdían).
+
+## 6. Siguiente paso concreto (original)
 
 Fase A: descargar la EOD 2010, abrir el `.mdb` y confirmar columnas. Es lo
 que destraba todo lo demás. En paralelo, Simón decide si presentar las

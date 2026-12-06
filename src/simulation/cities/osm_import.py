@@ -13,8 +13,9 @@ dependencies. Output: a network description that `osm_city.build_osm_city`
 turns into a City; it is deterministic (same input, same file).
 
 Steps:
-  1. Keep drivable ways (no motorways: grade-separated, no signals). Read
-     one-way (including roundabouts), lanes, maxspeed, class, name.
+  1. Keep drivable ways, motorways included (grade-separated: they only
+     meet other roads at their ramps). Read one-way (implied on roundabouts
+     and motorways), lanes, maxspeed, class, name.
   2. Project to metres (equirectangular around the bbox centre; x East,
      y North) and split ways at junctions (nodes shared by several ways).
   3. Clip: keep edges with at least one end inside the bbox. Ends outside
@@ -52,13 +53,15 @@ import urllib.request
 from collections import defaultdict
 
 DRIVABLE = {
+    "motorway": 7, "motorway_link": 5,
     "trunk": 6, "primary": 5, "secondary": 4, "tertiary": 3,
     "unclassified": 2, "residential": 2, "living_street": 1,
     "trunk_link": 5, "primary_link": 4, "secondary_link": 3, "tertiary_link": 2,
 }
-DEFAULT_SPEED_KMH = {"trunk": 60, "trunk_link": 50, "living_street": 20}
+DEFAULT_SPEED_KMH = {"motorway": 100, "motorway_link": 60, "trunk": 60, "trunk_link": 50,
+                     "living_street": 20}
 URBAN_SPEED_KMH = 50          # Chilean urban limit
-DEFAULT_LANES_ONEWAY = {"trunk": 2, "primary": 2, "secondary": 2}
+DEFAULT_LANES_ONEWAY = {"motorway": 2, "trunk": 2, "primary": 2, "secondary": 2}
 LANE_WIDTH = 3.5
 STORAGE_M = 7.0               # room for one car between two stop lines; less → one junction
 COMPLEX_M = 40.0              # signals joined by a link this short run as one complex
@@ -192,7 +195,9 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         if len(nodes) < 2:
             continue
         ring = t.get("junction") in ("roundabout", "circular")
-        ow = t.get("oneway", "yes" if ring else "no")
+        # OSM: roundabouts and motorways are one-way unless tagged otherwise
+        implied = ring or hw in ("motorway", "motorway_link")
+        ow = t.get("oneway", "yes" if implied else "no")
         if ow == "-1":
             nodes = nodes[::-1]
             oneway = True

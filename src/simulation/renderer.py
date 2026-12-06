@@ -476,7 +476,9 @@ class Renderer:
             ("", self.font, (160, 160, 180)),
             (f"Hora: {int(hour):02d}:{int(hour * 60) % 60:02d}  (t={sim.time:.0f}s)", self.font, (180, 180, 200)),
             (f"Vehículos: {len(sim.city.vehicles)}", self.font, (180, 180, 200)),
-            (f"Tráfico: {cfg.traffic_level:.1f} × {sim.demand.multiplier(sim.time):.2f}", self.font, (180, 180, 200)),
+            (f"Demanda: {sim.demand.total_rate_h(sim.time) * cfg.traffic_level:,.0f} veh/h".replace(",", ".")
+             if sim.demand.od_by_hour else
+             f"Tráfico: {cfg.traffic_level:.1f} × {sim.demand.multiplier(sim.time):.2f}", self.font, (180, 180, 200)),
             (f"Velocidad: {cfg.time_scale:.1f}x", self.font, (180, 180, 200)),
             ("", self.font, (160, 160, 180)),
             ("MEDIDAS", self.font_big, (220, 220, 240)),

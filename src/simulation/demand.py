@@ -19,6 +19,7 @@ Travel demand: how many vehicles enter, when, and where they go.
 """
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 
@@ -46,6 +47,31 @@ class DemandModel:
     })
     # Optional explicit OD weights: origin spawn id → {despawn id: weight}
     od_weights: dict[str, dict[str, float]] = field(default_factory=dict)
+    # Optional hourly trip table (real demand, eod_demand.py):
+    # hour 0–23 → origin spawn id → {despawn id: veh/h}. When set, it gives
+    # both the rates and the destinations, and `profile` is not used.
+    od_by_hour: dict[int, dict[str, dict[str, float]]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self._row_rate = {h: {sid: sum(row.values()) for sid, row in rows.items()}
+                          for h, rows in self.od_by_hour.items()}
+        self._dp_index: dict[str, DespawnPoint] = {}
+
+    def _hour_blend(self, t_s: float) -> tuple[int, int, float]:
+        """Hours to blend and the weight of the second (linear between
+        hour midpoints, so rates change smoothly)."""
+        x = self.hour_at(t_s) - 0.5
+        h0 = math.floor(x)
+        return h0 % 24, (h0 + 1) % 24, x - h0
+
+    def total_rate_h(self, t_s: float) -> float:
+        """Vehicles per hour the hourly table asks for at `t_s` (0 without one)."""
+        if not self.od_by_hour:
+            return 0.0
+        h0, h1, a = self._hour_blend(t_s)
+        r0 = sum(self._row_rate.get(h0, {}).values())
+        r1 = sum(self._row_rate.get(h1, {}).values())
+        return (1 - a) * r0 + a * r1
 
     # ------------------------------------------------------------------
 
@@ -66,6 +92,11 @@ class DemandModel:
     def rate_per_s(self, sp: SpawnPoint, t_s: float, traffic_level: float) -> float:
         """Vehicles per second this spawn point produces at `t_s`."""
         local = sp.hourly_multipliers.get(int(self.hour_at(t_s)), 1.0)
+        if self.od_by_hour:
+            h0, h1, a = self._hour_blend(t_s)
+            r = ((1 - a) * self._row_rate.get(h0, {}).get(sp.id, 0.0)
+                 + a * self._row_rate.get(h1, {}).get(sp.id, 0.0))
+            return r / 3600.0 * traffic_level * local
         return sp.spawn_rate / 60.0 * traffic_level * self.multiplier(t_s) * local
 
     def arrivals(self, sp: SpawnPoint, t_s: float, dt: float,
@@ -84,7 +115,12 @@ class DemandModel:
         despawns: list[DespawnPoint],
         rng: random.Random,
         origin_iid: str | None = None,
+        t_s: float = 0.0,
     ) -> DespawnPoint | None:
+        if self.od_by_hour:
+            picked = self._choose_from_table(sp, despawns, rng, origin_iid, t_s)
+            if picked is not None:
+                return picked
         exits = [
             d for d in despawns
             if d.is_active and d.kind == SpawnKind.CITY_BORDER
@@ -109,3 +145,25 @@ class DemandModel:
             if sum(weights) > 0:
                 return rng.choices(group, weights=weights, k=1)[0]
         return rng.choice(group)
+
+    def _choose_from_table(self, sp, despawns, rng, origin_iid, t_s):
+        h0, h1, a = self._hour_blend(t_s)
+        h = h1 if rng.random() < a else h0
+        row = self.od_by_hour.get(h, {}).get(sp.id) or \
+            self.od_by_hour.get(h0 if h == h1 else h1, {}).get(sp.id)
+        if not row:
+            return None
+        if len(self._dp_index) != len(despawns):
+            self._dp_index = {d.id: d for d in despawns}
+        ids, weights = [], []
+        for did, w in row.items():
+            d = self._dp_index.get(did)
+            if d is None or not d.is_active:
+                continue
+            if origin_iid and d.intersection_id == origin_iid:
+                continue
+            ids.append(d)
+            weights.append(w)
+        if not ids:
+            return None
+        return rng.choices(ids, weights=weights, k=1)[0]

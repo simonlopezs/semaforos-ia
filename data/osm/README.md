@@ -32,7 +32,9 @@ Se convierte a red del simulador con:
 ```
 
 Resultado el 04-12-2026: 11.190 cruces, 17.002 calles, 160 cruces con
-semáforo, 1.443 señales PARE/CEDA. Con `build_osm_city(...,
+semáforo, 1.443 señales PARE/CEDA. El 06-12-2026, con bandejones y la Ruta 5 /
+Ruta 43 como `motorway` (antes se descartaban): 13.748 cruces, 20.173 calles,
+198 cruces con semáforo, 67 nodos de borde, 2.943 km. Con `build_osm_city(...,
 residential_total_veh_h=15000)` (~21.600 veh/h en total a nivel 1) mantiene
 ~5.500 vehículos y corre a ~0,6× tiempo real por proceso.
 
@@ -50,10 +52,15 @@ conurbación (sin `--fetch`):
     --profile weekday --start-hour 7.5 --traffic 1.0 --max-vehicles 3000
 ```
 
-Resultado el 06-12-2026 (con cada calzada de un bandejón como cruce propio):
-473 cruces, 52 con semáforo en 44 complejos (8 bandejones con los dos lados
-coordinados), 658 calles, 62 nodos de borde, 75,7 km. Ruta 5 queda como
-`trunk` y Francisco de Aguirre como `primary`. La demanda del recorte es
-casi toda de paso entre bordes. Con `--max-vehicles 200` (el valor por
-defecto) se acumulan más de 1.000 autos esperando entrar: usar
-`--max-vehicles 3000` (llega a ~850 simultáneos a las 7:50).
+Resultado el 06-12-2026 (cada calzada de un bandejón es un cruce propio y
+se incluyen los tramos `motorway` de la Ruta 5): 479 cruces, 52 con semáforo
+en 44 complejos (8 bandejones con los dos lados coordinados), 667 calles,
+64 nodos de borde, 77,7 km. Usar `--max-vehicles 3000`: con el valor por
+defecto (200) se acumulan más de 1.000 autos esperando entrar.
+
+Demanda real (encuesta EOD 2010, ver `data/eod/README.md`):
+
+```bash
+.venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
+    --demand eod --month 3 --start-hour 7.5 --max-vehicles 3000
+```

@@ -1,0 +1,49 @@
+"""Real demand from the EOD 2010 survey on an OSM network."""
+import random
+from pathlib import Path
+
+from src.simulation.cities.osm_city import build_osm_city
+from src.simulation.config import SimulationConfig
+from src.simulation.demand import DemandModel
+from src.simulation.eod_demand import apply_eod_demand, month_factor, urban_month_factor
+from src.simulation.models.spawn_point import DespawnPoint, SpawnPoint
+from src.simulation.simulator import Simulator
+
+ROOT = Path(__file__).resolve().parents[1]
+NET = ROOT / "data/cities/la-serena-centro.json"
+
+
+def test_month_factors_follow_the_concession_series():
+    assert 1.8 < month_factor(2) < 2.1          # February: summer peak
+    assert month_factor(6) < 1.0                # June: low season
+    assert abs(urban_month_factor(2, 0.3) - (1 + 0.3 * (month_factor(2) - 1))) < 1e-9
+
+
+def test_hourly_table_gives_rates_and_destinations():
+    sp = SpawnPoint(name="o")
+    a, b = DespawnPoint(name="a"), DespawnPoint(name="b")
+    d = DemandModel(start_hour=0.0, od_by_hour={
+        7: {sp.id: {a.id: 300.0, b.id: 100.0}},
+        8: {sp.id: {a.id: 100.0}},
+    })
+    # 07:30 is the middle of hour 7: exactly its row
+    t = 7.5 * 3600
+    assert abs(d.rate_per_s(sp, t, 1.0) - 400.0 / 3600) < 1e-9
+    # 08:00 halfway between hours 7 and 8
+    assert abs(d.total_rate_h(8 * 3600) - 250.0) < 1e-9
+    rng = random.Random(1)
+    picks = [d.choose_destination(sp, [a, b], rng, t_s=t) for _ in range(2000)]
+    share_a = sum(p is a for p in picks) / len(picks)
+    assert 0.70 < share_a < 0.80
+
+
+def test_eod_demand_on_la_serena_centre_runs():
+    city = build_osm_city(NET)
+    demand, info = apply_eod_demand(city, NET, month=2, start_hour=7.5)
+    assert info["zones_with_points"] >= 5
+    assert info["veh_h_peak"] > 1000
+    assert info["urban_month_factor"] > 1.0
+    sim = Simulator(city, SimulationConfig(max_vehicles=3000), demand=demand)
+    for _ in range(int(120 / sim.config.physics_dt)):
+        sim.tick(sim.config.physics_dt)
+    assert len(city.vehicles) > 50
