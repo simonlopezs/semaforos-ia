@@ -46,6 +46,7 @@ YIELD_DELAY_S = 4.0
 CONNECTORS = 3
 INCREMENTS = 4
 BORDER_MATCH_M = 120.0
+REPORT_HOURS = (7, 13, 18)   # survey peaks: morning, lunch, evening
 
 
 class Network:
@@ -71,7 +72,8 @@ class Network:
                 cap = s["lanes"] * SAT_FLOW * (0.5 if nb["signal"] else 1.0)
                 k = len(self.links)
                 self.links.append({"a": a, "b": b, "t0": L / v + junction, "cap": cap,
-                                   "pts": pts, "class": s["class"]})
+                                   "pts": pts, "class": s["class"],
+                                   "name": s["name"] or s["class"]})
                 self.out[a].append(k)
 
     def latlon(self, x, y):
@@ -245,6 +247,7 @@ def assign(full_path: Path, cutout_path: Path, eod_path: Path = DEFAULT_EOD, see
         return best
 
     # Assignment, hour by hour
+    junction_flow = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
     cordon = defaultdict(float)   # (o kind, o ref, d kind, d ref, hour, tag) → veh
     stats = defaultdict(float)
     for h in range(24):
@@ -271,6 +274,11 @@ def assign(full_path: Path, cutout_path: Path, eod_path: Path = DEFAULT_EOD, see
                         flow[k] += v / incs
                     _cordon(path, full.links, inside, nearest_border, full.nodes,
                             a, b, v / incs, h, tag, cordon, stats)
+        if h in REPORT_HOURS:
+            for k, f in enumerate(flow):
+                if f > 0:
+                    lk = full.links[k]
+                    junction_flow[lk["b"]][h][lk["name"]] += f
         print(f"hour {h:2d}: {sum(v for _, _, v, _ in trips):8.0f} veh, "
               f"{len(by_origin)} origins, {incs} increments, {time.time() - t_start:.0f}s", flush=True)
 
@@ -283,8 +291,21 @@ def assign(full_path: Path, cutout_path: Path, eod_path: Path = DEFAULT_EOD, see
 
     rows = [[ok, ref(ok, orf), dk, ref(dk, drf), h, tag, round(v, 3)]
             for (ok, orf, dk, drf, h, tag), v in sorted(cordon.items(), key=str) if v > 0.01]
+    junctions = {}
+    for node, hours in junction_flow.items():
+        nd = full.nodes[node]
+        peak = max(sum(v.values()) for v in hours.values())
+        if nd["border"] or (not nd["signal"] and peak < 1500):
+            continue
+        lat, lon = full.latlon(nd["x"], nd["y"])
+        junctions[node] = {
+            "latlon": [round(lat, 6), round(lon, 6)], "signal": nd["signal"],
+            "veh_h": {str(h): {name: round(v) for name, v in sorted(a.items())}
+                      for h, a in sorted(hours.items())},
+        }
     return {
         "full_network": full_path.name, "cutout": cutout_path.name,
+        "junction_flows_survey_level": junctions,
         "rows_format": ["origin kind", "origin (zone id | [lat, lon])",
                         "destination kind", "destination", "hour", "urban|intercity", "veh/h"],
         "rows": rows,
