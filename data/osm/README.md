@@ -35,3 +35,22 @@ Resultado el 04-12-2026: 11.190 cruces, 17.002 calles, 160 cruces con
 semáforo, 1.443 señales PARE/CEDA. Con `build_osm_city(...,
 residential_total_veh_h=15000)` (~21.600 veh/h en total a nivel 1) mantiene
 ~5.500 vehículos y corre a ~0,6× tiempo real por proceso.
+
+## Recorte 2×2 km: Ruta 5 / Av. Francisco de Aguirre
+
+Centrado en el cruce de la Ruta 5 con Francisco de Aguirre (aprox.
+`-29.9058, -71.2570`), ±1 km. Sale del Overpass ya descargado de la
+conurbación (sin `--fetch`):
+
+```bash
+.venv/bin/python -m src.simulation.cities.osm_import data/osm/la-serena-coquimbo.json \
+    --bbox=-29.91475,-71.26733,-29.89677,-71.24661 -o data/cities/la-serena-aguirre-ruta5.json \
+    --name "La Serena - Ruta 5 / Francisco de Aguirre (2x2 km)"
+.venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
+    --profile weekday --start-hour 7.5 --traffic 1.0
+```
+
+Resultado el 06-12-2026: 374 cruces (45 con semáforo, 19 PARE/CEDA, 26 con
+regla de la derecha), 532 calles, 61 nodos de borde, 73,1 km. Ruta 5 queda
+como `trunk` (21 tramos) y Francisco de Aguirre como `primary` (39) y
+`tertiary` (2). La demanda del recorte es casi toda de paso entre bordes.
