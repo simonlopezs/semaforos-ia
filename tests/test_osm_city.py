@@ -57,3 +57,24 @@ def test_real_centre_runs_without_aborts():
     assert sim.completed_trips > 80
     assert sim.aborted_trips == 0
     assert sim.box_conflicts <= 3
+
+
+def test_boulevard_carriageways_are_separate_and_signals_switch_together():
+    """A boulevard's two carriageways stay two junctions; the signals of a
+    complex put the same road axis in the same stage."""
+    from src.simulation.cities.osm_import import _axis_diff
+
+    net = json.loads(NET.read_text())
+    assert net["report"]["signal_complexes"] < net["report"]["signalised_junctions"]
+    by_complex = {}
+    for sg in net["signals"]:
+        by_complex.setdefault(sg["complex"], []).append(sg)
+    multi = [sgs for sgs in by_complex.values() if len(sgs) > 1]
+    assert multi
+    for sgs in multi:
+        ref = sgs[0]["headings"][sgs[0]["stages"][0][0]]
+        for sg in sgs:
+            for k in sg["stages"][0]:
+                assert _axis_diff(sg["headings"][k], ref) < 45.0
+            for k in sg["stages"][1]:
+                assert _axis_diff(sg["headings"][k], ref) >= 45.0

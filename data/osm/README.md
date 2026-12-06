@@ -47,10 +47,13 @@ conurbación (sin `--fetch`):
     --bbox=-29.91475,-71.26733,-29.89677,-71.24661 -o data/cities/la-serena-aguirre-ruta5.json \
     --name "La Serena - Ruta 5 / Francisco de Aguirre (2x2 km)"
 .venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
-    --profile weekday --start-hour 7.5 --traffic 1.0
+    --profile weekday --start-hour 7.5 --traffic 1.0 --max-vehicles 3000
 ```
 
-Resultado el 06-12-2026: 374 cruces (45 con semáforo, 19 PARE/CEDA, 26 con
-regla de la derecha), 532 calles, 61 nodos de borde, 73,1 km. Ruta 5 queda
-como `trunk` (21 tramos) y Francisco de Aguirre como `primary` (39) y
-`tertiary` (2). La demanda del recorte es casi toda de paso entre bordes.
+Resultado el 06-12-2026 (con cada calzada de un bandejón como cruce propio):
+473 cruces, 52 con semáforo en 44 complejos (8 bandejones con los dos lados
+coordinados), 658 calles, 62 nodos de borde, 75,7 km. Ruta 5 queda como
+`trunk` y Francisco de Aguirre como `primary`. La demanda del recorte es
+casi toda de paso entre bordes. Con `--max-vehicles 200` (el valor por
+defecto) se acumulan más de 1.000 autos esperando entrar: usar
+`--max-vehicles 3000` (llega a ~850 simultáneos a las 7:50).

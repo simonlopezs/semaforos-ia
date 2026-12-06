@@ -19,19 +19,25 @@ Steps:
      y North) and split ways at junctions (nodes shared by several ways).
   3. Clip: keep edges with at least one end inside the bbox. Ends outside
      become border nodes (where traffic enters and leaves the map).
-  4. Merge junction nodes closer than MERGE_M (one physical crossing that
-     OSM draws as several nodes, e.g. a boulevard's two carriageways).
+  4. Merge junction nodes so close that not even one car fits between
+     their stop lines (less than STORAGE_M once each junction's half
+     width is taken off). Nodes further apart stay separate junctions: a
+     boulevard's two carriageways are two crossings joined by a short
+     link across the median, where vehicles wait.
   5. Signals: a traffic_signals node on a junction signalises it; one on
      the approach (how Chile is usually mapped: at the stop line) signalises
      the junction it leads to if within SIGNAL_SNAP_M. Others are mid-block
      pedestrian crossings and are reported, not modelled. Signalised nodes
      with fewer than 3 legs, or whose approaches all share one axis, are
-     dropped (pedestrian signals).
+     dropped (pedestrian signals). Signals joined by links shorter than
+     COMPLEX_M (both carriageways of a boulevard) form a complex: same
+     axes, same stage order, same timing, so they switch together.
   6. Join edges through pass-through nodes (2 legs, same attributes).
   7. Keep the strongly connected part of the network (every trip can get
      anywhere and leave), counting the outside as one node joined to every
      border node.
-  8. Stages: the approaches of each signal split into two groups by axis.
+  8. Stages: the approaches of each signal split into two groups by axis
+     (one axis per complex).
      Unsignalised junctions: the streets of the highest class have priority
      (roundabout ring over its entries); equal classes → right-hand rule.
 """
@@ -54,7 +60,8 @@ DEFAULT_SPEED_KMH = {"trunk": 60, "trunk_link": 50, "living_street": 20}
 URBAN_SPEED_KMH = 50          # Chilean urban limit
 DEFAULT_LANES_ONEWAY = {"trunk": 2, "primary": 2, "secondary": 2}
 LANE_WIDTH = 3.5
-MERGE_M = 30.0                # junction nodes closer than this are one crossing (boulevard medians)
+STORAGE_M = 7.0               # room for one car between two stop lines; less → one junction
+COMPLEX_M = 40.0              # signals joined by a link this short run as one complex
 SIGNAL_SNAP_M = 35.0          # approach signal → junction ahead within this
 ROUNDABOUT_RANK = 10
 
@@ -260,18 +267,26 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             cut_xy[cut] = pts[-1]
             ed["b"], ed["pts"] = cut, pts
             border.add(cut)
-        if _length(ed["pts"]) < 5.0:
+        if (ed["a"] in border or ed["b"] in border) and _length(ed["pts"]) < 5.0:
             continue
         kept.append(ed)
     index_of = {id(ed): i for i, ed in enumerate(edges)}
     kept_idx = {index_of[id(ed)] for ed in kept}
 
     # ---- 4. merge close junctions ----------------------------------------
+    # Half the widest road at each node ≈ where its stop lines sit (as
+    # City.compute_intersection_sizes places them)
+    half = defaultdict(float)
+    for ed in kept:
+        hw = ed["lanes"] * LANE_WIDTH * (1 if ed["oneway"] else 2) / 2.0
+        for k in (ed["a"], ed["b"]):
+            half[k] = max(half[k], hw)
     uf = _UF()
     for ed in kept:
         uf.find(ed["a"])
         uf.find(ed["b"])
-        if (_length(ed["pts"]) < MERGE_M and ed["a"] not in border and ed["b"] not in border):
+        if (ed["a"] not in border and ed["b"] not in border
+                and _length(ed["pts"]) < half[ed["a"]] + half[ed["b"]] + STORAGE_M):
             uf.union(ed["a"], ed["b"])
     members: dict[int, list[int]] = defaultdict(list)
     for ed in kept:
@@ -448,14 +463,53 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             return _bearing(ed["pts"][1], ed["pts"][0])
         return None
 
+    # Signal complexes: signalised junctions joined by short links share
+    # one axis split, so stage k means the same road axis at all of them
+    # OSM usually maps the signal at the stop line before the first
+    # carriageway only; the far carriageway is driven by the same signal.
+    # One hop: a crossing within COMPLEX_M of a signal joins it (not a
+    # merge or a diverge: those need two ways in and two ways out).
+    def ways_in_out(node):
+        n_in = sum(1 for ed in at[node] if ed["b"] == node or not ed["oneway"])
+        n_out = sum(1 for ed in at[node] if ed["a"] == node or not ed["oneway"])
+        return n_in, n_out
+
+    extra = set()
+    for ed in E:
+        if _length(ed["pts"]) > COMPLEX_M:
+            continue
+        for near, far in ((ed["a"], ed["b"]), (ed["b"], ed["a"])):
+            if near in signalised and far not in signalised and not is_border.get(far) \
+                    and len(at[far]) >= 3 and min(ways_in_out(far)) >= 2:
+                extra.add(far)
+    signalised |= extra
+
+    cx = _UF()
+    for ed in E:
+        if ed["a"] in signalised and ed["b"] in signalised and _length(ed["pts"]) <= COMPLEX_M:
+            cx.union(ed["a"], ed["b"])
+    complex_of = {r: cx.find(r) for r in signalised}
+    approaches = {r: [(ed["key"], h) for ed in at[r] if (h := approach_heading(ed, r)) is not None]
+                  for r in signalised}
+    pooled = defaultdict(list)
+    for r in sorted(signalised):
+        pooled[complex_of[r]] += approaches[r]
+    axis_of = {c: _main_axis(ap) for c, ap in pooled.items()}
+
     intersections, signals, dropped_axis = [], [], 0
     for r in sorted(used):
-        ap = [(ed["key"], h) for ed in at[r] if (h := approach_heading(ed, r)) is not None]
-        stages = _split_by_axis(ap) if r in signalised else None
+        stages = None
+        if r in signalised:
+            ap = approaches[r]
+            h0 = axis_of[complex_of[r]]
+            g0 = sorted(k for k, h in ap if _axis_diff(h, h0) < 45.0)
+            g1 = sorted(k for k, h in ap if _axis_diff(h, h0) >= 45.0)
+            stages = [g0, g1] if g0 and g1 else None
         if r in signalised and not stages:
             dropped_axis += 1
         if stages:
             signals.append({"node": node_key[r], "stages": stages,
+                            "complex": node_key[complex_of[r]],
                             "headings": {k: round(h, 1) for k, h in ap}})
         priority = [] if stages else _main_road(r, at[r])
         intersections.append({
@@ -490,6 +544,9 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             "osm_signal_nodes": sum(1 for nd in osm_nodes.values()
                                     if nd.get("tags", {}).get("highway") == "traffic_signals"),
             "signalised_junctions": len(signals),
+            "signal_complexes": len({sg["complex"] for sg in signals}),
+            "signals_extended_across_median": len(extra),
+            "merged_junctions": sum(1 for ms in members.values() if len(ms) > 1),
             "midblock_signals_ignored": midblock,
             "signals_dropped_one_axis": dropped_axis,
             "stop_give_way_signs": signs,
@@ -620,6 +677,17 @@ def _split_by_axis(approaches: list[tuple[str, float]]) -> list[list[str]] | Non
         return None
     a, b = best[1]
     return sorted([a, b])
+
+
+def _main_axis(approaches: list[tuple[str, float]]) -> float:
+    """Heading of the axis that best splits the approaches in two
+    perpendicular groups (see _split_by_axis); 0 if there are none."""
+    best = None
+    for _, h0 in approaches:
+        score = sum(min(_axis_diff(h, h0), 90 - _axis_diff(h, h0)) for _, h in approaches)
+        if best is None or score < best[0]:
+            best = (score, h0)
+    return best[1] if best else 0.0
 
 
 def _axis_diff(h1: float, h2: float) -> float:
