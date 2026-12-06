@@ -42,6 +42,13 @@ LIGHT_COLORS: dict[TrafficLightState, tuple[int, int, int]] = {
 
 
 
+_OSM_CLASSES = {
+    "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified",
+    "residential", "living_street", "motorway_link", "trunk_link",
+    "primary_link", "secondary_link", "tertiary_link",
+}
+
+
 class Renderer:
     def __init__(self, config: SimulationConfig):
         pygame.init()
@@ -73,15 +80,43 @@ class Renderer:
         self._offset_y: float = 0.0
         self._bounds_set = False
 
+        # Camera: zoom factor and pan (screen px) applied over the fit-to-window view
+        self._zoom: float = 1.0
+        self._pan_x: float = 0.0
+        self._pan_y: float = 0.0
+
+    ZOOM_MIN = 1.0
+    ZOOM_MAX = 60.0
+
+    def zoom_at(self, mx: float, my: float, factor: float) -> None:
+        """Zoom by ``factor`` keeping the world point under (mx, my) fixed."""
+        new_zoom = max(self.ZOOM_MIN, min(self.ZOOM_MAX, self._zoom * factor))
+        ratio = new_zoom / self._zoom
+        self._pan_x = mx - (mx - self._pan_x) * ratio
+        self._pan_y = my - (my - self._pan_y) * ratio
+        self._zoom = new_zoom
+        if self._zoom == 1.0:
+            self._pan_x = self._pan_y = 0.0
+
+    def pan(self, dx: float, dy: float) -> None:
+        self._pan_x += dx
+        self._pan_y += dy
+
+    def reset_view(self) -> None:
+        self._zoom, self._pan_x, self._pan_y = 1.0, 0.0, 0.0
+
     def _update_transform(self, city: City) -> None:
         b = city.bounds
         if b.width == 0 or b.height == 0:
             return
         scale_x = self.map_w / b.width
         scale_y = self.map_h / b.height
-        self._scale = min(scale_x, scale_y)
-        self._offset_x = self.map_margin + (self.map_w - b.width * self._scale) / 2
-        self._offset_y = self.map_margin + (self.map_h - b.height * self._scale) / 2
+        base = min(scale_x, scale_y)
+        base_off_x = self.map_margin + (self.map_w - b.width * base) / 2
+        base_off_y = self.map_margin + (self.map_h - b.height * base) / 2
+        self._scale = base * self._zoom
+        self._offset_x = base_off_x * self._zoom + self._pan_x
+        self._offset_y = base_off_y * self._zoom + self._pan_y
         self._bounds_set = True
 
     def world_to_screen(self, point: Point2D, city: City) -> tuple[int, int]:
@@ -94,6 +129,64 @@ class Renderer:
 
     def world_scale(self, meters: float) -> float:
         return meters * self._scale
+
+    def screen_to_world(self, sx: float, sy: float, city: City) -> tuple[float, float]:
+        b = city.bounds
+        return (
+            b.min_x + (sx - self._offset_x) / self._scale,
+            b.max_y - (sy - self._offset_y) / self._scale,
+        )
+
+    # ------------------------------------------------------------------
+    # Hover: street name under the mouse pointer
+    # ------------------------------------------------------------------
+
+    _hover_key: tuple | None = None
+    _hover_street = None
+
+    def _street_under_mouse(self, city: City):
+        mx, my = pygame.mouse.get_pos()
+        if not pygame.mouse.get_focused() or mx >= self.config.window_width - self.hud_width:
+            return None
+        key = (mx, my, self._scale, self._offset_x, self._offset_y, id(city))
+        if key == self._hover_key:
+            return self._hover_street
+        wx, wy = self.screen_to_world(mx, my, city)
+        best, best_d = None, float("inf")
+        pad = 4.0 / self._scale  # 4 px of tolerance beyond the road edge
+        for street in city.streets.values():
+            reach = street.width / 2 + pad
+            nodes = street.nodes
+            for i in range(len(nodes) - 1):
+                ax, ay = nodes[i].x, nodes[i].y
+                bx, by = nodes[i + 1].x, nodes[i + 1].y
+                if (wx < min(ax, bx) - reach or wx > max(ax, bx) + reach
+                        or wy < min(ay, by) - reach or wy > max(ay, by) + reach):
+                    continue
+                dx, dy = bx - ax, by - ay
+                l2 = dx * dx + dy * dy
+                t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((wx - ax) * dx + (wy - ay) * dy) / l2))
+                px, py = ax + t * dx - wx, ay + t * dy - wy
+                d = (px * px + py * py) ** 0.5
+                if d <= reach and d - street.width / 2 < best_d:
+                    best, best_d = street, d - street.width / 2
+        self._hover_key, self._hover_street = key, best
+        return best
+
+    def _draw_street_tooltip(self, city: City) -> None:
+        street = self._street_under_mouse(city)
+        if street is None or not street.name:
+            return
+        mx, my = pygame.mouse.get_pos()
+        # The OSM importer falls back to the road class when a way has no name
+        label = f"(sin nombre, {street.name})" if street.name in _OSM_CLASSES else street.name
+        text = self.font.render(label, True, (240, 240, 250))
+        w, h = text.get_width() + 12, text.get_height() + 8
+        x = min(mx + 14, self.config.window_width - self.hud_width - w - 4)
+        y = my + 18 if my + 18 + h < self.config.window_height else my - h - 6
+        pygame.draw.rect(self.screen, (20, 20, 30), (x, y, w, h), border_radius=4)
+        pygame.draw.rect(self.screen, (120, 120, 150), (x, y, w, h), 1, border_radius=4)
+        self.screen.blit(text, (x + 6, y + 4))
 
     # ------------------------------------------------------------------
     # Offset helpers
@@ -153,6 +246,7 @@ class Renderer:
         if self.show_routes:
             self._draw_routes(city)
         self._draw_vehicles(city)
+        self._draw_street_tooltip(city)
         self._draw_hud(sim)
 
         pygame.display.flip()
@@ -361,6 +455,10 @@ class Renderer:
 
     def _draw_hud(self, sim: Simulator) -> None:
         cfg = self.config
+        pygame.draw.rect(
+            self.screen, cfg.bg_color,
+            (cfg.window_width - self.hud_width, 0, self.hud_width, cfg.window_height),
+        )
         x = cfg.window_width - self.hud_width + 10
         y = 20
         line_h = 20
@@ -398,6 +496,8 @@ class Renderer:
             ("T   Rutas " + ("ON" if self.show_routes else "OFF"), self.font, (140, 140, 160)),
             ("P   Pausa", self.font, (140, 140, 160)),
             ("R   Reset", self.font, (140, 140, 160)),
+            ("Rueda Zoom (0 = todo)", self.font, (140, 140, 160)),
+            ("Arrastrar  Mover mapa", self.font, (140, 140, 160)),
             ("ESC Salir", self.font, (140, 140, 160)),
         ]
 

@@ -10,6 +10,9 @@ Controls:
     +/-    Increase/decrease simulation speed
     P      Pause/resume
     R      Reset simulation
+    Wheel  Zoom at the mouse pointer (0 resets the view)
+    Drag   Pan the map
+    Hover  Show the street name
     ESC    Quit
 """
 import argparse
@@ -88,6 +91,13 @@ def main() -> None:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return
+                if event.type == pygame.MOUSEWHEEL:
+                    mx, my = pygame.mouse.get_pos()
+                    renderer.zoom_at(mx, my, 1.15 ** event.y)
+                elif event.type == pygame.MOUSEMOTION and (
+                    event.buttons[0] or event.buttons[1] or event.buttons[2]
+                ):
+                    renderer.pan(*event.rel)
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         return
@@ -105,6 +115,8 @@ def main() -> None:
                         sim.config.time_scale = min(10.0, sim.config.time_scale + 0.5)
                     elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                         sim.config.time_scale = max(0.0, sim.config.time_scale - 0.5)
+                    elif event.key == pygame.K_0:
+                        renderer.reset_view()
                     elif event.key == pygame.K_t:
                         renderer.show_routes = not renderer.show_routes
 
