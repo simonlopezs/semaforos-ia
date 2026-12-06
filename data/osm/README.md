@@ -49,18 +49,19 @@ conurbación (sin `--fetch`):
     --bbox=-29.91475,-71.26733,-29.89677,-71.24661 -o data/cities/la-serena-aguirre-ruta5.json \
     --name "La Serena - Ruta 5 / Francisco de Aguirre (2x2 km)"
 .venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
-    --profile weekday --start-hour 7.5 --traffic 1.0 --max-vehicles 3000
+    --profile weekday --start-hour 7.5 --traffic 1.0
 ```
 
 Resultado el 06-12-2026 (cada calzada de un bandejón es un cruce propio y
 se incluyen los tramos `motorway` de la Ruta 5): 479 cruces, 52 con semáforo
 en 44 complejos (8 bandejones con los dos lados coordinados), 667 calles,
-64 nodos de borde, 77,7 km. Usar `--max-vehicles 3000`: con el valor por
-defecto (200) se acumulan más de 1.000 autos esperando entrar.
+64 nodos de borde, 77,7 km. El tope de vehículos simultáneos es 3000 por
+defecto (`--max-vehicles`); con el antiguo 200 se acumulaban más de 1.000
+autos esperando entrar.
 
 Demanda real (encuesta EOD 2010, ver `data/eod/README.md`):
 
 ```bash
 .venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
-    --demand eod --month 3 --start-hour 7.5 --max-vehicles 3000
+    --demand eod --month 3 --start-hour 7.5
 ```

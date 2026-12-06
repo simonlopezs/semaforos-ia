@@ -58,3 +58,14 @@ def test_cordon_matrix_matches_the_cutout_borders():
     assert info["cordon"] == "la-serena-aguirre-ruta5-cordon.json"
     assert info["veh_day"].get("cordon_unmatched", 0) == 0
     assert info["veh_day"]["cordon_through"] > 10_000
+
+
+def test_heavy_share_follows_concession_range():
+    from src.simulation.eod_demand import HEAVY_SHARE_BASE, heavy_share, intercity_mix
+    shares = [heavy_share(m) for m in range(1, 13)]
+    assert 0.18 < min(shares) < 0.20          # February, summer peak
+    assert 0.25 < max(shares) < 0.30          # June, valley
+    assert heavy_share(None) == HEAVY_SHARE_BASE
+    mix = intercity_mix(2)
+    assert abs(sum(mix.values()) - 1.0) < 1e-9
+    assert abs(mix["truck"] + mix["bus"] - heavy_share(2)) < 1e-9

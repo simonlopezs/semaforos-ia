@@ -107,6 +107,15 @@ serie mensual Ruta 5 ──► factor por mes      │
   la Ruta 5 recibe ~6.700 veh/h de entrada al recorte, contando los dos sentidos, cerca de
   su capacidad: hay que contrastarlo con conteos.
 
+- 06-12-2026, fase F (camiones): el tráfico interurbano lleva 25 % de pesados en los meses
+  normales (85 % camiones, 15 % buses interurbanos). Los pesados siguen solo la mitad del alza
+  de temporada, así que su proporción baja en verano: febrero 19 %, junio 27 %, dentro del
+  rango 19–30 % de la concesión. El tráfico urbano lleva 3 % de camiones livianos (la encuesta
+  de hogares no ve carga). Cada punto de origen mezcla las dos según cuánto tráfico interurbano
+  emite. En el recorte quedan ~5,5 % de pesados en total. Supuestos a fijar con la columna
+  `pesados` de los conteos. Buses urbanos con recorrido y paradas: pendiente.
+- `--max-vehicles` ahora es 3000 por defecto.
+
 ## 6. Siguiente paso concreto (original)
 
 Fase A: descargar la EOD 2010, abrir el `.mdb` y confirmar columnas. Es lo

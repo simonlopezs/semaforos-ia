@@ -27,6 +27,10 @@ What it does:
     intercity traffic (INTERCITY_VEH_DAY per direction, from the MOP TMDA
     of Ruta 5 and Ruta 41), which the household survey does not see.
 
+Vehicle mix: urban trips URBAN_MIX; intercity trips carry heavy vehicles
+(heavy_share(month), 19–30 % like the Ruta 5 concession). Each origin point
+blends the two by the share of intercity trips it emits.
+
 Rates change every hour following the survey (no generic profile): the
 DemandModel gets an hourly origin-destination table.
 
@@ -69,6 +73,18 @@ CONCESSION_MONTHLY = {
 }
 _SURVEY_MONTHS = (3, 4, 5, 6, 8, 9, 10, 11)
 
+# Vehicle mix. The household survey has no freight: urban trips get a small
+# share of light trucks; intercity traffic carries the heavy vehicles.
+URBAN_MIX = {"car": 0.82, "motorcycle": 0.10, "van": 0.05, "truck": 0.03}
+# Heavy vehicles (trucks + intercity buses) on Ruta 5 in the survey's normal
+# months. The concession reports 19–30 % heavy depending on the month:
+# freight barely follows the summer peak, so heavy traffic takes only
+# HEAVY_SEASON_WEIGHT of the month's swing and its share drops in summer
+# (February ≈ 19 %, June ≈ 27 %).
+HEAVY_SHARE_BASE = 0.25
+HEAVY_SEASON_WEIGHT = 0.5
+INTERCITY_BUS_OF_HEAVY = 0.15
+
 
 def month_factor(month: int) -> float:
     """Intercity traffic in `month` (1–12) relative to the survey's normal months."""
@@ -80,6 +96,20 @@ def month_factor(month: int) -> float:
 
 def urban_month_factor(month: int, weight: float = URBAN_SEASON_WEIGHT) -> float:
     return 1.0 + weight * (month_factor(month) - 1.0)
+
+
+def heavy_share(month: int | None) -> float:
+    """Share of heavy vehicles in intercity traffic in `month` (None = survey months)."""
+    if not month:
+        return HEAVY_SHARE_BASE
+    f = month_factor(month)
+    return HEAVY_SHARE_BASE * (1.0 + HEAVY_SEASON_WEIGHT * (f - 1.0)) / f
+
+
+def intercity_mix(month: int | None) -> dict[str, float]:
+    h = heavy_share(month)
+    return {"car": 0.93 * (1.0 - h), "van": 0.05 * (1.0 - h), "motorcycle": 0.02 * (1.0 - h),
+            "truck": h * (1.0 - INTERCITY_BUS_OF_HEAVY), "bus": h * INTERCITY_BUS_OF_HEAVY}
 
 
 # ----------------------------------------------------------------------
@@ -200,7 +230,7 @@ def apply_eod_demand(
                 by_zone[zid].append(st)
                 break
 
-    weights_veh = {"car": 0.85, "motorcycle": 0.10, "van": 0.05}
+    weights_veh = dict(URBAN_MIX)
     points: dict[int, list[tuple[str, str]]] = {}   # zone → [(spawn id, despawn id)]
     for zid, sts in sorted(by_zone.items()):
         sts = sorted(sts, key=lambda st: st.id)
@@ -253,12 +283,17 @@ def apply_eod_demand(
     od: dict[int, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
     through_cache: dict[tuple[int, int], tuple | None] = {}
     stats = defaultdict(float)
+    # veh/day each origin emits, and how much of it is intercity (sets its mix)
+    emitted, emitted_intercity = defaultdict(float), defaultdict(float)
 
-    def add(h, sids, dids, v):
+    def add(h, sids, dids, v, intercity=False):
         if not sids or not dids or v <= 0:
             return
         per = v / (len(sids) * len(dids))
         for sid in sids:
+            emitted[sid] += v / len(sids)
+            if intercity:
+                emitted_intercity[sid] += v / len(sids)
             for did in dids:
                 od[h][sid][did] += per
 
@@ -280,7 +315,7 @@ def apply_eod_demand(
             if not sids or not dids:
                 stats["cordon_unmatched"] += v
                 continue
-            add(h, sids, dids, v)
+            add(h, sids, dids, v, intercity=kind != "urban")
             stats["cordon_" + ("inside" if ok == dk == "zone" else
                                "through" if ok == dk == "border" else
                                "inbound" if ok == "border" else "outbound")] += v
@@ -368,11 +403,24 @@ def apply_eod_demand(
             for h in range(24):
                 v = entry_veh_day[b] * hourly[h] / tot * inter_f
                 if others:
-                    add(h, entries[b], [did for x in others for did in exits.get(x, [])], v * 0.5)
+                    add(h, entries[b], [did for x in others for did in exits.get(x, [])], v * 0.5,
+                        intercity=True)
                     v *= 0.5
                 for zid, a in attract.items():
-                    add(h, entries[b], [y for _, y in points[zid]], v * a / att_tot)
+                    add(h, entries[b], [y for _, y in points[zid]], v * a / att_tot, intercity=True)
                 stats["intercity"] += v * (2 if others else 1)
+
+    # Vehicle mix per origin: urban mix blended with the intercity one by
+    # the share of intercity trips it emits (zone points of a cut-out get
+    # intercity trips too: the cordon follows them to their destination)
+    inter_mix = intercity_mix(month)
+    heavy = 0.0
+    for sid, tot in emitted.items():
+        share = emitted_intercity[sid] / tot if tot > 0 else 0.0
+        mix = {k: URBAN_MIX.get(k, 0.0) * (1.0 - share) + inter_mix.get(k, 0.0) * share
+               for k in sorted(set(URBAN_MIX) | set(inter_mix))}
+        city.spawn_points[sid].vehicle_type_weights = {k: round(w, 4) for k, w in mix.items() if w > 0}
+        heavy += tot * (mix.get("truck", 0.0) + mix.get("bus", 0.0))
 
     table = {h: {sid: dict(row) for sid, row in rows.items()} for h, rows in od.items()}
     demand = DemandModel(start_hour=start_hour, od_by_hour=table)
@@ -383,6 +431,8 @@ def apply_eod_demand(
         "month": month, "growth": growth,
         "cordon": Path(cordon_path).name if cordon_path else None,
         "urban_month_factor": round(urban_f, 3), "intercity_month_factor": round(inter_f, 3),
+        "intercity_heavy_share": round(heavy_share(month), 3),
+        "heavy_share": round(heavy / (sum(emitted.values()) or 1.0), 3),
         "veh_day": {k: round(v) for k, v in stats.items()},
         "veh_h_peak": round(max((sum(sum(r.values()) for r in rows.values()) for rows in table.values()),
                                 default=0.0)),
