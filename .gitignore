@@ -35,3 +35,7 @@ htmlcov/
 # Conurbation map data: regenerate with osm_import --fetch (data/osm/README.md)
 data/osm/la-serena-coquimbo.json
 data/cities/la-serena-coquimbo.json
+
+# EOD 2010 raw survey (13 MB zip, 138 MB .mdb): download per data/eod/README.md
+data/eod/*
+!data/eod/README.md

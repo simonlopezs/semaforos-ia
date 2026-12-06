@@ -78,3 +78,12 @@ def test_boulevard_carriageways_are_separate_and_signals_switch_together():
                 assert _axis_diff(sg["headings"][k], ref) < 45.0
             for k in sg["stages"][1]:
                 assert _axis_diff(sg["headings"][k], ref) >= 45.0
+
+
+def test_utm_to_latlon_la_serena():
+    """UTM 19S of the EOD zoning → lat/lon (a point in central La Serena)."""
+    from src.simulation.cities.eod_import import utm_to_latlon
+
+    lat, lon = utm_to_latlon(280_000.0, 6_690_000.0)
+    # Reference: pyproj EPSG:32719 → EPSG:4326 gives -29.901029017, -71.278467227
+    assert abs(lat - -29.901029017) < 1e-6 and abs(lon - -71.278467227) < 1e-6
