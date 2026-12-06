@@ -101,6 +101,12 @@ serie mensual Ruta 5 ──► factor por mes      │
 - De paso: el importador ahora incluye los tramos `motorway` (la Ruta 5 entre las dos
   ciudades y la Ruta 43 se perdían).
 
+- 06-12-2026, fase D: `src/simulation/assignment.py` asigna la demanda (encuesta + interurbano)
+  en la conurbación, hora por hora con BPR incremental, y saca la matriz del cordón del
+  recorte (`data/demand/la-serena-aguirre-ruta5-cordon.json`). En la punta de 7:00 a 8:00,
+  la Ruta 5 recibe ~6.700 veh/h de entrada al recorte, contando los dos sentidos, cerca de
+  su capacidad: hay que contrastarlo con conteos.
+
 ## 6. Siguiente paso concreto (original)
 
 Fase A: descargar la EOD 2010, abrir el `.mdb` y confirmar columnas. Es lo

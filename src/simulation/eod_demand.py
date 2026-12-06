@@ -145,7 +145,12 @@ def apply_eod_demand(
     urban_season_weight: float = URBAN_SEASON_WEIGHT,
     intercity_veh_day: dict[str, float] | None = None,
     seed: int = 7,
+    cordon_path: str | Path | None = None,
 ) -> tuple[DemandModel, dict]:
+    """`cordon_path`: cordon matrix from assignment.py; by default
+    data/demand/<network>-cordon.json if it exists. With it, trips that
+    enter, leave or cross the map follow routes on the whole conurbation
+    instead of straight lines."""
     net = json.loads(Path(network_path).read_text())
     eod = json.loads(Path(eod_path).read_text())
     rng = random.Random(seed)
@@ -258,7 +263,30 @@ def apply_eod_demand(
                 od[h][sid][did] += per
 
     entry_nodes, exit_nodes = list(entries), list(exits)
+    if cordon_path is None:
+        auto = DEFAULT_EOD.parent / f"{Path(network_path).stem}-cordon.json"
+        cordon_path = auto if auto.exists() else None
+    cordon = json.loads(Path(cordon_path).read_text()) if cordon_path else None
+    if cordon:
+        def border_ids(latlon, table):
+            p = xy(*latlon)
+            best = min(table, key=lambda b: math.dist(b, p), default=None)
+            return table[best] if best and math.dist(best, p) < 60.0 else []
+
+        for ok, oref, dk, dref, h, kind, veh in cordon["rows"]:
+            sids = [x for x, _ in points.get(oref, [])] if ok == "zone" else border_ids(oref, entries)
+            dids = [y for _, y in points.get(dref, [])] if dk == "zone" else border_ids(dref, exits)
+            v = veh * (scale if kind == "urban" else inter_f)
+            if not sids or not dids:
+                stats["cordon_unmatched"] += v
+                continue
+            add(h, sids, dids, v)
+            stats["cordon_" + ("inside" if ok == dk == "zone" else
+                               "through" if ok == dk == "border" else
+                               "inbound" if ok == "border" else "outbound")] += v
     for o, d, h, veh in eod["od"]:
+        if cordon and o != d:
+            continue  # the cordon matrix has every trip between zones
         v = veh * scale
         zo, zd = zones.get(o), zones.get(d)
         if zo is None or zd is None:
@@ -277,19 +305,19 @@ def apply_eod_demand(
                 add(h, [x for x, _ in po], [y for _, y in pd], vv)
                 stats["inside"] += vv
         # inside → outside
-        if fo and fd < 1.0 and exit_nodes:
+        if fo and fd < 1.0 and exit_nodes and not cordon:
             b, _ = nearest_on_way(zo["centroid"], zd["centroid"], exit_nodes)
             vv = v * fo * (1.0 - fd)
             add(h, [x for x, _ in po], exits[b], vv)
             stats["outbound"] += vv
         # outside → inside
-        if fd and fo < 1.0 and entry_nodes:
+        if fd and fo < 1.0 and entry_nodes and not cordon:
             b, _ = nearest_on_way(zo["centroid"], zd["centroid"], entry_nodes)
             vv = v * (1.0 - fo) * fd
             add(h, entries[b], [y for _, y in pd], vv)
             stats["inbound"] += vv
         # outside → outside: through the map if it is on the way
-        if fo < 1.0 and fd < 1.0 and entry_nodes and exit_nodes and o != d:
+        if fo < 1.0 and fd < 1.0 and entry_nodes and exit_nodes and o != d and not cordon:
             key = (o, d)
             if key not in through_cache:
                 co, cd = zo["centroid"], zd["centroid"]
@@ -327,7 +355,7 @@ def apply_eod_demand(
         if flow > 0 and city_limit(x, y):
             trunk_entries.append((x, y))
             entry_veh_day[(x, y)] = flow
-    if trunk_entries:
+    if trunk_entries and not cordon:
         hourly = eod["vehicles_by_hour"]
         tot = sum(hourly)
         attract = defaultdict(float)
@@ -353,6 +381,7 @@ def apply_eod_demand(
         "survey_coverage": round(coverage, 3),
         "points": sum(len(p) for p in points.values()),
         "month": month, "growth": growth,
+        "cordon": Path(cordon_path).name if cordon_path else None,
         "urban_month_factor": round(urban_f, 3), "intercity_month_factor": round(inter_f, 3),
         "veh_day": {k: round(v) for k, v in stats.items()},
         "veh_h_peak": round(max((sum(sum(r.values()) for r in rows.values()) for rows in table.values()),

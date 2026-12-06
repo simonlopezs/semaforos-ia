@@ -47,3 +47,14 @@ def test_eod_demand_on_la_serena_centre_runs():
     for _ in range(int(120 / sim.config.physics_dt)):
         sim.tick(sim.config.physics_dt)
     assert len(city.vehicles) > 50
+
+
+def test_cordon_matrix_matches_the_cutout_borders():
+    """The committed cordon matrix (assignment.py on the whole conurbation)
+    maps every entry and exit onto a border node of the cut-out."""
+    net = ROOT / "data/cities/la-serena-aguirre-ruta5.json"
+    city = build_osm_city(net)
+    _, info = apply_eod_demand(city, net, start_hour=7.5)
+    assert info["cordon"] == "la-serena-aguirre-ruta5-cordon.json"
+    assert info["veh_day"].get("cordon_unmatched", 0) == 0
+    assert info["veh_day"]["cordon_through"] > 10_000

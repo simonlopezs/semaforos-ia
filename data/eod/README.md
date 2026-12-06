@@ -23,3 +23,18 @@ Resultado el 06-12-2026: 926.493 viajes expandidos, 214.609 viajes en vehículo
 (auto como conductor, taxi, colectivo a 2,5 pasajeros por auto y transporte
 escolar a 8 pasajeros por vehículo), 6.937 celdas origen-destino-hora. La
 punta es de 7:00 a 8:00, con ~22.000 vehículos/h saliendo en toda la conurbación.
+
+## Matriz del cordón de un recorte
+
+Para un recorte, los viajes que entran, salen o lo cruzan se sacan de una
+asignación sobre la conurbación completa (`data/cities/la-serena-coquimbo.json`,
+que no está en git: ver `data/osm/README.md`). Tarda ~10 min en PyPy:
+
+```bash
+pypy3.11 -m src.simulation.assignment data/cities/la-serena-coquimbo.json \
+    --cutout data/cities/la-serena-aguirre-ruta5.json \
+    -o data/demand/la-serena-aguirre-ruta5-cordon.json
+```
+
+`eod_demand` la usa sola si existe `data/demand/<recorte>-cordon.json`. Hay que
+regenerarla si cambia el importador o la red del recorte.
