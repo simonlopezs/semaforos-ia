@@ -37,6 +37,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--grid", action="store_true", help="4x4 test grid instead of a city")
     p.add_argument("--traffic", type=float, default=1.0)
     p.add_argument("--start-hour", type=float, default=7.5)
+    p.add_argument("--dynamic", action="store_true",
+                   help="demand follows the clock from --start-hour (default: static peak hour)")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--warmup", type=float, default=900.0, help="s before measuring")
     p.add_argument("--seconds", type=float, default=3600.0, help="s measured")
@@ -53,6 +55,7 @@ def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
         return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
                        randomize_signals=False, warmup_s=args.warmup)
     return EnvSpec(seed=seed, city=args.city, config=config, demand="eod",
+                   demand_options={} if args.dynamic else {"static": True},
                    start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup)
 
 
