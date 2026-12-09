@@ -18,6 +18,8 @@ handled the same way whatever its direction.
 """
 from __future__ import annotations
 
+from collections import deque
+
 import random
 from typing import NamedTuple
 
@@ -47,6 +49,7 @@ from src.simulation.right_of_way import (
     Lanes,
     RightOfWay,
 )
+from src.simulation.route_choice import RouteChoice
 from src.simulation.router import Route, Router
 
 # How far ahead (m) a vehicle looks into the next street for a leader
@@ -195,9 +198,18 @@ class Simulator(RightOfWay):
             ctrl.apply_offset()
         self._sync_heads()
         self.router = Router(city)
+        self.route_choice = RouteChoice(self)
+        self._ff_cost = self.route_choice.departure_cost(Vehicle())  # free-flow time
+        # Per spawn point, when each vehicle still waiting to enter was due
+        self._due: dict[str, deque] = {sp_id: deque() for sp_id in city.spawn_points}
+        self._last_spawned: Vehicle | None = None
 
         # Pre-spawn vehicles so the city isn't empty at start
         self._pre_spawn()
+
+    def entry_wait_pending_s(self) -> float:
+        """Seconds already waited by the vehicles still waiting to enter."""
+        return sum(self.time - t for q in self._due.values() for t in q)
 
     @property
     def avg_optimality(self) -> float:
@@ -366,9 +378,13 @@ class Simulator(RightOfWay):
         for sp in self.city.spawn_points.values():
             if not sp.is_active:
                 continue
-            acc = self._spawn_accum[sp.id] + self.demand.arrivals(
+            before = self._spawn_accum[sp.id]
+            acc = before + self.demand.arrivals(
                 sp, self.time, dt, self.config.traffic_level, self.rng
             )
+            due = self._due[sp.id]
+            for _ in range(int(acc) - int(before)):
+                due.append(self.time)
             while acc >= 1.0 and self.time >= self._spawn_retry_at.get(sp.id, 0.0):
                 if len(self.city.vehicles) >= self.config.max_vehicles:
                     break
@@ -378,9 +394,15 @@ class Simulator(RightOfWay):
                     self._spawn_retry_at[sp.id] = self.time + SPAWN_RETRY_S
                     break
                 acc -= 1.0  # spawned, or unroutable (dropped, it can't exist)
+                t_due = due.popleft() if due else self.time
+                if result == "ok" and self._last_spawned is not None:
+                    self._last_spawned.requested_at = t_due
             if acc > MAX_ENTRY_QUEUE + 1.0:
-                self.rejected_demand += int(acc - MAX_ENTRY_QUEUE - 1.0)
-                acc -= int(acc - MAX_ENTRY_QUEUE - 1.0)
+                n = int(acc - MAX_ENTRY_QUEUE - 1.0)
+                self.rejected_demand += n
+                acc -= n
+                for _ in range(min(n, len(due))):
+                    due.pop()
             self._spawn_accum[sp.id] = acc
             backlog += int(acc)
         self.entry_backlog = backlog
@@ -436,7 +458,8 @@ class Simulator(RightOfWay):
         )
         if dp is not None and dp.kind == SpawnKind.CITY_BORDER:
             # Leave the map through a border node: removed on reaching it
-            route = self.router.find_route(origin_intersection_id, dp.intersection_id)
+            route = self.router.find_route(origin_intersection_id, dp.intersection_id,
+                                           cost=self._ff_cost)
             if not route:
                 return "skip"
             route.current_index = 0
@@ -470,7 +493,8 @@ class Simulator(RightOfWay):
                 continue  # skip routing to ourselves
             if dest_street.direction_from(dest_iid) is None:
                 continue  # one-way: it can't be entered from this end
-            candidate = self.router.find_route(origin_intersection_id, dest_iid)
+            candidate = self.router.find_route(origin_intersection_id, dest_iid,
+                                               cost=self._ff_cost)
             if not candidate:
                 continue
             # The origin is the node ahead, not yet reached: it is the first
@@ -520,7 +544,15 @@ class Simulator(RightOfWay):
         vehicle.state = VehicleState.ACCELERATING
         self.total_spawned += 1
         vehicle.serial = self.total_spawned
+        vehicle.requested_at = self.time
+        vehicle.street_entered_at = self.time
+        vehicle.street_partial = True
         self.city.add_vehicle(vehicle)
+        self._last_spawned = vehicle
+        # Leaves with its habitual (free-flow fastest) route; navigators and
+        # erratic drivers may already change it for the node ahead.
+        self.route_choice.assign_profile(vehicle)
+        self.route_choice.on_enter_street(vehicle, street)
         return "ok"
 
     # ------------------------------------------------------------------
@@ -1196,6 +1228,7 @@ class Simulator(RightOfWay):
 
         L = street.length
         arrived_at_id = street.exit_intersection(vehicle.forward)
+        left_from = street.entry_intersection(vehicle.forward)
         # Meters driven past the end of this street during the last tick
         overshoot = max(0.0, vehicle.lane_pos - L)
 
@@ -1221,6 +1254,7 @@ class Simulator(RightOfWay):
                             vehicle, dest_street, arrived_at_id, at_m=overshoot
                         ):
                             route.on_final_street = True
+                            self._entered_street(vehicle, street, left_from, dest_street)
                             return
                         route.current_index = max(0, route.current_index - 1)
                         wait_at_end()
@@ -1244,11 +1278,22 @@ class Simulator(RightOfWay):
                         # Undo the route advance so we retry next tick
                         route.current_index = max(0, route.current_index - 1)
                         wait_at_end()
+                        return
+                    self._entered_street(vehicle, street, left_from, next_street)
                     return
 
         # Fallback: no route or route broken — despawn
         self.city.remove_vehicle(vehicle.id)
         self.total_despawned += 1
+
+    def _entered_street(self, v: Vehicle, left: Street, left_from: str, entered: Street) -> None:
+        """`v` moved from `left` to `entered`: report the time it took on
+        `left` and let it choose where to go after `entered`."""
+        rc = self.route_choice
+        rc.on_leave_street(v, left, left_from)
+        v.street_entered_at = self.time
+        v.street_partial = False
+        rc.on_enter_street(v, entered)
 
     def _vehicles_by_street(self) -> dict[tuple[str, bool], list[Vehicle]]:
         """(street, direction) → vehicles on it, for placing vehicles without
@@ -1352,5 +1397,6 @@ class Simulator(RightOfWay):
 
         self.aborted_trips += len(to_remove)
         for vid in to_remove:
+            self.metrics.on_trip_timed(self.city.vehicles[vid])
             self.city.remove_vehicle(vid)
             self.total_despawned += 1

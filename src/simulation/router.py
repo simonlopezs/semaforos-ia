@@ -95,9 +95,17 @@ class Router:
             if street.is_bidirectional and eid in self._adj:
                 self._adj[eid].append((sid, w, street.id))
 
-    def find_route(self, origin_id: str, destination_id: str) -> Route | None:
+    def free_flow_time(self, street_id: str) -> float:
+        """Seconds to drive the whole street at its speed limit."""
+        st = self.city.streets[street_id]
+        v = st.effective_max_speed_ms
+        return st.length / v if v > 0 else float("inf")
+
+    def find_route(self, origin_id: str, destination_id: str, cost=None) -> Route | None:
         """
         Shortest path (A*) from origin to destination.
+        `cost(street_id, from_node)` gives each edge's cost in seconds
+        (e.g. route_choice estimates); None = length in metres.
         Returns a Route or None if no path exists.
         """
         if origin_id == destination_id:
@@ -118,10 +126,13 @@ class Router:
         # would pick a different equal-length path on every run.
         pos = self._pos
         gx, gy = pos[destination_id]
+        # With time costs the estimate is the straight line at the fastest
+        # speed in the network, which still never overestimates.
+        scale = 1.0 if cost is None else 1.0 / self._vmax()
 
         def h(n: str) -> float:
             x, y = pos[n]
-            return ((x - gx) ** 2 + (y - gy) ** 2) ** 0.5
+            return ((x - gx) ** 2 + (y - gy) ** 2) ** 0.5 * scale
 
         counter = itertools.count()
         pq: list[tuple[float, int, str]] = [(h(origin_id), next(counter), origin_id)]
@@ -134,9 +145,9 @@ class Router:
             if node in closed:
                 continue
             closed.add(node)
-            cost = dist[node]
-            for neighbor, weight, _ in self._adj.get(node, []):
-                new_cost = cost + weight
+            here = dist[node]
+            for neighbor, weight, sid in self._adj.get(node, []):
+                new_cost = here + (weight if cost is None else cost(sid, node))
                 if new_cost < dist.get(neighbor, float("inf")):
                     dist[neighbor] = new_cost
                     prev[neighbor] = node
@@ -155,6 +166,18 @@ class Router:
 
         # current_index = 1 because index 0 is the origin (already there)
         return Route(intersection_ids=path, current_index=1)
+
+    def _vmax(self) -> float:
+        v = self.__dict__.get("_vmax_cache")
+        if v is None:
+            v = self.__dict__["_vmax_cache"] = max(
+                (st.effective_max_speed_ms for st in self.city.streets.values()), default=1.0
+            ) or 1.0
+        return v
+
+    def neighbours(self, node: str) -> list[tuple[str, float, str]]:
+        """(next node, length, street id) for every street leaving `node`."""
+        return self._adj.get(node, [])
 
     def compute_route_metrics(self, route: Route) -> None:
         """

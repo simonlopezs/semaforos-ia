@@ -186,6 +186,13 @@ class Vehicle:
     # Simulation bookkeeping
     distance_traveled: float = 0.0   # meters since spawn
     time_alive: float = 0.0          # seconds since spawn
+    # Trip timing (TTI, metrics.py): when the trip was due to start (it may
+    # have waited to enter the network), and when it entered its street
+    requested_at: float = 0.0
+    street_entered_at: float = 0.0
+    street_partial: bool = True       # spawned mid-street: no full traversal to report
+    # Route choice profile (route_choice.py): navigator, planned or erratic
+    route_profile: str = "planned"
     time_waiting: float = 0.0        # seconds spent stopped/waiting
 
     # ---------------------------------------------------------------------------

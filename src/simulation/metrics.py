@@ -20,6 +20,19 @@ Definitions (standard in signal-timing practice, HCM-style):
              (a stop-line detector), by turn.
   entry wait Vehicle-seconds spent waiting to enter the network
              (Simulator.entry_wait_s).
+  TTI        Travel Time Index (docs/supuestos-modelo.md, punto 10): real
+             trip time ÷ optimal trip time. Real time runs from when the
+             trip was due (so waiting to enter counts) to arrival; optimal
+             is the free-flow fastest route at the speed limit. Two
+             averages, both always reported:
+               tti_total  Σ real ÷ Σ optimal (each trip weighted by its
+                          optimal time; same as minimising total delay)
+               tti_mean   mean of real ÷ optimal (every trip weighs the same)
+             plus pti: the 95th percentile of real ÷ optimal. Trips removed
+             for taking too long count too. tti(unfinished=True) also counts
+             the vehicles still driving (time so far against the optimal
+             time of the distance they covered) and, in tti_total, the time
+             of those still waiting to enter.
 
 `snapshot()` gives cumulative totals; `window()` the change since its
 previous call, for per-decision rewards.
@@ -61,6 +74,12 @@ class TrafficMetrics:
         self.total_stops = 0
         self.completed_delay_s = 0.0   # delay of the trips that ended
         self._last_window: dict[str, float] = {}
+        # Trips (TTI): sums since t=0 and the ratios since the last window
+        self.trips_real_s = 0.0
+        self.trips_opt_s = 0.0
+        self.trips_ratio_sum = 0.0
+        self.trips_n = 0
+        self._window_ratios: list[float] = []
         self._since_sample = 0.0
 
     # ------------------------------------------------------------------
@@ -90,6 +109,20 @@ class TrafficMetrics:
 
     def on_trip_end(self, v: Vehicle) -> None:
         self.completed_delay_s += v.delay_s
+        self.on_trip_timed(v)
+
+    def on_trip_timed(self, v: Vehicle) -> None:
+        """A trip ended (arrived, or removed for taking too long): its TTI."""
+        route = v.planned_route
+        opt = getattr(route, "optimal_time", 0.0) if route is not None else 0.0
+        if opt <= 0.0:
+            return
+        real = self.sim.time - v.requested_at
+        self.trips_real_s += real
+        self.trips_opt_s += opt
+        self.trips_ratio_sum += real / opt
+        self.trips_n += 1
+        self._window_ratios.append(real / opt)
 
     def on_step(self, dt: float) -> None:
         """Once per step, after vehicles moved: spillback time (sampled each second)."""
@@ -140,6 +173,30 @@ class TrafficMetrics:
                     q["spillback"] = True
         return out
 
+    def tti(self, unfinished: bool = True) -> dict[str, float]:
+        """TTI of every trip so far; with `unfinished`, also the ones under way."""
+        real, opt, rsum, n = self.trips_real_s, self.trips_opt_s, self.trips_ratio_sum, self.trips_n
+        if unfinished:
+            now = self.sim.time
+            for v in self.sim.city.vehicles.values():
+                route = v.planned_route
+                total = getattr(route, "total_distance", 0.0) if route is not None else 0.0
+                full = getattr(route, "optimal_time", 0.0) if route is not None else 0.0
+                if total <= 0 or full <= 0:
+                    continue
+                o = full * min(1.0, v.distance_traveled / total)
+                r = now - v.requested_at
+                real += r
+                opt += o
+                if o > 1.0:
+                    rsum += r / o
+                    n += 1
+            real += self.sim.entry_wait_pending_s()
+        return {
+            "tti_total": real / opt if opt > 0 else 0.0,
+            "tti_mean": rsum / n if n else 0.0,
+        }
+
     def snapshot(self) -> dict[str, float]:
         sim = self.sim
         alive = list(sim.city.vehicles.values())
@@ -156,13 +213,18 @@ class TrafficMetrics:
             "entry_backlog": sim.entry_backlog,
             "spillback_s": sum(a.spillback_s for a in self.approaches.values()),
             "queued_vehicles": sum(q["vehicles"] for q in self.queues().values()),
+            "trips_real_s": self.trips_real_s,
+            "trips_opt_s": self.trips_opt_s,
+            "trips_ratio_sum": self.trips_ratio_sum,
+            "trips_n": self.trips_n,
         }
 
     def window(self) -> dict[str, float]:
         """Change of the cumulative measures since the previous call."""
         snap = self.snapshot()
         cumulative = ("time_s", "completed_trips", "aborted_trips", "total_delay_s",
-                      "total_stops", "entry_wait_s", "spillback_s")
+                      "total_stops", "entry_wait_s", "spillback_s", "trips_real_s",
+                      "trips_opt_s", "trips_ratio_sum", "trips_n")
         out = {}
         for k, val in snap.items():
             if k in cumulative:
@@ -170,6 +232,12 @@ class TrafficMetrics:
             else:
                 out[k] = val
         self._last_window = {k: snap[k] for k in cumulative}
+        # TTI of the trips that ended in this window
+        out["tti_total"] = out["trips_real_s"] / out["trips_opt_s"] if out["trips_opt_s"] > 0 else 0.0
+        out["tti_mean"] = out["trips_ratio_sum"] / out["trips_n"] if out["trips_n"] else 0.0
+        ratios = sorted(self._window_ratios)
+        out["pti"] = ratios[min(len(ratios) - 1, int(0.95 * len(ratios)))] if ratios else 0.0
+        self._window_ratios = []
         return out
 
     def intersection_report(self, iid: str) -> dict[str, dict]:

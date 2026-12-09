@@ -62,15 +62,25 @@ momentáneos ni proporciones de tipos configurables.
 
 **Parámetros:** fracción de cada perfil (suman 1).
 
-**Por definir:**
-- qué sabe el navegador: congestión instantánea de toda la red, o un promedio
-  de los últimos minutos, como el Waze real;
-- umbral para cambiar de ruta: cambia solo si gana más de X % o Y s;
-- escala: decisión dentro del recorte (2×2 km) o elección de corredor en
-  toda la conurbación.
+**Definido (09-12-2026):**
+- El navegador usa el tiempo de cada tramo promediado en los últimos
+  minutos (perilla, ~3 min), como el Waze real, que va atrasado.
+- Umbral mixto: cambia de ruta solo si la nueva ahorra más de X % y más de
+  Y s (perillas; partida 10 % y 30 s).
+- Escala: solo dentro del recorte. Los que pasan de largo entran y salen por
+  los puntos de borde de la matriz de cordón.
+- Proporción inicial de perfiles: 20 % navegador, 70 % apegado al plan,
+  10 % errático.
 
-**Hoy:** ruta por distancia más corta, fija desde que entra; solo cambia si
-queda atascado en una pista. En la práctica, todos son «apegados al plan».
+**Implementado (09-12-2026, `route_choice.py`):** cada vehículo sale con la
+ruta más rápida sin tráfico y recibe un perfil en las proporciones de
+`SimulationConfig.route_profile_shares`. Decide el cruce siguiente al entrar
+a cada calle (necesita tiempo para elegir pista). El navegador ve el tiempo
+de cada tramo promediado en `route_info_window_s` y actualizado cada
+`route_refresh_s`; un tramo bloqueado cuenta al menos lo que lleva el auto
+más antiguo en él. Primera medición en Aguirre (15 min de punta): los
+desvíos bajan la demora por viaje de 113 a 88 s, pero suben los bloqueos de
+cola de 5.900 a 8.300 s, porque los navegadores llenan las alternativas.
 
 **Consecuencia:** el semáforo no solo despacha colas, también mueve la
 demanda (más verde atrae a los navegadores). Todo control se evalúa con
@@ -185,7 +195,7 @@ pesan. Lo descartado queda anotado para iteraciones siguientes.
 | 7 | Cruces sin semáforo y rotondas | **Como están hoy**: simulados con sus reglas de preferencia (ceda el paso, pare, rotonda); forman parte del tráfico pero no son controlables. |
 | 8 | Qué puede ver el sistema (sensores) | **Información perfecta**: el control conoce todo lo que sabe la simulación (posición, velocidad, ruta y destino de cada vehículo). Sirve para medir el techo de lo alcanzable; para llevarlo a la calle habrá que restringirlo a sensores reales (cámaras, espiras, GPS) en una iteración siguiente. |
 | 9 | Qué puede hacer el control (acciones) | **Elegir la etapa en verde cada pocos segundos (~5 s)** en cada cruce. El controlador sigue imponiendo amarillo, todo rojo y verdes mínimo y máximo, así que ninguna acción produce una señal insegura. |
-| 10 | Qué se optimiza (objetivo) | **Travel Time Index (TTI) de la red**: Σ tiempo real ÷ Σ tiempo óptimo de todos los viajes (cociente de totales, real ÷ óptimo, 1,0 = ideal). Tiempo óptimo = ruta más rápida sin otros autos. El reloj parte cuando el auto quiere salir (incluye la espera para entrar) y los viajes no terminados cuentan con su tiempo hasta el final. Para entrenar se premia en cada paso la demora acumulada (real − ideal), cuya suma es el mismo objetivo. El PTI (percentil 95 de real ÷ óptimo) solo se reporta, para vigilar los viajes pésimos. |
+| 10 | Qué se optimiza (objetivo) | **Travel Time Index (TTI) de la red**, en dos versiones que se reportan siempre: **B** `tti_total` = Σ tiempo real ÷ Σ tiempo óptimo (cada viaje pesa según su tiempo óptimo; equivale a minimizar la demora total) y **A** `tti_mean` = promedio simple de real ÷ óptimo (cada viaje pesa igual). Cuál optimiza la red se decide al ver resultados. Tiempo óptimo = ruta más rápida sin otros autos. El reloj parte cuando el auto quiere salir (incluye la espera para entrar) y los viajes no terminados cuentan con su tiempo hasta el final. Para entrenar se premia en cada paso la demora acumulada (real − ideal), cuya suma es el mismo objetivo. El PTI (percentil 95 de real ÷ óptimo) solo se reporta, para vigilar los viajes pésimos. |
 | 11 | Borde del mapa / zona simulada | **Recorte Aguirre / Ruta 5** (2×2 km, 44 grupos de semáforos, demanda EOD con matriz de cordón). Cómo cuenta la espera para entrar se define con el objetivo (punto 10). |
 | 12 | Escala y horizonte de las decisiones | **Jerárquico, dos niveles**: un nivel de red, cada pocos minutos, ve toda la zona y fija metas o prioridades por corredor; un nivel de cruce, cada ~5 s, decide las fases de cada semáforo respetando esas metas. Los dos persiguen el TTI de la red. |
 | 13 | Robustez frente a los parámetros | **Variar parámetros por episodio**: en cada episodio se vuelven a sortear las perillas de la población (fracción de distraídos, distancias, % de motos, demanda ±10–20 %) dentro de rangos razonables, para que la red no dependa de una sola calibración. |

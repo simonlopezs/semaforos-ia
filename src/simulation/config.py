@@ -9,7 +9,7 @@ stress_level   → placeholder for future: rush-hour aggressiveness modifier
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -51,3 +51,12 @@ class SimulationConfig:
 
     # --- Vehicle spawning ---
     max_vehicles: int = 200
+
+    # --- Route choice (route_choice.py, docs/supuestos-modelo.md supuesto 1) ---
+    route_profile_shares: dict = field(default_factory=lambda: {
+        "navigator": 0.2, "planned": 0.7, "erratic": 0.1})
+    route_info_window_s: float = 180.0   # navigators' travel-time averaging
+    route_refresh_s: float = 30.0        # how often navigators' view updates
+    route_min_gain_frac: float = 0.10    # reroute only if it saves more than this share…
+    route_min_gain_s: float = 30.0       # …and more than these seconds
+    route_erratic_sigma: float = 0.3     # erratic drivers' judgement error (lognormal)
