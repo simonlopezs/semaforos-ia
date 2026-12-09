@@ -40,3 +40,4 @@ data/cities/la-serena-coquimbo.json
 data/eod/*
 !data/eod/README.md
 results/cache/
+core/target/
