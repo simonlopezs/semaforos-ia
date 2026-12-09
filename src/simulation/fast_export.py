@@ -13,7 +13,8 @@ Indexing conventions:
   lane    l       global lane index; the lanes of dir d are
                   dirs.lane_first[d] .. + dirs.lanes[d], ordered centre → kerb
                   (Lane.index).
-  node    n       intersections, in City.intersections order.
+  node    n       intersections, in City.intersections order;
+                  nodes.in_dir_*: dirs ending at n (Intersection.street_ids order).
   movement m      (node, from street, to street) for every pair of a dir
                   entering the node and a dir leaving it (U-turns included).
   controller c    one per signalised node, in Simulator.signalised_ids order
@@ -83,6 +84,7 @@ def export_network(sim: Simulator) -> dict:
     nodes = {k: [] for k in ("x", "y", "stop_line", "ctrl", "roundabout", "stop_sign",
                              "border")}
     prio_rows = []
+    in_dir_rows = []
     border_nodes = {dp.intersection_id for dp in city.despawn_points.values()
                     if dp.intersection_id}
     border_nodes |= {
@@ -101,7 +103,17 @@ def export_network(sim: Simulator) -> dict:
         nodes["stop_sign"].append(it.has_stop_sign)
         nodes["border"].append(nid in border_nodes)
         prio_rows.append([s_ix[s] for s in it.priority_street_ids if s in s_ix])
+        # dirs ending here, in Intersection.street_ids order (the order of
+        # RightOfWay._approaches and Simulator._incoming_too_close)
+        row = []
+        for sid in it.street_ids:
+            st = city.streets.get(sid)
+            fwd = st.direction_into(nid) if st is not None else None
+            if fwd is not None:
+                row.append(2 * s_ix[sid] + (0 if fwd else 1))
+        in_dir_rows.append(row)
     nodes["priority_ptr"], nodes["priority_idx"] = _csr(prio_rows)
+    nodes["in_dir_ptr"], nodes["in_dir_idx"] = _csr(in_dir_rows)
 
     # --- streets, dirs, lanes ----------------------------------------
     streets = {k: [] for k in ("length", "start", "end", "bidir", "lanes_per_dir", "vmax",
@@ -367,6 +379,24 @@ def lane_index(export: dict, street: int, forward: bool, index: int) -> int:
     if not 0 <= index < n:
         raise IndexError(f"street {street} {'fwd' if forward else 'bwd'} has {n} lanes")
     return export["dirs"]["lane_first"][d] + index
+
+
+def route_streets(sim: Simulator, route, street_id: str, ids: dict | None = None) -> list[int]:
+    """
+    A Python Route as the street list `Core.inject_route` takes: the street
+    the vehicle is on (`street_id`), then the street between each pair of
+    nodes still ahead (Router.street_between, as _transfer_vehicle does),
+    then the destination street if the route has one (its destination
+    point is passed separately as `dest_progress`).
+    """
+    s_ix = ids["streets"] if ids is not None else {s: i for i, s in enumerate(sim.city.streets)}
+    nodes = route.intersection_ids[route.current_index:]
+    out = [s_ix[street_id]]
+    for a, b in zip(nodes, nodes[1:]):
+        out.append(s_ix[sim.router.street_between(a, b)])
+    if route.destination_street_id and not route.on_final_street:
+        out.append(s_ix[route.destination_street_id])
+    return out
 
 
 def vehicle_params(v: Vehicle) -> dict:

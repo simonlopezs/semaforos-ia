@@ -57,6 +57,8 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
         priority_idx: u32s(&n, "priority_idx")?,
         mov_ptr: u32s(&n, "mov_ptr")?,
         mov_idx: u32s(&n, "mov_idx")?,
+        in_dir_ptr: u32s(&n, "in_dir_ptr")?,
+        in_dir_idx: u32s(&n, "in_dir_idx")?,
     };
     let s = group(e, "streets")?;
     let streets = Streets {
@@ -155,8 +157,19 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
         startup_s: f64s(&dt_, "startup_s")?,
         yellow_reaction_s: f64s(&dt_, "yellow_reaction_s")?,
     };
+    let sc = group(e, "subclasses")?;
+    let subclasses = Subclasses {
+        vclass: u8s(&sc, "vclass")?,
+        share: f64s(&sc, "share")?,
+        length_mean: f64s(&sc, "length_mean")?,
+        length_sd: f64s(&sc, "length_sd")?,
+    };
     let cfg = group(e, "config")?;
-    let net = Network {
+    let b: Vec<f64> = item(&cfg, "bounds")?.extract()?;
+    if b.len() != 4 {
+        return Err(PyValueError::new_err("config.bounds"));
+    }
+    let mut net = Network {
         nodes,
         streets,
         dirs,
@@ -166,11 +179,15 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
         despawns,
         vclasses,
         driver_types,
+        subclasses,
+        bounds: [b[0], b[1], b[2], b[3]],
         dt: item(&cfg, "dt")?.extract()?,
         weather_mu: item(&cfg, "weather_mu")?.extract()?,
         distraction_prob: item(&cfg, "distraction_prob")?.extract()?,
+        ..Default::default()
     };
     net.check().map_err(PyValueError::new_err)?;
+    net.prepare();
     let time: f64 = item(&cfg, "time")?.extract()?;
 
     let c = group(e, "controllers")?;
@@ -240,57 +257,90 @@ impl Core {
     }
 
     /// Put a vehicle on `lane` (global index) with its front at `pos` m from
-    /// the lane entry. `params` (fast_export.vehicle_params keys) override
-    /// a vehicle and driver sampled from the population. Returns its serial.
+    /// the lane entry, without a route: it leaves the network at the end of
+    /// its street. `params` (fast_export.vehicle_params keys) override a
+    /// vehicle and driver sampled from the population. Returns its serial.
     #[pyo3(signature = (lane, pos, speed = 0.0, vclass = 1, params = None))]
     fn inject(&mut self, lane: usize, pos: f64, speed: f64, vclass: u8,
               params: Option<&Bound<'_, PyDict>>) -> PyResult<u64> {
-        if vclass as usize >= self.sim.net.vclasses.length.len() {
-            return Err(PyValueError::new_err("vclass out of range"));
-        }
-        let serial = self.sim.next_serial;
-        let mut v = Vehicle::sample(&mut self.sim.rng, serial, vclass, &self.sim.net);
-        if let Some(p) = params {
-            for (k, val) in p.iter() {
-                let key: String = k.extract()?;
-                if key == "vclass" {
-                    continue;
-                }
-                let x: f64 = val.extract()?;
-                let d = &mut v.driver;
-                match key.as_str() {
-                    "length" => v.length = x,
-                    "max_speed" => v.max_speed = x,
-                    "max_acceleration" => v.max_acceleration = x,
-                    "emergency_deceleration" => v.emergency_deceleration = x,
-                    "mass" => v.mass = x,
-                    "desired_speed_factor" => v.desired_speed_factor = x,
-                    "impulsivity" => d.impulsivity = x,
-                    "acceleration_usage" => d.acceleration_usage = x,
-                    "comfortable_deceleration" => d.comfortable_deceleration = x,
-                    "time_headway" => d.time_headway = x,
-                    "min_gap" => d.min_gap = x,
-                    "startup_delay" => d.startup_delay = x,
-                    "reaction_time" => d.reaction_time = x,
-                    "yellow_reaction" => d.yellow_reaction = x,
-                    "yellow_light_behavior" => d.yellow_light_behavior = x,
-                    "traffic_light_compliance" => d.traffic_light_compliance = x,
-                    "speed_compliance" => d.speed_compliance = x,
-                    "speed_excess_factor" => d.speed_excess_factor = x,
-                    "gap_acceptance" => d.gap_acceptance = x,
-                    "aggression" => d.aggression = x,
-                    "attention" => d.attention = x,
-                    _ => return Err(PyKeyError::new_err(format!("unknown vehicle param {key}"))),
-                }
-            }
-        }
+        let v = self.new_vehicle(vclass, params)?.0;
         self.sim.inject(v, lane, pos, speed).map_err(PyIndexError::new_err)
+    }
+
+    /// A vehicle with a fixed route (Simulator._finish_spawn): `streets`
+    /// are street indices, the one it starts on first (driven `forward` or
+    /// not, front at `pos` m from that lane entry), then each street it
+    /// takes (fast_export.route_streets). The trip ends at the end of the
+    /// last street, or at `dest_progress` along it (Route.destination_progress).
+    /// The lane is chosen as _place_on_street does. Returns the serial, or
+    /// None if the spot is taken now (retry later, like an entry queue).
+    #[pyo3(signature = (streets, forward, pos, speed = 0.0, vclass = 1, params = None,
+                        dest_progress = None, optimal_time = 0.0, requested_at = None))]
+    #[allow(clippy::too_many_arguments)]
+    fn inject_route(&mut self, streets: Vec<u32>, forward: bool, pos: f64, speed: f64, vclass: u8,
+                    params: Option<&Bound<'_, PyDict>>, dest_progress: Option<f64>,
+                    optimal_time: f64, requested_at: Option<f64>) -> PyResult<Option<u64>> {
+        let route = self.sim.route_dirs(&streets, forward).map_err(PyValueError::new_err)?;
+        let (mut v, keep_dsf) = self.new_vehicle(vclass, params)?;
+        v.optimal_time = optimal_time;
+        self.sim
+            .inject_route(v, route, pos, speed, dest_progress, keep_dsf, requested_at)
+            .map_err(PyValueError::new_err)
+    }
+
+    /// Start/stop recording box entries; returns what was recorded.
+    fn set_box_log(&mut self, enabled: bool) -> Vec<(f64, u32, u32)> {
+        let old = self.sim.box_log.take().unwrap_or_default();
+        if enabled {
+            self.sim.box_log = Some(Vec::new());
+        }
+        old
+    }
+
+    /// Box entries recorded since the last call: (time, node, movement).
+    fn take_box_log(&mut self) -> Vec<(f64, u32, u32)> {
+        match self.sim.box_log.as_mut() {
+            Some(l) => std::mem::take(l),
+            None => Vec::new(),
+        }
+    }
+
+    /// Pairs of vehicles inside the same box on crossing paths right now.
+    fn box_conflicts_now(&self) -> u64 {
+        self.sim.box_conflicts_now()
+    }
+
+    /// Everything about one vehicle (None once it left).
+    fn vehicle_info<'py>(&self, py: Python<'py>, serial: u64) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let Some(&s) = self.sim.slot_of.get(&serial) else { return Ok(None) };
+        let v = &self.sim.pool.v[s as usize];
+        let net = &self.sim.net;
+        let l = v.lane as usize;
+        let d = PyDict::new(py);
+        d.set_item("street", net.lanes.street[l])?;
+        d.set_item("forward", net.lanes.forward[l])?;
+        d.set_item("lane", l)?;
+        d.set_item("lane_index", net.lanes.index[l])?;
+        d.set_item("pos", v.pos)?;
+        d.set_item("speed", v.speed)?;
+        d.set_item("acc", v.acc)?;
+        d.set_item("length", v.length)?;
+        d.set_item("route_index", v.ri)?;
+        d.set_item("route", v.route.iter().map(|&x| x / 2).collect::<Vec<u32>>())?;
+        d.set_item("next_movement", v.next_movement)?;
+        d.set_item("box_movement", v.box_movement)?;
+        d.set_item("stop_cause", v.stop_cause as u8)?;
+        d.set_item("yield_wait", v.yield_wait)?;
+        d.set_item("time_alive", v.time_alive)?;
+        d.set_item("dest_pos", v.dest_pos)?;
+        Ok(Some(d))
     }
 
     /// Alive vehicles, lane by lane (front first): dict of lists.
     fn state<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let (mut serial, mut lane, mut pos, mut speed, mut acc, mut length) =
             (vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut next_mv, mut box_mv, mut cause) = (vec![], vec![], vec![]);
         for (l, list) in self.sim.lanes.iter().enumerate() {
             for &s in list {
                 let v = &self.sim.pool.v[s as usize];
@@ -300,9 +350,15 @@ impl Core {
                 speed.push(v.speed);
                 acc.push(v.acc);
                 length.push(v.length);
+                next_mv.push(v.next_movement);
+                box_mv.push(v.box_movement);
+                cause.push(v.stop_cause as u8);
             }
         }
         let d = PyDict::new(py);
+        d.set_item("next_movement", next_mv)?;
+        d.set_item("box_movement", box_mv)?;
+        d.set_item("stop_cause", cause)?;
         d.set_item("serial", serial)?;
         d.set_item("lane", lane)?;
         d.set_item("pos", pos)?;
@@ -363,12 +419,89 @@ impl Core {
         self.sim.exits
     }
     #[getter]
+    fn arrivals(&self) -> u64 {
+        self.sim.arrivals
+    }
+    #[getter]
+    fn aborted(&self) -> u64 {
+        self.sim.aborted
+    }
+    #[getter]
+    fn trip_time_sum(&self) -> f64 {
+        self.sim.trip_time_sum
+    }
+    #[getter]
+    fn box_conflicts(&self) -> u64 {
+        self.sim.box_conflicts
+    }
+    /// Stage 3: enter a lane that doesn't allow the next turn when no
+    /// allowed one has room (off: wait at the end of the street instead).
+    #[getter]
+    fn get_lane_fallback(&self) -> bool {
+        self.sim.lane_fallback
+    }
+    #[setter]
+    fn set_lane_fallback(&mut self, on: bool) {
+        self.sim.lane_fallback = on;
+    }
+    #[getter]
     fn overlap_corrections(&self) -> u64 {
         self.sim.overlap_corrections
     }
     #[getter]
     fn vehicle_steps(&self) -> u64 {
         self.sim.vehicle_steps
+    }
+}
+
+impl Core {
+    /// A vehicle sampled from the population, with `params` applied.
+    /// Also says whether params fixed the desired speed factor.
+    fn new_vehicle(&mut self, vclass: u8, params: Option<&Bound<'_, PyDict>>) -> PyResult<(Vehicle, bool)> {
+        if vclass as usize >= self.sim.net.vclasses.length.len() {
+            return Err(PyValueError::new_err("vclass out of range"));
+        }
+        let serial = self.sim.next_serial;
+        let mut v = Vehicle::sample(&mut self.sim.rng, serial, vclass, &self.sim.net);
+        let mut keep_dsf = false;
+        if let Some(p) = params {
+            for (k, val) in p.iter() {
+                let key: String = k.extract()?;
+                if key == "vclass" {
+                    continue;
+                }
+                let x: f64 = val.extract()?;
+                let d = &mut v.driver;
+                match key.as_str() {
+                    "length" => v.length = x,
+                    "max_speed" => v.max_speed = x,
+                    "max_acceleration" => v.max_acceleration = x,
+                    "emergency_deceleration" => v.emergency_deceleration = x,
+                    "mass" => v.mass = x,
+                    "desired_speed_factor" => {
+                        v.desired_speed_factor = x;
+                        keep_dsf = true;
+                    }
+                    "impulsivity" => d.impulsivity = x,
+                    "acceleration_usage" => d.acceleration_usage = x,
+                    "comfortable_deceleration" => d.comfortable_deceleration = x,
+                    "time_headway" => d.time_headway = x,
+                    "min_gap" => d.min_gap = x,
+                    "startup_delay" => d.startup_delay = x,
+                    "reaction_time" => d.reaction_time = x,
+                    "yellow_reaction" => d.yellow_reaction = x,
+                    "yellow_light_behavior" => d.yellow_light_behavior = x,
+                    "traffic_light_compliance" => d.traffic_light_compliance = x,
+                    "speed_compliance" => d.speed_compliance = x,
+                    "speed_excess_factor" => d.speed_excess_factor = x,
+                    "gap_acceptance" => d.gap_acceptance = x,
+                    "aggression" => d.aggression = x,
+                    "attention" => d.attention = x,
+                    _ => return Err(PyKeyError::new_err(format!("unknown vehicle param {key}"))),
+                }
+            }
+        }
+        Ok((v, keep_dsf))
     }
 }
 

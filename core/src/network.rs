@@ -21,6 +21,8 @@ pub struct Nodes {
     pub priority_idx: Vec<u32>, // streets with priority (unsignalised)
     pub mov_ptr: Vec<u32>,
     pub mov_idx: Vec<u32>, // movements through the node
+    pub in_dir_ptr: Vec<u32>,
+    pub in_dir_idx: Vec<u32>, // dirs ending at the node (Intersection.street_ids order)
 }
 
 #[derive(Default, Debug, Clone)]
@@ -131,6 +133,30 @@ pub struct DriverTypes {
     pub yellow_reaction_s: Vec<f64>,
 }
 
+/// Vehicle subclasses (population.sample_vehicle): length ~ N(mean, sd).
+#[derive(Default, Debug, Clone)]
+pub struct Subclasses {
+    pub vclass: Vec<u8>,
+    pub share: Vec<f64>,
+    pub length_mean: Vec<f64>,
+    pub length_sd: Vec<f64>,
+}
+
+/// Street polyline as segments (Street._geometry), for poses.
+#[derive(Default, Debug, Clone)]
+pub struct Geometry {
+    pub seg_ptr: Vec<u32>, // per street, into the arrays below
+    pub seg_start: Vec<f64>,
+    pub seg_len: Vec<f64>,
+    pub seg_bearing: Vec<f64>,
+    pub x0: Vec<f64>,
+    pub y0: Vec<f64>,
+    pub dx: Vec<f64>,
+    pub dy: Vec<f64>,
+    /// the whole polyline lies inside the city bounds
+    pub inside: Vec<bool>,
+}
+
 #[derive(Default, Debug, Clone)]
 pub struct Network {
     pub nodes: Nodes,
@@ -142,6 +168,15 @@ pub struct Network {
     pub despawns: Despawns,
     pub vclasses: VClasses,
     pub driver_types: DriverTypes,
+    pub subclasses: Subclasses,
+    pub bounds: [f64; 4], // min_x, min_y, max_x, max_y
+    pub geom: Geometry,
+    /// (from dir, to dir) → movement
+    pub mov_of: std::collections::HashMap<(u32, u32), u32>,
+    /// per dir, 5 masks (turn 0..3, 4 = none) of the lanes (bit = index in
+    /// the dir) that allow that turn; all lanes if none does
+    /// (Simulator._lane_candidates)
+    pub cand_mask: Vec<u64>,
     pub dt: f64,
     pub weather_mu: f64,
     pub distraction_prob: f64,
@@ -169,10 +204,124 @@ impl Network {
         &self.movements.conflict_idx[a..b]
     }
 
+    /// movements_conflict(a, b), precomputed.
+    #[inline]
+    pub fn conflict(&self, a: usize, b: usize) -> bool {
+        self.conflicts(a).contains(&(b as u32))
+    }
+
+    pub fn in_dirs(&self, n: usize) -> &[u32] {
+        let (a, b) = (self.nodes.in_dir_ptr[n] as usize, self.nodes.in_dir_ptr[n + 1] as usize);
+        &self.nodes.in_dir_idx[a..b]
+    }
+
+    pub fn priority_streets(&self, n: usize) -> &[u32] {
+        let (a, b) = (self.nodes.priority_ptr[n] as usize, self.nodes.priority_ptr[n + 1] as usize);
+        &self.nodes.priority_idx[a..b]
+    }
+
+    /// Street.direction_from: dir of `street` whose lanes start at `node`.
+    pub fn dir_from(&self, street: usize, node: i32) -> Option<u32> {
+        if self.streets.start[street] == node {
+            Some(2 * street as u32)
+        } else if self.streets.end[street] == node && self.streets.bidir[street] {
+            Some(2 * street as u32 + 1)
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    pub fn dir_length(&self, d: usize) -> f64 {
+        self.streets.length[self.dirs.street[d] as usize]
+    }
+
+    /// Lane candidates of dir `d` for `turn` (-1 = none) as a bitmask.
+    #[inline]
+    pub fn cands(&self, d: usize, turn: i32) -> u64 {
+        self.cand_mask[d * 5 + if turn < 0 { 4 } else { turn as usize }]
+    }
+
+    /// Street.pose: centre-line point and travel heading (deg) at `pos` m
+    /// from the entry of the lanes of `street` in direction `forward`.
+    pub fn pose(&self, street: usize, forward: bool, pos: f64) -> (f64, f64, f64) {
+        let g = &self.geom;
+        let (a, b) = (g.seg_ptr[street] as usize, g.seg_ptr[street + 1] as usize);
+        let l = self.streets.length[street];
+        if a == b {
+            let p = self.streets.poly_ptr[street + 1] as usize - 1;
+            return (self.streets.poly_x[p], self.streets.poly_y[p], 0.0);
+        }
+        let d = (if forward { pos } else { l - pos }).clamp(0.0, l);
+        let mut i = b - 1;
+        while i > a && d < g.seg_start[i] {
+            i -= 1;
+        }
+        let t = if g.seg_len[i] > 0.0 { ((d - g.seg_start[i]) / g.seg_len[i]).clamp(0.0, 1.0) } else { 0.0 };
+        let h = g.seg_bearing[i];
+        (g.x0[i] + g.dx[i] * t, g.y0[i] + g.dy[i] * t, if forward { h } else { (h + 180.0).rem_euclid(360.0) })
+    }
+
+    /// Derived tables: geometry, movement lookup, lane candidates.
+    pub fn prepare(&mut self) {
+        let ns = self.streets.length.len();
+        let mut g = Geometry { seg_ptr: vec![0], ..Default::default() };
+        let [x_lo, y_lo, x_hi, y_hi] = self.bounds;
+        for s in 0..ns {
+            let (a, b) = (self.streets.poly_ptr[s] as usize, self.streets.poly_ptr[s + 1] as usize);
+            let mut acc = 0.0;
+            let mut inside = true;
+            for p in a..b {
+                let (x, y) = (self.streets.poly_x[p], self.streets.poly_y[p]);
+                inside &= x_lo <= x && x <= x_hi && y_lo <= y && y <= y_hi;
+                if p + 1 < b {
+                    let (dx, dy) = (self.streets.poly_x[p + 1] - x, self.streets.poly_y[p + 1] - y);
+                    let len = (dx * dx + dy * dy).sqrt();
+                    g.seg_start.push(acc);
+                    g.seg_len.push(len);
+                    g.seg_bearing.push(dy.atan2(dx).to_degrees());
+                    g.x0.push(x);
+                    g.y0.push(y);
+                    g.dx.push(dx);
+                    g.dy.push(dy);
+                    acc += len;
+                }
+            }
+            g.inside.push(inside);
+            g.seg_ptr.push(g.seg_start.len() as u32);
+        }
+        self.geom = g;
+        self.mov_of = (0..self.movements.node.len())
+            .map(|m| ((self.movements.from_dir[m], self.movements.to_dir[m]), m as u32))
+            .collect();
+        let nd = self.dirs.street.len();
+        self.cand_mask = vec![0; nd * 5];
+        for d in 0..nd {
+            let (first, n) = (self.dirs.lane_first[d] as usize, self.dirs.lanes[d] as usize);
+            let all = if n >= 64 { u64::MAX } else { (1u64 << n) - 1 };
+            for t in 0..4 {
+                let mut m = 0u64;
+                for i in 0..n {
+                    if self.lanes.turn_mask[first + i] & (1 << t) != 0 {
+                        m |= 1 << i;
+                    }
+                }
+                self.cand_mask[d * 5 + t] = if m == 0 { all } else { m };
+            }
+            self.cand_mask[d * 5 + 4] = all;
+        }
+    }
+
     pub fn check(&self) -> Result<(), String> {
         let ns = self.streets.length.len();
         if self.dirs.street.len() != 2 * ns {
             return Err(format!("dirs: {} for {} streets", self.dirs.street.len(), ns));
+        }
+        if self.nodes.in_dir_ptr.len() != self.nodes.x.len() + 1 {
+            return Err("nodes.in_dir_ptr length".into());
+        }
+        if self.dirs.lanes.iter().any(|&n| n > 64) {
+            return Err("more than 64 lanes in one direction".into());
         }
         if self.movements.conflict_ptr.len() != self.movements.node.len() + 1 {
             return Err("movements.conflict_ptr length".into());

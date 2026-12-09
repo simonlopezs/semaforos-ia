@@ -1,9 +1,18 @@
 """
-Stage-1 benchmark: vehicle-steps per second, Rust core vs Python's
-Simulator._update_vehicles, on N long one-way streets with a queue each
-(leader stopped, the rest behind it, the queue discharging and following).
+Benchmark: vehicle-steps per second, Rust core vs Python.
 
-    nice -n 19 .venv/bin/python core/bench.py [streets] [veh_per_street] [seconds]
+Default (stage 2): Aguirre at the static peak with routes. Python runs
+`seconds` with its own demand (whole Simulator.step: signals, spawning,
+lane changes, metrics), recording each vehicle that enters; Rust replays
+the same entries, routes and drivers (fast_replay). Rust time is Core.step
+only; the replay loop's injections run in Python and are not counted.
+
+    nice -n 19 .venv/bin/python core/bench.py [seconds] [traffic_level]
+
+Stage 1: N long one-way streets with a queue each, Python's
+Simulator._update_vehicles vs Core.step.
+
+    nice -n 19 .venv/bin/python core/bench.py streets [streets] [veh_per_street] [seconds]
 """
 from __future__ import annotations
 
@@ -66,10 +75,32 @@ def build(n: int, k: int):
     return sim, core
 
 
+def bench_aguirre(seconds: float, traffic: float) -> None:
+    from src.simulation.fast_replay import recording_sim, replay, run_python
+    sim = recording_sim("data/cities/la-serena-aguirre-ruta5.json",
+                        {"traffic_level": traffic, "max_vehicles": 3000}, seed=1)
+    core = semaforos_core.Core(export_network(sim), seed=1)
+    py = run_python(sim, seconds)
+    rs = replay(core, sim.entries, seconds)
+    print(f"Aguirre, static peak, traffic {traffic}, {seconds:.0f} s, routes from Python")
+    for name, r in (("python Simulator.step", py), ("rust   Core.step", rs)):
+        vs = r["vehicle_steps"] / r["wall_s"]
+        print(f"{name:22s} {r['wall_s']:8.3f} s {vs:12,.0f} veh-steps/s {seconds / r['wall_s']:9.1f}x "
+              f"real time | entered {r['entered']} arrived {r['arrivals']} aborted {r['aborted']} "
+              f"alive {r['alive']} box conflicts {r['box_conflicts']}")
+    print(f"speed-up: {(rs['vehicle_steps'] / rs['wall_s']) / (py['vehicle_steps'] / py['wall_s']):.0f}x "
+          f"per vehicle-step")
+
+
 def main() -> None:
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 50
-    k = int(sys.argv[2]) if len(sys.argv) > 2 else 40
-    seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 60.0
+    if len(sys.argv) < 2 or sys.argv[1] != "streets":
+        seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 300.0
+        traffic = float(sys.argv[2]) if len(sys.argv) > 2 else 1.7
+        bench_aguirre(seconds, traffic)
+        return
+    n = int(sys.argv[2]) if len(sys.argv) > 2 else 50
+    k = int(sys.argv[3]) if len(sys.argv) > 3 else 40
+    seconds = float(sys.argv[4]) if len(sys.argv) > 4 else 60.0
     sim, core = build(n, k)
     steps = round(seconds / sim.config.physics_dt)
     nveh = n * k

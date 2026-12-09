@@ -156,11 +156,24 @@ pub struct Vehicle {
     pub yellow_react_until: f64,
     pub stop_cause: StopCause,
     // --- stage 2+: route and intersection box ---
+    /// Dirs to drive, the current one at `route[ri]`. A vehicle without a
+    /// route (`has_route` false: Core.inject) has just its own dir and
+    /// leaves the network at its end, like Python's no-route fallback.
+    pub route: Vec<u32>,
+    pub ri: u32,
+    pub has_route: bool,
+    /// lane_pos where the trip ends on the last dir of the route (the
+    /// destination point of Route.destination_street_id); NaN: at its end
+    pub dest_pos: f64,
+    pub optimal_time: f64,  // Route.optimal_time (timeout scale)
     pub next_movement: i32, // movement at the end of this lane, -1 none
+    pub exit_cands: u64,    // lanes of the next dir allowing the turn after it
     pub box_movement: i32,  // movement whose box we are in, -1 none
     pub dest_despawn: i32,
     pub route_profile: u8,
     pub yield_wait: f64,
+    pub gone: bool, // arrived this tick, removed at the end of the update
+    pub lane_k: u32, // place in its lane list (0 = front), set each tick
     // --- stage 3: lane changes, motorcycles, stops, distraction ---
     pub lane_change_cooldown: f64,
     pub lane_stuck_s: f64,
@@ -205,8 +218,16 @@ impl Vehicle {
             yellow: YellowDecision::Undecided,
             yellow_react_until: -1.0,
             stop_cause: StopCause::None,
+            route: Vec::new(),
+            ri: 0,
+            has_route: false,
+            dest_pos: f64::NAN,
+            optimal_time: 0.0,
             next_movement: -1,
+            exit_cands: 0,
             box_movement: -1,
+            gone: false,
+            lane_k: 0,
             dest_despawn: -1,
             route_profile: 0,
             yield_wait: 0.0,
@@ -241,6 +262,18 @@ impl Vehicle {
         v.max_speed = vary(rng, cls.max_speed[c]);
         v.max_acceleration = vary(rng, cls.max_acceleration[c]);
         v.emergency_deceleration = vary(rng, cls.emergency_deceleration[c]);
+        // subclass and its length, mass scaled with it
+        let sc = &net.subclasses;
+        let idx: Vec<usize> = (0..sc.vclass.len()).filter(|&k| sc.vclass[k] == vclass).collect();
+        if !idx.is_empty() {
+            let shares: Vec<f64> = idx.iter().map(|&k| sc.share[k]).collect();
+            let k = idx[rng.pick(&shares)];
+            let (m, sd) = (sc.length_mean[k], sc.length_sd[k]);
+            let length = truncnorm(rng, m, sd, m - 2.5 * sd, m + 2.5 * sd);
+            v.mass *= length / cls.length[c];
+            v.length = length;
+            v.subclass = k as u8;
+        }
         v.desired_speed_factor =
             if rng.random() < v.driver.speed_compliance { 1.0 } else { v.driver.speed_excess_factor };
         v

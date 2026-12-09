@@ -59,3 +59,35 @@ operaciones), sino **las mismas medidas en distribución**.
 3. Cambios de pista, motos, detenciones, distracción, amarilla.
 4. Demanda y elección de ruta; métricas y TTI.
 5. Validación, `EnvSpec(engine="rust")`, workers y controles sobre Rust.
+
+## Etapa 2: cruces con rutas fijas (hecha)
+
+`core/src/sim.rs` porta `_decide` completo (semáforo por movimiento,
+amarilla, salida llena con `_rearmost_on_entry` y seguimiento al último de la
+salida, ceda el paso con `_must_yield` / `_other_has_priority` / brecha
+crítica con impaciencia / rompe-bloqueos / `_can_stop_comfortably`, pista
+que no permite el viraje), la caja (`_box_occupancy`, entrada al pasar la
+línea, salida cuando la cola deja la caja, contador `box_conflicts`),
+frenado para el viraje (rumbo con `Street.pose`), entrada al destino,
+`_transfer_vehicle` con `wait_at_end`, `_place_on_street`,
+`_incoming_too_close` y `_despawn_vehicles` (tiempo máximo y fuera del mapa).
+
+- Ruta = lista de sentidos (`2*calle+sentido`) en el vehículo, la actual en
+  `route[ri]`; se inyecta como lista de calles (`fast_export.route_streets`)
+  con `Core.inject_route`, que hace lo de `_finish_spawn` (devuelve None si
+  el lugar está ocupado: la cola de entrada queda en quien llama).
+- Orden de actualización: el de aparición, como Python. Pista por pista
+  desfasaba un paso al primero de la cola respecto del que acababa de cruzar
+  (+0,2 s de tiempo perdido); con el orden de Python el pelotón con rutas
+  coincide exacto.
+- `fast_replay.py`: corre Python con su demanda, graba cada entrada (vehículo,
+  conductor, ruta) y la reproduce en Rust. Es la base de la comparación en
+  Aguirre y de `core/bench.py`.
+
+Simplificado hasta la etapa 3: sin cambios de pista, así que al entrar a una
+calle se usa solo una pista que permita el viraje siguiente (Python, si
+ninguna tiene espacio, entra a otra y cambia después; aquí espera al final
+de la calle: `Core.lane_fallback` activa el comportamiento de Python).
+La pista equivocada (`lane`) y su contador están portados, sin el
+`_reroute_for_lane`. Sin motos que filtran, detenciones ni distracción
+(`fast_replay.STAGE2_CONFIG` las apaga en Python para comparar).
