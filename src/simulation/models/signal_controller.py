@@ -75,6 +75,9 @@ class SignalController:
     all_red: float = 2.0        # s — clearance, every approach red
     offset: float = 0.0         # s into the cycle at t=0 (FIXED)
     mode: ControlMode = ControlMode.FIXED
+    # Signals that must run as one (both carriageways of a boulevard): same
+    # key, same stage order. None = a group of its own.
+    group: str | None = None
 
     # Runtime state
     current_stage: int = 0

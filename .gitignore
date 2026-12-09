@@ -39,3 +39,4 @@ data/cities/la-serena-coquimbo.json
 # EOD 2010 raw survey (13 MB zip, 138 MB .mdb): download per data/eod/README.md
 data/eod/*
 !data/eod/README.md
+results/cache/

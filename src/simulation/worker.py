@@ -27,36 +27,58 @@ PROTOCOL = 4  # understood by every supported interpreter
 
 
 def _observe_all(sim) -> list[dict]:
+    if sim.__dict__.get("obs_mode") == "groups":
+        from src.simulation.control import group_observations
+        return group_observations(sim)
     queues = sim.metrics.queues()
     return [sim.observe(iid, queues) for iid in sim.signalised_ids]
 
 
-def handle(sims: list, cmd: str, payload):
+def _build(spec: dict):
     from src.simulation.parallel import EnvSpec, build_sim
+    return build_sim(EnvSpec(**spec))
+
+
+def _act(sim, acts) -> None:
+    ids = sim.signalised_ids
+    if sim.__dict__.get("obs_mode") == "groups":
+        from src.simulation.control import signal_groups
+        for group, stage in zip(signal_groups(sim), acts):
+            if stage is not None:
+                for k in group:
+                    sim.request_stage(ids[k], int(stage))
+        return
+    for k, stage in enumerate(acts):
+        if stage is not None:
+            sim.request_stage(ids[k], int(stage))
+
+
+def handle(sims: list, cmd: str, payload):
+    from src.simulation.control import advance, signal_groups, stage_lane_flows
 
     if cmd in ("init", "reset"):
-        sims[:] = [build_sim(EnvSpec(**s)) for s in payload]
+        sims[:] = [_build(s) for s in payload]
         return [(_observe_all(s), s.metrics.snapshot()) for s in sims]
     if cmd == "step":
         seconds, actions = payload
         out = []
         for sim, acts in zip(sims, actions):
             if acts is not None:
-                ids = sim.signalised_ids
-                for k, stage in enumerate(acts):
-                    if stage is not None:
-                        sim.request_stage(ids[k], int(stage))
-            sim.step(seconds)
+                _act(sim, acts)
+            advance(sim, seconds)
             out.append((_observe_all(sim), sim.metrics.window()))
         return out
     if cmd == "observe":
         return [(_observe_all(s), s.metrics.snapshot()) for s in sims]
     if cmd == "run":
         spec, seconds = payload
-        sim = build_sim(EnvSpec(**spec))
-        sim.step(seconds)
+        sim = _build(spec)
+        advance(sim, seconds)
         out = sim.metrics.window()
         out["seed"] = spec.get("seed")
+        out["stage_lane_flows"] = stage_lane_flows(sim)
+        out["groups"] = signal_groups(sim)
+        out["switches"] = sum(c.switches for c in sim.city.signal_controllers.values())
         return out
     raise ValueError(f"unknown command {cmd!r}")
 

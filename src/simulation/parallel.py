@@ -44,7 +44,9 @@ from typing import Any
 from src.simulation.cities.grid_city import build_grid_city
 from src.simulation.cities.osm_city import build_osm_city
 from src.simulation.config import SimulationConfig
+from src.simulation.control import POLICIES, advance, apply_fixed_greens, group_observations
 from src.simulation.demand import FLAT_PROFILE, WEEKDAY_PROFILE, DemandModel
+from src.simulation.eod_demand import apply_eod_demand
 from src.simulation.models.signal_controller import ControlMode
 from src.simulation.simulator import Simulator
 
@@ -63,25 +65,57 @@ class EnvSpec:
     external_control: bool = False   # True: stages come from the caller (VecSim actions)
     randomize_signals: bool = True
     warmup_s: float = 0.0            # run before the first observation
+    # "profile": time-of-day profile on the network's entries; "eod": real
+    # working-day trips (EOD 2010) on an OSM city, apply_eod_demand kwargs in
+    # demand_options.
+    demand: str = "profile"
+    demand_options: dict[str, Any] = field(default_factory=dict)
+    # How signals run when not external_control (see control.py):
+    # "fixed" (the network's plan, or control_options["greens"]),
+    # "actuated", "max_pressure" (control_options = the policy's kwargs).
+    control: str = "fixed"
+    control_options: dict[str, Any] = field(default_factory=dict)
+    # Observation and actions per VecSim step: "approaches" (one entry per
+    # signal) or "groups" (control.group_observations; one action per group).
+    obs: str = "approaches"
 
 
 def build_sim(spec: EnvSpec) -> Simulator:
+    path = None
     if spec.city:
         path = Path(spec.city)
-        city = build_osm_city(path if path.is_absolute() else REPO_ROOT / path,
-                              **spec.city_options)
+        path = path if path.is_absolute() else REPO_ROOT / path
+        city = build_osm_city(path, **spec.city_options)
     else:
         city = build_grid_city(**spec.grid)
-    demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
+    if spec.demand == "eod":
+        if path is None:
+            raise ValueError("demand='eod' needs an OSM city")
+        opts = {"start_hour": spec.start_hour, **spec.demand_options}
+        demand, _ = apply_eod_demand(city, path, **opts)
+    else:
+        demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
     sim = Simulator(
         city, SimulationConfig(**spec.config), seed=spec.seed,
         randomize_signals=spec.randomize_signals, demand=demand,
     )
+    if not spec.external_control:
+        if spec.control == "fixed":
+            if "greens" in spec.control_options:
+                apply_fixed_greens(sim, spec.control_options["greens"])
+        elif spec.control in POLICIES:
+            sim.policy = POLICIES[spec.control](**spec.control_options)
+            sim.policy.prepare(sim)
+        else:
+            raise ValueError(f"unknown control {spec.control!r}")
     if spec.warmup_s > 0:
-        sim.step(spec.warmup_s)
+        advance(sim, spec.warmup_s)
     if spec.external_control:
         sim.set_control_mode(ControlMode.EXTERNAL)
     sim.metrics.window()  # measures start after the warm-up
+    sim.obs_mode = spec.obs
+    if spec.obs == "groups":
+        group_observations(sim)  # delay per group counts from here
     return sim
 
 
@@ -160,9 +194,11 @@ class _Worker:
 def run_many(
     specs: list[EnvSpec], seconds: float,
     processes: int | None = None, python: str | None = None,
+    on_result=None,
 ) -> list[dict]:
     """Run every spec for `seconds` (after its warm-up); measures in spec order.
-    Specs are handed to whichever worker is free."""
+    Specs are handed to whichever worker is free. `on_result(i, measures)` is
+    called as each run finishes (from a worker thread), e.g. to save it."""
     exe = resolve_python(python)
     n_workers = min(len(specs), processes or default_processes())
     jobs: Queue = Queue()
@@ -179,6 +215,8 @@ def run_many(
                 except Exception:
                     return
                 results[i] = w.call("run", (spec, seconds))
+                if on_result is not None:
+                    on_result(i, results[i])
         except BaseException as e:  # noqa: BLE001 - reported below
             errors.append(e)
 
@@ -209,7 +247,8 @@ class VecSim:
                      python="pypy")
         obs = vec.observe()                      # [(observations, measures)] per env
         out = vec.step(5.0, actions)             # actions[env][k] = stage for
-                                                 # signalised_ids[k], or None
+                                                 # signalised_ids[k] (or for group
+                                                 # k with obs="groups"), or None
         vec.close()
     """
 

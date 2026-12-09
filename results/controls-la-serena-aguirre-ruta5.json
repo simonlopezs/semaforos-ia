@@ -1,0 +1,657 @@
+{
+ "args": {
+  "city": "data/cities/la-serena-aguirre-ruta5.json",
+  "grid": false,
+  "traffic": 1.0,
+  "start_hour": 7.5,
+  "seeds": 5,
+  "warmup": 900.0,
+  "seconds": 3600.0,
+  "controls": "fixed,webster,actuated,max_pressure",
+  "processes": 15,
+  "python": null,
+  "out": null
+ },
+ "webster_greens": [
+  [
+   39.59829894816168,
+   8.401701051838325
+  ],
+  [
+   8.41345454856449,
+   39.58654545143551
+  ],
+  [
+   14.186234817813764,
+   33.81376518218624
+  ],
+  [
+   15.100686596443346,
+   32.899313403556654
+  ],
+  [
+   15.100686596443346,
+   32.899313403556654
+  ],
+  [
+   11.23981032553679,
+   36.760189674463206
+  ],
+  [
+   11.23981032553679,
+   36.760189674463206
+  ],
+  [
+   15.029340892983702,
+   32.9706591070163
+  ],
+  [
+   37.30094466936572,
+   10.699055330634279
+  ],
+  [
+   20.05089058524173,
+   27.94910941475827
+  ],
+  [
+   20.05089058524173,
+   27.94910941475827
+  ],
+  [
+   39.026269702276714,
+   8.973730297723293
+  ],
+  [
+   22.252362423568645,
+   25.747637576431348
+  ],
+  [
+   17.999148090302427,
+   30.000851909697573
+  ],
+  [
+   16.876712328767123,
+   31.123287671232877
+  ],
+  [
+   18.99960614415124,
+   29.000393855848756
+  ],
+  [
+   39.03483782392311,
+   8.965162176076882
+  ],
+  [
+   12.022598870056497,
+   35.9774011299435
+  ],
+  [
+   18.558704453441294,
+   29.441295546558703
+  ],
+  [
+   13.998237885462553,
+   34.00176211453745
+  ],
+  [
+   34.43417745988788,
+   13.565822540112121
+  ],
+  [
+   34.43417745988788,
+   13.565822540112121
+  ],
+  [
+   19.176470588235293,
+   28.823529411764707
+  ],
+  [
+   32.49122807017544,
+   15.50877192982456
+  ],
+  [
+   29.295279912184412,
+   18.704720087815588
+  ],
+  [
+   29.295279912184412,
+   18.704720087815588
+  ],
+  [
+   21.863167760074976,
+   26.136832239925024
+  ],
+  [
+   21.863167760074976,
+   26.136832239925024
+  ],
+  [
+   34.89780077619663,
+   13.102199223803362
+  ],
+  [
+   33.50627615062761,
+   14.493723849372385
+  ],
+  [
+   22.72620050547599,
+   25.273799494524003
+  ],
+  [
+   24.756309710537575,
+   23.243690289462425
+  ],
+  [
+   18.289328063241108,
+   29.710671936758896
+  ],
+  [
+   37.306017925736235,
+   10.693982074263765
+  ],
+  [
+   17.698010144362076,
+   30.301989855637924
+  ],
+  [
+   8.96205904680262,
+   39.037940953197385
+  ],
+  [
+   36.62673694298035,
+   11.373263057019647
+  ],
+  [
+   38.0573381431555,
+   9.942661856844504
+  ],
+  [
+   15.212814645308926,
+   32.787185354691076
+  ],
+  [
+   8.408591885441528,
+   39.59140811455847
+  ],
+  [
+   8.96205904680262,
+   39.037940953197385
+  ],
+  [
+   9.094937438366866,
+   38.90506256163314
+  ],
+  [
+   8.378307571391144,
+   39.62169242860885
+  ],
+  [
+   38.42667747351357,
+   9.573322526486425
+  ],
+  [
+   9.441479798052443,
+   38.55852020194756
+  ],
+  [
+   38.533150757542295,
+   9.466849242457705
+  ],
+  [
+   38.533150757542295,
+   9.466849242457705
+  ],
+  [
+   10.707692307692307,
+   37.292307692307695
+  ],
+  [
+   39.724137931034484,
+   8.275862068965518
+  ],
+  [
+   9.585048392479697,
+   38.4149516075203
+  ],
+  [
+   38.91095189355169,
+   9.089048106448312
+  ],
+  [
+   17.682674772036474,
+   30.317325227963526
+  ]
+ ],
+ "summary": {
+  "fixed": {
+   "avg_delay_per_trip_s": {
+    "mean": 155.5236724038246,
+    "sd": 19.24366378176766
+   },
+   "total_delay_s": {
+    "mean": 722.9437962106763,
+    "sd": 107.54907187111827
+   },
+   "completed_trips": {
+    "mean": 9618.2,
+    "sd": 440.65201690222636
+   },
+   "stops_per_trip": {
+    "mean": 5.168784939501559,
+    "sd": 0.6802293221947964
+   },
+   "entry_wait_s": {
+    "mean": 66.88929444444459,
+    "sd": 15.55905830102582
+   },
+   "spillback_s": {
+    "mean": 20180.37999999992,
+    "sd": 4147.371444903395
+   },
+   "switches": {
+    "mean": 6500.0,
+    "sd": 0.0
+   }
+  },
+  "webster": {
+   "avg_delay_per_trip_s": {
+    "mean": 167.18732608474286,
+    "sd": 47.158885150256694
+   },
+   "total_delay_s": {
+    "mean": 814.350546564265,
+    "sd": 184.4181361156193
+   },
+   "completed_trips": {
+    "mean": 9464.8,
+    "sd": 567.0887937527949
+   },
+   "stops_per_trip": {
+    "mean": 5.601435055391209,
+    "sd": 1.2820752348715652
+   },
+   "entry_wait_s": {
+    "mean": 119.84361111111245,
+    "sd": 84.62023834898365
+   },
+   "spillback_s": {
+    "mean": 36453.77999999943,
+    "sd": 12795.139462975558
+   },
+   "switches": {
+    "mean": 7800.0,
+    "sd": 0.0
+   }
+  },
+  "actuated": {
+   "avg_delay_per_trip_s": {
+    "mean": 151.00063077588354,
+    "sd": 16.145766544048055
+   },
+   "total_delay_s": {
+    "mean": 831.4022490611983,
+    "sd": 40.0233342915353
+   },
+   "completed_trips": {
+    "mean": 9587.4,
+    "sd": 299.2169781279131
+   },
+   "stops_per_trip": {
+    "mean": 5.244551838223807,
+    "sd": 0.3427940223790002
+   },
+   "entry_wait_s": {
+    "mean": 135.56983333333264,
+    "sd": 13.681259419934811
+   },
+   "spillback_s": {
+    "mean": 37223.77999999961,
+    "sd": 5461.243737190116
+   },
+   "switches": {
+    "mean": 7033.6,
+    "sd": 303.5766789461931
+   }
+  },
+  "max_pressure": {
+   "avg_delay_per_trip_s": {
+    "mean": 175.99838122101724,
+    "sd": 7.5593433404077475
+   },
+   "total_delay_s": {
+    "mean": 853.6818659682092,
+    "sd": 66.85525646678629
+   },
+   "completed_trips": {
+    "mean": 9179.0,
+    "sd": 419.96845119603927
+   },
+   "stops_per_trip": {
+    "mean": 6.5621940684672655,
+    "sd": 0.6899472653612186
+   },
+   "entry_wait_s": {
+    "mean": 93.27902222222184,
+    "sd": 27.46037507733399
+   },
+   "spillback_s": {
+    "mean": 36404.27999999961,
+    "sd": 2504.0941779414193
+   },
+   "switches": {
+    "mean": 7578.0,
+    "sd": 162.9509128541476
+   }
+  }
+ },
+ "runs": {
+  "fixed": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 780,
+    "completed_trips": 9904,
+    "aborted_trips": 848,
+    "total_delay_s": 2127072.68985058,
+    "total_stops": 42114,
+    "avg_delay_per_trip_s": 133.75621679863977,
+    "entry_wait_s": 206041.10000000123,
+    "entry_backlog": 47,
+    "spillback_s": 17533.999999999956,
+    "queued_vehicles": 358,
+    "seed": 1,
+    "switches": 6500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 950,
+    "completed_trips": 9375,
+    "aborted_trips": 1546,
+    "total_delay_s": 3120889.2399736727,
+    "total_stops": 56409,
+    "avg_delay_per_trip_s": 186.65066847181205,
+    "entry_wait_s": 252972.79999999804,
+    "entry_backlog": 86,
+    "spillback_s": 26353.79999999997,
+    "queued_vehicles": 385,
+    "seed": 2,
+    "switches": 6500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 835,
+    "completed_trips": 9876,
+    "aborted_trips": 1406,
+    "total_delay_s": 2675263.16333436,
+    "total_stops": 51953,
+    "avg_delay_per_trip_s": 153.86628827326416,
+    "entry_wait_s": 302618.899999993,
+    "entry_backlog": 89,
+    "spillback_s": 22492.79999999985,
+    "queued_vehicles": 355,
+    "seed": 3,
+    "switches": 6500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 948,
+    "completed_trips": 8956,
+    "aborted_trips": 1839,
+    "total_delay_s": 2760439.434175845,
+    "total_stops": 49554,
+    "avg_delay_per_trip_s": 149.918478078026,
+    "entry_wait_s": 163731.20000000292,
+    "entry_backlog": 2,
+    "spillback_s": 18064.199999999968,
+    "queued_vehicles": 442,
+    "seed": 4,
+    "switches": 6500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 865,
+    "completed_trips": 9980,
+    "aborted_trips": 981,
+    "total_delay_s": 2329323.8044577157,
+    "total_stops": 47716,
+    "avg_delay_per_trip_s": 153.42671039738104,
+    "entry_wait_s": 278643.30000000744,
+    "entry_backlog": 64,
+    "spillback_s": 16457.099999999868,
+    "queued_vehicles": 374,
+    "seed": 5,
+    "switches": 6500
+   }
+  ],
+  "webster": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 999,
+    "completed_trips": 8764,
+    "aborted_trips": 2188,
+    "total_delay_s": 3033883.8642271226,
+    "total_stops": 52300,
+    "avg_delay_per_trip_s": 147.47658472306347,
+    "entry_wait_s": 684348.0000000099,
+    "entry_backlog": 188,
+    "spillback_s": 33294.7999999995,
+    "queued_vehicles": 566,
+    "seed": 1,
+    "switches": 7800
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 918,
+    "completed_trips": 9745,
+    "aborted_trips": 1818,
+    "total_delay_s": 3383544.574908504,
+    "total_stops": 60063,
+    "avg_delay_per_trip_s": 201.0436025957731,
+    "entry_wait_s": 620489.9000000005,
+    "entry_backlog": 94,
+    "spillback_s": 45004.299999999304,
+    "queued_vehicles": 461,
+    "seed": 2,
+    "switches": 7800
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 902,
+    "completed_trips": 9482,
+    "aborted_trips": 1403,
+    "total_delay_s": 2760994.6344786026,
+    "total_stops": 51397,
+    "avg_delay_per_trip_s": 149.53870292254533,
+    "entry_wait_s": 66551.59999999788,
+    "entry_backlog": 27,
+    "spillback_s": 39785.89999999965,
+    "queued_vehicles": 464,
+    "seed": 3,
+    "switches": 7800
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1023,
+    "completed_trips": 9103,
+    "aborted_trips": 1987,
+    "total_delay_s": 3590176.985168877,
+    "total_stops": 63108,
+    "avg_delay_per_trip_s": 228.28308336385152,
+    "entry_wait_s": 653078.3000000023,
+    "entry_backlog": 123,
+    "spillback_s": 48256.99999999899,
+    "queued_vehicles": 510,
+    "seed": 4,
+    "switches": 7800
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 724,
+    "completed_trips": 10230,
+    "aborted_trips": 756,
+    "total_delay_s": 1889709.7793736644,
+    "total_stops": 36040,
+    "avg_delay_per_trip_s": 109.59465681848091,
+    "entry_wait_s": 132717.20000001363,
+    "entry_backlog": 3,
+    "spillback_s": 15926.899999999692,
+    "queued_vehicles": 436,
+    "seed": 5,
+    "switches": 7800
+   }
+  ],
+  "actuated": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1134,
+    "completed_trips": 9600,
+    "aborted_trips": 1508,
+    "total_delay_s": 3074674.4935125415,
+    "total_stops": 51374,
+    "avg_delay_per_trip_s": 177.05976455263658,
+    "entry_wait_s": 558559.3999999884,
+    "entry_backlog": 152,
+    "spillback_s": 45547.69999999928,
+    "queued_vehicles": 475,
+    "seed": 1,
+    "switches": 7339
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 883,
+    "completed_trips": 9458,
+    "aborted_trips": 2147,
+    "total_delay_s": 3191655.3558817683,
+    "total_stops": 52989,
+    "avg_delay_per_trip_s": 151.09738121524396,
+    "entry_wait_s": 486163.3000000012,
+    "entry_backlog": 80,
+    "spillback_s": 37491.299999999625,
+    "queued_vehicles": 347,
+    "seed": 2,
+    "switches": 6559
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 959,
+    "completed_trips": 9452,
+    "aborted_trips": 1645,
+    "total_delay_s": 2905881.1908681532,
+    "total_stops": 49123,
+    "avg_delay_per_trip_s": 147.3838435179777,
+    "entry_wait_s": 510570.29999999783,
+    "entry_backlog": 156,
+    "spillback_s": 37943.39999999975,
+    "queued_vehicles": 412,
+    "seed": 3,
+    "switches": 7137
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1025,
+    "completed_trips": 10095,
+    "aborted_trips": 1717,
+    "total_delay_s": 2823379.1159133716,
+    "total_stops": 47332,
+    "avg_delay_per_trip_s": 132.78238819563072,
+    "entry_wait_s": 448315.70000000525,
+    "entry_backlog": 120,
+    "spillback_s": 30825.299999999672,
+    "queued_vehicles": 452,
+    "seed": 4,
+    "switches": 7203
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1108,
+    "completed_trips": 9332,
+    "aborted_trips": 1859,
+    "total_delay_s": 2969650.3269257355,
+    "total_stops": 50234,
+    "avg_delay_per_trip_s": 146.67977639792872,
+    "entry_wait_s": 436648.2999999948,
+    "entry_backlog": 141,
+    "spillback_s": 34311.19999999975,
+    "queued_vehicles": 535,
+    "seed": 5,
+    "switches": 6930
+   }
+  ],
+  "max_pressure": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1055,
+    "completed_trips": 8585,
+    "aborted_trips": 2000,
+    "total_delay_s": 3255521.5764932847,
+    "total_stops": 63433,
+    "avg_delay_per_trip_s": 184.38809238155156,
+    "entry_wait_s": 285921.79999999894,
+    "entry_backlog": 51,
+    "spillback_s": 39301.899999999696,
+    "queued_vehicles": 445,
+    "seed": 1,
+    "switches": 7425
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 913,
+    "completed_trips": 9744,
+    "aborted_trips": 1418,
+    "total_delay_s": 2852749.181670747,
+    "total_stops": 58550,
+    "avg_delay_per_trip_s": 164.70380664565272,
+    "entry_wait_s": 306065.3000000038,
+    "entry_backlog": 70,
+    "spillback_s": 34393.69999999968,
+    "queued_vehicles": 375,
+    "seed": 2,
+    "switches": 7811
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1095,
+    "completed_trips": 9076,
+    "aborted_trips": 1891,
+    "total_delay_s": 3323381.846439463,
+    "total_stops": 65111,
+    "avg_delay_per_trip_s": 175.36518359904844,
+    "entry_wait_s": 476027.2999999984,
+    "entry_backlog": 126,
+    "spillback_s": 37765.19999999953,
+    "queued_vehicles": 542,
+    "seed": 3,
+    "switches": 7610
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 879,
+    "completed_trips": 9329,
+    "aborted_trips": 1267,
+    "total_delay_s": 2787241.7010667874,
+    "total_stops": 54547,
+    "avg_delay_per_trip_s": 174.30618785338459,
+    "entry_wait_s": 221183.99999999886,
+    "entry_backlog": 36,
+    "spillback_s": 33247.49999999954,
+    "queued_vehicles": 317,
+    "seed": 4,
+    "switches": 7625
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 1030,
+    "completed_trips": 9161,
+    "aborted_trips": 1700,
+    "total_delay_s": 3147379.2817574833,
+    "total_stops": 58560,
+    "avg_delay_per_trip_s": 181.22863562544885,
+    "entry_wait_s": 389823.99999999313,
+    "entry_backlog": 94,
+    "spillback_s": 37313.09999999961,
+    "queued_vehicles": 420,
+    "seed": 5,
+    "switches": 7419
+   }
+  ]
+ }
+}

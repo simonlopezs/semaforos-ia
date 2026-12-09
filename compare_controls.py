@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""
+Compare signal control strategies on the same demand and seeds.
+
+    .venv/bin/python compare_controls.py                       # Aguirre / Ruta 5, EOD 7:30
+    .venv/bin/python compare_controls.py --seeds 5 --seconds 3600 --python pypy
+    .venv/bin/python compare_controls.py --grid --traffic 1.0  # 4x4 test grid
+
+Steps:
+  1. Calibration: the network's own fixed plan, one run per seed; the
+     stop-line arrivals give each stage's critical lane flow.
+  2. Webster's plan from those flows (control.webster_greens).
+  3. fixed, webster, actuated and max_pressure on every seed, in parallel.
+
+Writes results/controls-<name>.json and prints a table (mean ± sd over seeds).
+These are the references a learned controller has to beat.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import statistics
+import time
+from dataclasses import asdict, replace
+from pathlib import Path
+
+from src.simulation.control import webster_greens
+from src.simulation.parallel import EnvSpec, run_many
+
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--city", default=AGUIRRE)
+    p.add_argument("--grid", action="store_true", help="4x4 test grid instead of a city")
+    p.add_argument("--traffic", type=float, default=1.0)
+    p.add_argument("--start-hour", type=float, default=7.5)
+    p.add_argument("--seeds", type=int, default=5)
+    p.add_argument("--warmup", type=float, default=900.0, help="s before measuring")
+    p.add_argument("--seconds", type=float, default=3600.0, help="s measured")
+    p.add_argument("--controls", default="fixed,webster,actuated,max_pressure")
+    p.add_argument("--processes", type=int, default=None)
+    p.add_argument("--python", default=None, help="worker interpreter, e.g. pypy")
+    p.add_argument("--out", default=None)
+    return p.parse_args()
+
+
+def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
+    config = {"traffic_level": args.traffic, "max_vehicles": 3000}
+    if args.grid:
+        return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
+                       randomize_signals=False, warmup_s=args.warmup)
+    return EnvSpec(seed=seed, city=args.city, config=config, demand="eod",
+                   start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup)
+
+
+MEASURES = [
+    ("avg_delay_per_trip_s", "demora/viaje s", 1.0),
+    ("total_delay_s", "demora total veh-h", 1 / 3600),
+    ("completed_trips", "viajes", 1.0),
+    ("stops_per_trip", "detenciones/viaje", 1.0),
+    ("entry_wait_s", "espera entrada veh-h", 1 / 3600),
+    ("spillback_s", "desborde s", 1.0),
+    ("switches", "cambios de etapa", 1.0),
+]
+
+
+def summarise(runs: list[dict]) -> dict[str, tuple[float, float]]:
+    out = {}
+    for key, _, scale in MEASURES:
+        vals = []
+        for r in runs:
+            if key == "stops_per_trip":
+                v = r["total_stops"] / max(1.0, r["completed_trips"])
+            else:
+                v = r[key]
+            vals.append(v * scale)
+        out[key] = (statistics.mean(vals), statistics.stdev(vals) if len(vals) > 1 else 0.0)
+    return out
+
+
+CACHE = Path("results/cache")
+
+
+def cached_run_many(specs: list[EnvSpec], seconds: float, **kw) -> list[dict]:
+    """run_many that saves every run as it finishes (results/cache/) and
+    skips the ones already saved: an interrupted comparison resumes."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+
+    def path(spec: EnvSpec) -> Path:
+        key = json.dumps([asdict(spec), seconds], sort_keys=True)
+        return CACHE / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
+
+    results: list = [None] * len(specs)
+    todo = []
+    for i, spec in enumerate(specs):
+        p = path(spec)
+        if p.exists():
+            results[i] = json.loads(p.read_text())
+        else:
+            todo.append(i)
+    if len(todo) < len(specs):
+        print(f"  {len(specs) - len(todo)} already done (cache)", flush=True)
+    if todo:
+        def save(j: int, r: dict) -> None:
+            path(specs[todo[j]]).write_text(json.dumps(r))
+            print(f"  done {todo[j] + 1}/{len(specs)}", flush=True)
+        for j, r in enumerate(run_many([specs[i] for i in todo], seconds, on_result=save, **kw)):
+            results[todo[j]] = r
+    return results
+
+
+def main() -> None:
+    args = parse_args()
+    seeds = list(range(1, args.seeds + 1))
+    controls = args.controls.split(",")
+    kw = {"processes": args.processes, "python": args.python}
+    t0 = time.time()
+
+    # 1. Calibration on the network's own plan (it is also the "fixed" result)
+    fixed_specs = [base_spec(args, s) for s in seeds]
+    print(f"calibration: {len(seeds)} runs of {args.warmup + args.seconds:.0f} s …", flush=True)
+    fixed_runs = cached_run_many(fixed_specs, args.seconds, **kw)
+    n_flows = len(fixed_runs[0]["stage_lane_flows"])
+    flows = [
+        [statistics.mean(r["stage_lane_flows"][k][s] for r in fixed_runs)
+         for s in range(len(fixed_runs[0]["stage_lane_flows"][k]))]
+        for k in range(n_flows)
+    ]
+    greens = webster_greens(flows, fixed_runs[0]["groups"])
+
+    # 2. The other strategies, all in one batch
+    specs, labels = [], []
+    for c in controls:
+        if c == "fixed":
+            continue
+        for s in seeds:
+            spec = base_spec(args, s)
+            if c == "webster":
+                spec = replace(spec, control_options={"greens": greens})
+            else:
+                spec = replace(spec, control=c)
+            specs.append(spec)
+            labels.append(c)
+    print(f"{len(specs)} runs: {', '.join(c for c in controls if c != 'fixed')} …", flush=True)
+    runs = cached_run_many(specs, args.seconds, **kw) if specs else []
+
+    by_control: dict[str, list[dict]] = {}
+    if "fixed" in controls:
+        by_control["fixed"] = fixed_runs
+    for label, r in zip(labels, runs):
+        by_control.setdefault(label, []).append(r)
+
+    summary = {c: summarise(rs) for c, rs in by_control.items()}
+    ref = summary.get("fixed", {}).get("avg_delay_per_trip_s", (0.0,))[0]
+
+    header = f"{'control':14s}" + "".join(f"{label:>24s}" for _, label, _ in MEASURES)
+    print()
+    print(header)
+    for c, m in summary.items():
+        row = f"{c:14s}"
+        for key, _, _ in MEASURES:
+            mean, sd = m[key]
+            row += f"{mean:>15.1f} ± {sd:<6.1f}"
+        print(row)
+    if ref:
+        print()
+        for c, m in summary.items():
+            print(f"{c:14s} demora/viaje vs fixed: {100 * (m['avg_delay_per_trip_s'][0] / ref - 1):+.1f} %")
+    print(f"\n{time.time() - t0:.0f} s")
+
+    name = "grid" if args.grid else Path(args.city).stem
+    out = Path(args.out or f"results/controls-{name}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({
+        "args": vars(args),
+        "webster_greens": greens,
+        "summary": {c: {k: {"mean": v[0], "sd": v[1]} for k, v in m.items()} for c, m in summary.items()},
+        "runs": {c: [{k: v for k, v in r.items() if k not in ("stage_lane_flows", "groups")}
+                     for r in rs] for c, rs in by_control.items()},
+    }, indent=1))
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

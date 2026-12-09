@@ -114,6 +114,7 @@ def build_osm_city(
         city.add_signal_controller(SignalController(
             intersection_id=node.id, stages=stages,
             fixed_green=[green] * len(stages), yellow=yellow, all_red=all_red,
+            group=sig.get("complex"),
         ))
 
     # Border entries and exits
