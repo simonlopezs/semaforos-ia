@@ -25,7 +25,9 @@ from src.simulation.simulator import Simulator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# What the Rust core does not model yet (stage 3) switched off in Python too
+# Stage 2 comparison: what the Rust core did not model then switched off
+# in Python too (kerb stops, distraction, filtering motorcycles) and route
+# choice (stage 4) reduced to habitual routes
 STAGE2_CONFIG = {
     "distraction_prob": 0.0,
     "stopper_prob_per_street": 0.0,
@@ -33,6 +35,10 @@ STAGE2_CONFIG = {
     "moto_filter_share": 0.0,
     "route_profile_shares": {"planned": 1.0},
 }
+# Stage 3: everything on (SimulationConfig defaults). Navigators and erratic
+# drivers still change their route on the way in Python; the replay keeps
+# the route each vehicle entered with (route choice is stage 4).
+FULL_CONFIG: dict = {}
 
 
 class RecordingSimulator(Simulator):
@@ -48,7 +54,7 @@ class RecordingSimulator(Simulator):
         if result == "ok":
             if self._s_ix is None:
                 self._s_ix = {sid: i for i, sid in enumerate(self.city.streets)}
-            params = vehicle_params(vehicle)
+            params = vehicle_params(vehicle, list(self.config.driver_types))
             self.entries.append({
                 "t": self.time,
                 "streets": route_streets(self, route, street.id, {"streets": self._s_ix}),
@@ -64,14 +70,15 @@ class RecordingSimulator(Simulator):
 
 
 def recording_sim(city: str | Path, config: dict, seed: int = 1, start_hour: float = 7.5,
-                  static: bool = True) -> RecordingSimulator:
+                  static: bool = True, base: dict = STAGE2_CONFIG) -> RecordingSimulator:
     """An OSM city with EOD demand (as EnvSpec(demand="eod")), fixed-time
-    signals from the network, recording its entries."""
+    signals from the network, recording its entries. `config` goes over
+    `base` (STAGE2_CONFIG, or FULL_CONFIG for everything on)."""
     path = Path(city)
     path = path if path.is_absolute() else REPO_ROOT / path
     c = build_osm_city(path)
     demand, _ = apply_eod_demand(c, path, start_hour=start_hour, static=static)
-    return RecordingSimulator(c, SimulationConfig(**{**STAGE2_CONFIG, **config}), seed=seed,
+    return RecordingSimulator(c, SimulationConfig(**{**base, **config}), seed=seed,
                               randomize_signals=False, demand=demand)
 
 
@@ -89,6 +96,8 @@ def run_python(sim: Simulator, seconds: float) -> dict:
         "aborted": sim.aborted_trips,
         "box_conflicts": sim.box_conflicts,
         "overlap_corrections": sim.overlap_corrections,
+        "lane_changes": sim.lane_changes,
+        "lane_reroutes": sim.reroutes,
         "alive": len(sim.city.vehicles),
         "entered": len(getattr(sim, "entries", ())),
         "vehicle_steps": vsteps,
@@ -135,6 +144,8 @@ def replay(core, entries: list[dict], seconds: float, retry_s: float = 0.5,
         "aborted": core.aborted,
         "box_conflicts": core.box_conflicts,
         "overlap_corrections": core.overlap_corrections,
+        "lane_changes": core.lane_changes,
+        "lane_give_ups": core.lane_give_ups,
         "alive": core.n_vehicles,
         "entered": entered,
         "waiting": len(waiting) + len(pending) - k,

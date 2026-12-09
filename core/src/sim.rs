@@ -1,18 +1,23 @@
-//! The simulation step: port of Simulator.tick without spawning (stage 4)
-//! and without lane changes, motorcycles, kerb stops or distraction
-//! (stage 3). Vehicles come in through `inject` / `inject_route` and
-//! follow a fixed route (a list of dirs) to its end.
+//! The simulation step: port of Simulator.tick without spawning and route
+//! choice (stage 4). Vehicles come in through `inject` / `inject_route`
+//! and follow a fixed route (a list of dirs) to its end.
 //!
 //! Per tick, like Simulator.tick / _update_vehicles:
 //!   1. controllers step;
 //!   2. box occupancy (_box_occupancy): who is inside each intersection
 //!      box, clearing those whose rear left it;
-//!   3. every vehicle, in spawn order: leader, `decide` (signal, full
-//!      exit, right of way, lane), acceleration, integration, entering the
-//!      box, arriving; then the no-overlap safety net, lane by lane;
-//!   4. arrivals leave; vehicles past the end of their street move to the
-//!      next street of their route (_transfer_vehicle), in spawn order;
-//!   5. timeouts and vehicles off the map are removed (_despawn_vehicles).
+//!   3. lanes sorted by position (Simulator._lanes: filtering motorcycles
+//!      overtake inside a lane), then MOBIL lane changes (_change_lanes),
+//!      which leave merge requests for courteous drivers;
+//!   4. every vehicle, in spawn order: motorcycle filtering, leader, kerb
+//!      stop, courtesy gap, `decide` (signal, full exit, right of way,
+//!      lane), acceleration, distraction and start-up delay, integration,
+//!      entering the box, arriving; then the no-overlap safety net, lane by
+//!      lane, filtering motorcycles excluded;
+//!   5. arrivals leave; vehicles past the end of their street move to the
+//!      next street of their route (_transfer_vehicle), in spawn order, and
+//!      roll a kerb stop on it (_roll_kerb_stop);
+//!   6. timeouts and vehicles off the map are removed (_despawn_vehicles).
 //!
 //! Update order: spawn order, as Python (City.vehicles insertion order).
 //! It matters: a queue's leader that just crossed into the exit street is
@@ -48,6 +53,18 @@ pub const IMPATIENCE_S: f64 = 60.0;
 pub const IMPATIENCE_MIN: f64 = 0.6;
 /// _place_on_street: smallest gap to a vehicle ahead of the spot.
 const PLACE_MIN_GAP_M: f64 = 1.0;
+// lane changes (MOBIL), simulator.py
+pub const LC_SAFE_DECEL: f64 = 3.0;
+pub const LC_SAFE_DECEL_MANDATORY: f64 = 4.0;
+pub const LC_THRESHOLD: f64 = 0.3;
+pub const LC_NO_VOLUNTARY_M: f64 = 20.0;
+pub const LC_COOLDOWN_S: f64 = 3.0;
+pub const COURTESY_MAX_AGGRESSION: f64 = 0.8;
+pub const LANE_GIVE_UP_S: f64 = 15.0;
+/// Slower than this counts as queued (metrics.QUEUE_SPEED)
+pub const QUEUE_SPEED_MS: f64 = 1.5;
+/// Above this speed a stopped driver is moving again (distraction re-arms)
+pub const MOVING_AGAIN_MS: f64 = 2.0;
 
 pub struct Sim {
     pub net: Network,
@@ -59,9 +76,9 @@ pub struct Sim {
     pub time: f64,
     pub next_serial: u64,
     pub slot_of: HashMap<u64, u32>,
-    /// Stage 3 switch: let a vehicle enter a lane that doesn't allow its
-    /// next turn when no allowed one has room (Python does, then changes
-    /// lanes). Off in stage 2, which has no lane changes: it waits instead.
+    /// Let a vehicle enter a lane that doesn't allow its next turn when no
+    /// allowed one has room, and change lanes after (Python's behaviour, on
+    /// by default). Off: it waits at the end of the street instead.
     pub lane_fallback: bool,
     // counters
     pub exits: u64,    // vehicles without a route that reached the end of their street
@@ -71,6 +88,11 @@ pub struct Sim {
     pub box_conflicts: u64,
     pub overlap_corrections: u64,
     pub vehicle_steps: u64,
+    pub lane_changes: u64,
+    /// Vehicles that stayed LANE_GIVE_UP_S stuck at the line in a lane not
+    /// allowing their turn. Python re-plans them (_reroute_for_lane); here
+    /// that needs the router (stage 4): see View::reroute_for_lane.
+    pub lane_give_ups: u64,
     pub box_log: Option<Vec<(f64, u32, u32)>>, // (time, node, movement) on entering a box
     /// (serial, slot) of the vehicles in spawn order: the update order
     order: Vec<(u64, u32)>,
@@ -82,6 +104,10 @@ pub struct Sim {
     conflict_pairs_seen: HashSet<(u64, u64)>,
     to_transfer: Vec<u32>,
     gone: Vec<u32>,
+    /// per lane: vehicles that must merge into it and could not (courtesy)
+    merge: Vec<Vec<u32>>,
+    merge_lanes: Vec<u32>,
+    lc_snapshot: Vec<u32>,
 }
 
 /// What holds a vehicle at its stop line this tick (Simulator.Decision),
@@ -96,6 +122,7 @@ struct Dec {
     yellow_react_until: f64,
     yield_wait: f64,
     lane_stuck_s: f64,
+    gave_up: bool,
     stop_cause: StopCause,
 }
 
@@ -153,6 +180,55 @@ fn light_of(controllers: &[Controller], ctrl: i32, grant: u64) -> Option<Light> 
 #[inline]
 fn box_node(net: &Network, v: &Vehicle) -> i32 {
     if v.box_movement >= 0 { net.movements.node[v.box_movement as usize] as i32 } else { -1 }
+}
+
+/// The car-following inputs of a vehicle.
+#[inline]
+fn follower(v: &Vehicle) -> Follower {
+    Follower {
+        speed: v.speed,
+        max_acceleration: v.max_acceleration,
+        acceleration_usage: v.driver.acceleration_usage,
+        b: v.driver.comfortable_deceleration,
+        s0: v.driver.min_gap,
+        t: v.driver.time_headway,
+    }
+}
+
+/// Simulator._desired_speed
+#[inline]
+fn desired_speed(v: &Vehicle, vmax: f64) -> f64 {
+    (vmax * v.desired_speed_factor).min(v.max_speed)
+}
+
+#[inline]
+fn obstacle_of(a: &Vehicle, behind_pos: f64) -> Obstacle {
+    Obstacle { gap: a.pos - a.length - behind_pos, speed: a.speed, acc: a.acc }
+}
+
+/// Simulator._moto_filtering: a motorcycle that can filter does it while a
+/// slow car is close ahead, and keeps doing it while it still overlaps a
+/// car behind. `list` is its lane (front first), `k` its place in it.
+fn moto_filtering(pool: &[Vehicle], list: &[u32], k: usize, range: f64) -> bool {
+    let v = &pool[list[k] as usize];
+    for &a in list[..k].iter().rev() {
+        let a = &pool[a as usize];
+        if a.filters {
+            continue;
+        }
+        if a.pos - a.length - v.pos < range && a.speed < QUEUE_SPEED_MS {
+            return true;
+        }
+        break;
+    }
+    for &b in &list[k + 1..] {
+        let b = &pool[b as usize];
+        if b.filters {
+            continue;
+        }
+        return b.pos > v.pos - v.length - 1.0;
+    }
+    false
 }
 
 #[inline]
@@ -445,11 +521,22 @@ impl<'a> View<'a> {
         }
 
         // --- 3c. lane that doesn't allow the turn: stop at the line ---
-        let wrong_lane = mv >= 0
+        let mut wrong_lane = mv >= 0
             && !in_box_here
             && dtl > -0.1
             && net.lanes.turn_mask[lane] & (1 << net.movements.turn[mv as usize]) == 0;
-        let lane_stuck_s = if wrong_lane && v.speed < 0.5 && dtl < 5.0 { v.lane_stuck_s + dt } else { 0.0 };
+        let mut lane_stuck_s = 0.0;
+        let mut gave_up = false;
+        if wrong_lane && v.speed < 0.5 && dtl < 5.0 {
+            lane_stuck_s = v.lane_stuck_s + dt;
+            if lane_stuck_s > LANE_GIVE_UP_S {
+                gave_up = v.lane_stuck_s <= LANE_GIVE_UP_S;
+                if self.reroute_for_lane(i) {
+                    lane_stuck_s = 0.0;
+                    wrong_lane = false;
+                }
+            }
+        }
 
         let stop_cause = if must_light {
             StopCause::Light
@@ -472,8 +559,19 @@ impl<'a> View<'a> {
             yellow_react_until: react_until,
             yield_wait,
             lane_stuck_s,
+            gave_up,
             stop_cause,
         }
+    }
+
+    /// Simulator._reroute_for_lane: give up the turn the vehicle cannot get
+    /// into the lane for, take the best movement its lane allows and
+    /// re-plan from there. Needs the router (stage 4): until then it never
+    /// succeeds, and the vehicle keeps waiting at the line for a mandatory
+    /// lane change (its merge request makes courteous drivers open a gap).
+    /// Stage 4 hook: returns the new route tail to splice after `route[ri]`.
+    fn reroute_for_lane(&self, _i: usize) -> bool {
+        false
     }
 }
 
@@ -490,7 +588,7 @@ impl Sim {
             time,
             next_serial: 0,
             slot_of: HashMap::new(),
-            lane_fallback: false,
+            lane_fallback: true,
             exits: 0,
             arrivals: 0,
             aborted: 0,
@@ -498,6 +596,8 @@ impl Sim {
             box_conflicts: 0,
             overlap_corrections: 0,
             vehicle_steps: 0,
+            lane_changes: 0,
+            lane_give_ups: 0,
             box_log: None,
             order: Vec::new(),
             obstacles: Vec::with_capacity(8),
@@ -507,6 +607,9 @@ impl Sim {
             conflict_pairs_seen: HashSet::new(),
             to_transfer: Vec::new(),
             gone: Vec::new(),
+            merge: vec![Vec::new(); n],
+            merge_lanes: Vec::new(),
+            lc_snapshot: Vec::new(),
         }
     }
 
@@ -712,6 +815,18 @@ impl Sim {
             c.step(dt);
         }
         self.box_occupancy();
+        // Simulator._lanes: front first (ties: spawn order, as Python's
+        // stable sort over City.vehicles)
+        let pool = &self.pool.v;
+        for list in self.lanes.iter_mut() {
+            if list.len() > 1 {
+                list.sort_by(|&a, &b| {
+                    let (a, b) = (&pool[a as usize], &pool[b as usize]);
+                    b.pos.partial_cmp(&a.pos).unwrap_or(std::cmp::Ordering::Equal).then(a.serial.cmp(&b.serial))
+                });
+            }
+        }
+        self.change_lanes(dt);
         // each vehicle's place in its lane (leader = the one before it)
         for list in &self.lanes {
             for (k, &sl) in list.iter().enumerate() {
@@ -763,6 +878,157 @@ impl Sim {
         }
         self.slot_of.remove(&serial);
         self.pool.remove(s);
+    }
+
+    /// Simulator._change_lanes: MOBIL (Kesting, Treiber & Helbing 2007),
+    /// instantaneous. Mandatory when the lane doesn't allow the next turn
+    /// (one lane toward an allowed one as soon as the gap is safe; if not,
+    /// a merge request asks the target lane for courtesy). Voluntary to an
+    /// adjacent lane that also allows the turn, for an acceleration gain
+    /// net of the new follower's loss weighted by politeness.
+    fn change_lanes(&mut self, dt: f64) {
+        for &l in &self.merge_lanes {
+            self.merge[l as usize].clear();
+        }
+        self.merge_lanes.clear();
+        let mut snap = std::mem::take(&mut self.lc_snapshot);
+        for lane in 0..self.lanes.len() {
+            let dir = self.net.lanes.dir[lane] as usize;
+            let n = self.net.dirs.lanes[dir] as usize;
+            if n < 2 || self.lanes[lane].is_empty() {
+                continue;
+            }
+            let first = self.net.dirs.lane_first[dir] as usize;
+            let li = lane - first;
+            let l_len = self.net.dir_length(dir);
+            let stop_margin = self.net.stop_margin(lane, DEFAULT_STOP_MARGIN);
+            snap.clear();
+            snap.extend_from_slice(&self.lanes[lane]);
+            for &s in &snap {
+                let v = &mut self.pool.v[s as usize];
+                if v.lane_change_cooldown > 0.0 {
+                    v.lane_change_cooldown -= dt;
+                    continue;
+                }
+                if v.lane as usize != lane || v.box_movement >= 0 {
+                    continue; // already moved this tick, or inside the box
+                }
+                let dtl = l_len - v.pos - stop_margin;
+                if dtl < -0.1 {
+                    continue;
+                }
+                let turn = if v.next_movement >= 0 { self.net.movements.turn[v.next_movement as usize] as i32 } else { -1 };
+                let allowed = self.net.cands(dir, turn);
+                let mandatory = allowed & (1 << li) == 0;
+                let mut opts = [usize::MAX; 2];
+                if mandatory {
+                    // one lane toward the closest allowed one
+                    let target = (0..n).filter(|&x| allowed >> x & 1 == 1).min_by_key(|&x| x.abs_diff(li)).unwrap();
+                    opts[0] = if target > li { li + 1 } else { li - 1 };
+                } else if dtl < LC_NO_VOLUNTARY_M || allowed.count_ones() < 2 {
+                    continue;
+                } else {
+                    let mut k = 0;
+                    if li > 0 && allowed >> (li - 1) & 1 == 1 {
+                        opts[k] = li - 1;
+                        k += 1;
+                    }
+                    if li + 1 < n && allowed >> (li + 1) & 1 == 1 {
+                        opts[k] = li + 1;
+                    }
+                }
+                let mut changed = false;
+                for &o in &opts {
+                    if o == usize::MAX {
+                        break;
+                    }
+                    if self.try_lane_change(s, lane, first + o, mandatory) {
+                        changed = true;
+                        break;
+                    }
+                }
+                if mandatory && !changed {
+                    let t = first + opts[0];
+                    if self.merge[t].is_empty() {
+                        self.merge_lanes.push(t as u32);
+                    }
+                    self.merge[t].push(s);
+                }
+            }
+        }
+        self.lc_snapshot = snap;
+    }
+
+    /// Simulator._try_lane_change: move `s` from `lane` to `new_lane` if
+    /// the gaps and the new follower's braking allow it (and, voluntary,
+    /// if it pays off).
+    fn try_lane_change(&mut self, s: u32, lane: usize, new_lane: usize, mandatory: bool) -> bool {
+        let pool = &self.pool.v;
+        let v = &pool[s as usize];
+        let vmax = self.net.streets.vmax[self.net.lanes.street[lane] as usize];
+        let new_list = &self.lanes[new_lane];
+        // neighbours in the target lane (front → back)
+        let mut pos = 0;
+        while pos < new_list.len() && pool[new_list[pos] as usize].pos > v.pos {
+            pos += 1;
+        }
+        let leader = if pos > 0 { Some(&pool[new_list[pos - 1] as usize]) } else { None };
+        let follower_v = new_list.get(pos).map(|&f| &pool[f as usize]);
+        let gap_front = leader.map_or(1e9, |l| l.pos - l.length - v.pos);
+        let gap_back = follower_v.map_or(1e9, |f| v.pos - v.length - f.pos);
+        if gap_front < 1.0 || gap_back < 1.0 {
+            return false;
+        }
+        // safety criterion for the new follower
+        let mut a_f_new = 0.0;
+        if let Some(f) = follower_v {
+            a_f_new = acc_acceleration(
+                &follower(f),
+                desired_speed(f, vmax),
+                &[Obstacle { gap: gap_back, speed: v.speed, acc: v.acc }],
+            );
+            let safe = if mandatory { LC_SAFE_DECEL_MANDATORY } else { LC_SAFE_DECEL };
+            if a_f_new < -safe {
+                return false;
+            }
+        }
+        if !mandatory {
+            // incentive criterion
+            let v0 = desired_speed(v, vmax);
+            let old_list = &self.lanes[lane];
+            let idx = old_list.iter().position(|&o| o == s).unwrap();
+            let fv = follower(v);
+            let a_old = match idx {
+                0 => acc_acceleration(&fv, v0, &[]),
+                _ => acc_acceleration(&fv, v0, &[obstacle_of(&pool[old_list[idx - 1] as usize], v.pos)]),
+            };
+            let a_new = match leader {
+                None => acc_acceleration(&fv, v0, &[]),
+                Some(l) => acc_acceleration(&fv, v0, &[Obstacle { gap: gap_front, speed: l.speed, acc: l.acc }]),
+            };
+            let mut disadvantage = 0.0;
+            if let Some(f) = follower_v {
+                let obs: &[Obstacle] = &match leader {
+                    None => vec![],
+                    Some(l) => vec![obstacle_of(l, f.pos)],
+                };
+                disadvantage = acc_acceleration(&follower(f), desired_speed(f, vmax), obs) - a_f_new;
+            }
+            let politeness = 0.5 * (1.0 - v.driver.aggression);
+            if a_new - a_old - politeness * disadvantage < LC_THRESHOLD {
+                return false;
+            }
+        }
+        if let Some(k) = self.lanes[lane].iter().position(|&o| o == s) {
+            self.lanes[lane].remove(k);
+        }
+        self.lanes[new_lane].insert(pos, s);
+        let v = &mut self.pool.v[s as usize];
+        v.lane = new_lane as u32;
+        v.lane_change_cooldown = LC_COOLDOWN_S;
+        v.lane_changes += 1;
+        self.lane_changes += 1;
+        true
     }
 
     /// RightOfWay._box_occupancy, plus its validation counter.
@@ -824,7 +1090,7 @@ impl Sim {
     fn update_vehicle(&mut self, i: usize, dt: f64) {
         let Sim {
             net, controllers, pool, lanes, rng, time, occ, obstacles, to_transfer, gone, in_box,
-            box_log, vehicle_steps, ..
+            box_log, vehicle_steps, merge, lane_give_ups, ..
         } = self;
         let net: &Network = net;
         let lanes: &Vec<Vec<u32>> = lanes;
@@ -841,19 +1107,73 @@ impl Sim {
         let target = net.dirs.exit_node[net.lanes.dir[lane] as usize];
         let stop_margin = net.stop_margin(lane, DEFAULT_STOP_MARGIN);
         let vmax = net.streets.vmax[street];
+        let dir = net.lanes.dir[lane] as usize;
+        let beh = &net.behaviour;
         let list = &lanes[lane];
         {
             let dist_to_end = l_len - pool.v[i].pos;
             let dtl = dist_to_end - stop_margin;
-            // --- 1. leader in the same lane (its state as of now) ---
+            let me_pos = pool.v[i].pos;
+            let s0 = pool.v[i].driver.min_gap;
             obstacles.clear();
-            if k > 0 {
-                let a = &pool.v[list[k - 1] as usize];
-                obstacles.push(Obstacle { gap: a.pos - a.length - pool.v[i].pos, speed: a.speed, acc: a.acc });
+            // --- motorcycles filtering between the lanes ---
+            let filtering = pool.v[i].filters && moto_filtering(&pool.v, list, k, beh.moto_filter_range);
+            pool.v[i].filtering = filtering;
+            // --- 1. leader in the same lane (its state as of now). A
+            //     filtering motorcycle rides between the lanes: nobody
+            //     follows it, and it does not follow the queue it passes.
+            let mut j = k;
+            while j > 0 {
+                j -= 1;
+                let a = &pool.v[list[j] as usize];
+                if a.filtering && !filtering {
+                    continue;
+                }
+                if filtering && !a.filters && a.speed < QUEUE_SPEED_MS {
+                    continue;
+                }
+                obstacles.push(obstacle_of(a, me_pos));
+                break;
+            }
+            // --- kerb-lane stop (colectivo, delivery, parking) ahead ---
+            {
+                let v = &mut pool.v[i];
+                if !v.stop_at.is_nan() {
+                    if v.stop_until.is_nan() {
+                        let left = v.stop_at - v.pos;
+                        if left < -0.5 || net.lanes.index[lane] + 1 != net.dirs.lanes[dir] {
+                            v.stop_at = f64::NAN; // overshot it, or left the kerb lane
+                        } else {
+                            if left <= 0.5 && v.speed < 0.1 {
+                                v.stop_until = time + v.stop_duration;
+                            }
+                            obstacles.push(Obstacle { gap: left.max(0.0) + s0, speed: 0.0, acc: 0.0 });
+                        }
+                    } else if time < v.stop_until {
+                        obstacles.push(Obstacle { gap: s0, speed: 0.0, acc: 0.0 });
+                    } else {
+                        v.stop_at = f64::NAN;
+                        v.stop_until = f64::NAN;
+                    }
+                }
+            }
+            // --- courtesy: let in a vehicle that must merge into our lane,
+            //     if it is already ahead of us ---
+            if pool.v[i].driver.aggression < COURTESY_MAX_AGGRESSION {
+                for &r in &merge[lane] {
+                    let r = &pool.v[r as usize];
+                    let gap = r.pos - r.length - me_pos;
+                    if 0.5 < gap && gap < 40.0 {
+                        obstacles.push(Obstacle { gap, speed: r.speed, acc: r.acc });
+                    }
+                }
             }
             // --- 2–3. signal, full exit, right of way, lane ---
             let dec = View { net, controllers, pool: &pool.v, lanes, occ, time }
                 .decide(rng, i, lane, target, dist_to_end, dtl, dt);
+            if dec.gave_up {
+                *lane_give_ups += 1;
+            }
 
             let v = &mut pool.v[i];
             v.yellow = dec.yellow;
@@ -861,9 +1181,11 @@ impl Sim {
             v.yield_wait = dec.yield_wait;
             v.lane_stuck_s = dec.lane_stuck_s;
             v.stop_cause = dec.stop_cause;
-            let s0 = v.driver.min_gap;
             let b = v.driver.comfortable_deceleration;
-            let v0 = (vmax * v.desired_speed_factor).min(v.max_speed);
+            let mut v0 = desired_speed(v, vmax);
+            if filtering {
+                v0 = v0.min(beh.moto_filter_speed);
+            }
             if let Some(f) = dec.follow {
                 obstacles.push(f);
             }
@@ -877,15 +1199,7 @@ impl Sim {
             let dest_pos = if last && !v.dest_pos.is_nan() { Some(v.dest_pos) } else { None };
 
             // --- acceleration ---
-            let f = Follower {
-                speed: v.speed,
-                max_acceleration: v.max_acceleration,
-                acceleration_usage: v.driver.acceleration_usage,
-                b,
-                s0,
-                t: v.driver.time_headway,
-            };
-            let mut acc = acc_acceleration(&f, v0, obstacles);
+            let mut acc = acc_acceleration(&follower(v), v0, obstacles);
             // slow down to take the corner at turn speed (never below 3 m/s)
             let mv = v.next_movement;
             if mv >= 0 && v.speed > 3.0 && dist_to_end > 0.1 {
@@ -917,14 +1231,25 @@ impl Sim {
             }
             acc = acc.max(-v.max_decel);
 
-            // start-up lost time (distraction: stage 3)
+            // start-up lost time: a stopped driver reacts late when the way clears
             if v.speed < 0.1 {
                 if acc <= 0.0 {
-                    v.startup_timer = v.driver.startup_delay + v.distract_extra;
+                    // stopped at a red light: maybe looking at the phone
+                    if dec.light && !v.distract_rolled {
+                        v.distract_rolled = true;
+                        if rng.random() < net.distraction_prob {
+                            let (med, sig) = beh.distraction_delay;
+                            v.distract_extra = med * rng.lognormal(0.0, sig);
+                        }
+                    }
+                    v.startup_timer = v.driver.startup_delay + v.distract_extra; // arm while blocked
                 } else if v.startup_timer > 0.0 {
                     v.startup_timer -= dt;
                     acc = 0.0;
                 }
+            } else if v.distract_rolled && v.speed > MOVING_AGAIN_MS {
+                v.distract_rolled = false;
+                v.distract_extra = 0.0;
             }
 
             // --- integrate (ballistic, never reversing) ---
@@ -976,7 +1301,8 @@ impl Sim {
             let mut ahead: Option<usize> = None;
             for &s in list {
                 let s = s as usize;
-                if pool[s].gone {
+                // arrived this tick; filtering motorcycles overlap cars
+                if pool[s].gone || pool[s].filtering {
                     continue;
                 }
                 if let Some(a) = ahead {
@@ -1063,6 +1389,33 @@ impl Sim {
         v.street_entered_at = self.time;
         set_nav(net, v);
         self.insert_in_lane(s, lane);
+        self.roll_kerb_stop(s);
+    }
+
+    /// Simulator._roll_kerb_stop: will `s` stop somewhere along the street
+    /// it just entered (colectivo, delivery, parking)? Only in the kerb
+    /// lane, where stopping blocks the lane but not the others.
+    fn roll_kerb_stop(&mut self, s: u32) {
+        let net = &self.net;
+        let b = &net.behaviour;
+        let v = &mut self.pool.v[s as usize];
+        v.stop_at = f64::NAN;
+        v.stop_until = f64::NAN;
+        let lane = v.lane as usize;
+        let l_len = net.lane_length(lane);
+        if l_len < b.stop_min_street_m || net.lanes.index[lane] + 1 != net.dirs.lanes[net.lanes.dir[lane] as usize] {
+            return;
+        }
+        let r = self.rng.random();
+        let (med, sig) = if v.stopper && r < b.stopper_prob {
+            b.stopper_duration
+        } else if r > 1.0 - b.friction_prob {
+            b.friction_duration
+        } else {
+            return;
+        };
+        v.stop_at = l_len * self.rng.uniform(0.3, 0.8);
+        v.stop_duration = med * self.rng.lognormal(0.0, sig);
     }
 
     /// Simulator._despawn_vehicles: trips far over their ideal time, and
@@ -1095,13 +1448,21 @@ impl Sim {
         }
     }
 
-    /// Smallest bumper-to-bumper gap in any lane (inf if none).
+    /// Smallest bumper-to-bumper gap in any lane (inf if none), between
+    /// vehicles not filtering (a filtering motorcycle rides between lanes).
     pub fn min_gap(&self) -> f64 {
         let mut m = f64::INFINITY;
         for list in &self.lanes {
-            for w in list.windows(2) {
-                let (a, b) = (&self.pool.v[w[0] as usize], &self.pool.v[w[1] as usize]);
-                m = m.min(a.pos - a.length - b.pos);
+            let mut ahead: Option<&Vehicle> = None;
+            for &s in list {
+                let b = &self.pool.v[s as usize];
+                if b.filtering {
+                    continue;
+                }
+                if let Some(a) = ahead {
+                    m = m.min(a.pos - a.length - b.pos);
+                }
+                ahead = Some(b);
             }
         }
         m

@@ -43,6 +43,34 @@ getter!(u8s, u8);
 getter!(bools, bool);
 getter!(strings, String);
 
+fn pair(d: &Bound<'_, PyDict>, key: &str) -> PyResult<(f64, f64)> {
+    let v = f64s(d, key)?;
+    if v.len() != 2 {
+        return Err(PyValueError::new_err(format!("{key}: expected (median, sigma)")));
+    }
+    Ok((v[0], v[1]))
+}
+
+fn parse_behaviour(cfg: &Bound<'_, PyDict>) -> PyResult<Behaviour> {
+    let x = |k: &str| -> PyResult<f64> { item(cfg, k)?.extract() };
+    let stopper_share = f64s(cfg, "stopper_share")?;
+    if stopper_share.len() != 5 {
+        return Err(PyValueError::new_err("stopper_share: one per vehicle class"));
+    }
+    Ok(Behaviour {
+        distraction_delay: pair(cfg, "distraction_delay_s")?,
+        stopper_share,
+        stopper_prob: x("stopper_prob_per_street")?,
+        stopper_duration: pair(cfg, "stopper_duration_s")?,
+        friction_prob: x("friction_prob_per_street")?,
+        friction_duration: pair(cfg, "friction_duration_s")?,
+        stop_min_street_m: x("stop_min_street_m")?,
+        moto_filter_share: x("moto_filter_share")?,
+        moto_filter_speed: x("moto_filter_speed_ms")?,
+        moto_filter_range: x("moto_filter_range_m")?,
+    })
+}
+
 fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f64)> {
     let n = group(e, "nodes")?;
     let nodes = Nodes {
@@ -184,6 +212,7 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
         dt: item(&cfg, "dt")?.extract()?,
         weather_mu: item(&cfg, "weather_mu")?.extract()?,
         distraction_prob: item(&cfg, "distraction_prob")?.extract()?,
+        behaviour: parse_behaviour(&cfg)?,
         ..Default::default()
     };
     net.check().map_err(PyValueError::new_err)?;
@@ -333,6 +362,14 @@ impl Core {
         d.set_item("yield_wait", v.yield_wait)?;
         d.set_item("time_alive", v.time_alive)?;
         d.set_item("dest_pos", v.dest_pos)?;
+        d.set_item("filters", v.filters)?;
+        d.set_item("filtering", v.filtering)?;
+        d.set_item("stopper", v.stopper)?;
+        d.set_item("stop_at", v.stop_at)?;
+        d.set_item("lane_changes", v.lane_changes)?;
+        d.set_item("driver_type", v.driver.driver_type)?;
+        d.set_item("min_gap", v.driver.min_gap)?;
+        d.set_item("time_headway", v.driver.time_headway)?;
         Ok(Some(d))
     }
 
@@ -341,6 +378,7 @@ impl Core {
         let (mut serial, mut lane, mut pos, mut speed, mut acc, mut length) =
             (vec![], vec![], vec![], vec![], vec![], vec![]);
         let (mut next_mv, mut box_mv, mut cause) = (vec![], vec![], vec![]);
+        let (mut filtering, mut vclass, mut stopped_kerb) = (vec![], vec![], vec![]);
         for (l, list) in self.sim.lanes.iter().enumerate() {
             for &s in list {
                 let v = &self.sim.pool.v[s as usize];
@@ -353,12 +391,18 @@ impl Core {
                 next_mv.push(v.next_movement);
                 box_mv.push(v.box_movement);
                 cause.push(v.stop_cause as u8);
+                filtering.push(v.filtering);
+                vclass.push(v.vclass);
+                stopped_kerb.push(!v.stop_until.is_nan() && self.sim.time < v.stop_until);
             }
         }
         let d = PyDict::new(py);
         d.set_item("next_movement", next_mv)?;
         d.set_item("box_movement", box_mv)?;
         d.set_item("stop_cause", cause)?;
+        d.set_item("filtering", filtering)?;
+        d.set_item("vclass", vclass)?;
+        d.set_item("kerb_stopped", stopped_kerb)?;
         d.set_item("serial", serial)?;
         d.set_item("lane", lane)?;
         d.set_item("pos", pos)?;
@@ -434,8 +478,9 @@ impl Core {
     fn box_conflicts(&self) -> u64 {
         self.sim.box_conflicts
     }
-    /// Stage 3: enter a lane that doesn't allow the next turn when no
-    /// allowed one has room (off: wait at the end of the street instead).
+    /// Enter a lane that doesn't allow the next turn when no allowed one
+    /// has room, then change lanes, like Python (default on; off: wait at
+    /// the end of the street instead).
     #[getter]
     fn get_lane_fallback(&self) -> bool {
         self.sim.lane_fallback
@@ -451,6 +496,16 @@ impl Core {
     #[getter]
     fn vehicle_steps(&self) -> u64 {
         self.sim.vehicle_steps
+    }
+    #[getter]
+    fn lane_changes(&self) -> u64 {
+        self.sim.lane_changes
+    }
+    /// Vehicles stuck LANE_GIVE_UP_S in a lane not allowing their turn
+    /// (Python re-plans them; the router comes in stage 4).
+    #[getter]
+    fn lane_give_ups(&self) -> u64 {
+        self.sim.lane_give_ups
     }
 }
 
@@ -497,6 +552,9 @@ impl Core {
                     "gap_acceptance" => d.gap_acceptance = x,
                     "aggression" => d.aggression = x,
                     "attention" => d.attention = x,
+                    "driver_type" => d.driver_type = x as u8,
+                    "stopper" => v.stopper = x != 0.0,
+                    "filters" => v.filters = x != 0.0,
                     _ => return Err(PyKeyError::new_err(format!("unknown vehicle param {key}"))),
                 }
             }

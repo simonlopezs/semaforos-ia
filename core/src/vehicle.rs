@@ -182,6 +182,8 @@ pub struct Vehicle {
     pub stopper: bool,
     pub stop_at: f64,     // NaN = none
     pub stop_until: f64,  // NaN = none
+    pub stop_duration: f64,
+    pub lane_changes: u32,
     pub distract_rolled: bool,
     pub distract_extra: f64,
     // --- measures ---
@@ -238,6 +240,8 @@ impl Vehicle {
             stopper: false,
             stop_at: f64::NAN,
             stop_until: f64::NAN,
+            stop_duration: 0.0,
+            lane_changes: 0,
             distract_rolled: false,
             distract_extra: 0.0,
             time_alive: 0.0,
@@ -273,6 +277,12 @@ impl Vehicle {
             v.mass *= length / cls.length[c];
             v.length = length;
             v.subclass = k as u8;
+        }
+        // population.sample_vehicle: makes kerb stops; filters between lanes
+        let b = &net.behaviour;
+        v.stopper = rng.random() < b.stopper_share.get(c).copied().unwrap_or(0.0);
+        if vclass == VCLASS_MOTORCYCLE {
+            v.filters = rng.random() < b.moto_filter_share;
         }
         v.desired_speed_factor =
             if rng.random() < v.driver.speed_compliance { 1.0 } else { v.driver.speed_excess_factor };

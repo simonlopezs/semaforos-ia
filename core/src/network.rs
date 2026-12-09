@@ -180,6 +180,43 @@ pub struct Network {
     pub dt: f64,
     pub weather_mu: f64,
     pub distraction_prob: f64,
+    pub behaviour: Behaviour,
+}
+
+/// Stage 3 knobs from SimulationConfig (fast_export config group): kerb
+/// stops, distraction and filtering motorcycles.
+#[derive(Debug, Clone)]
+pub struct Behaviour {
+    /// distraction_delay_s: lognormal (median s, sigma)
+    pub distraction_delay: (f64, f64),
+    /// stopper_share per vehicle class (motorcycle, car, van, bus, truck)
+    pub stopper_share: Vec<f64>,
+    pub stopper_prob: f64,
+    pub stopper_duration: (f64, f64),
+    pub friction_prob: f64,
+    pub friction_duration: (f64, f64),
+    pub stop_min_street_m: f64,
+    pub moto_filter_share: f64,
+    pub moto_filter_speed: f64,
+    pub moto_filter_range: f64,
+}
+
+impl Default for Behaviour {
+    /// SimulationConfig's defaults.
+    fn default() -> Self {
+        Behaviour {
+            distraction_delay: (2.5, 0.5),
+            stopper_share: vec![0.0, 0.05, 0.2, 0.5, 0.05],
+            stopper_prob: 0.3,
+            stopper_duration: (20.0, 0.6),
+            friction_prob: 0.01,
+            friction_duration: (30.0, 0.7),
+            stop_min_street_m: 40.0,
+            moto_filter_share: 0.6,
+            moto_filter_speed: 4.0,
+            moto_filter_range: 25.0,
+        }
+    }
 }
 
 impl Network {

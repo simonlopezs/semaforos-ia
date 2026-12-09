@@ -35,6 +35,7 @@ Nothing here changes the simulator: it only reads it.
 """
 from __future__ import annotations
 
+from src.simulation.config import DEFAULT_DRIVER_TYPES
 from src.simulation.enums import VehicleType
 from src.simulation.models.signal_controller import ControlMode, Interval
 from src.simulation.models.vehicle import VEHICLE_SPECS, Vehicle
@@ -399,11 +400,18 @@ def route_streets(sim: Simulator, route, street_id: str, ids: dict | None = None
     return out
 
 
-def vehicle_params(v: Vehicle) -> dict:
+def vehicle_params(v: Vehicle, driver_types: list[str] | None = None) -> dict:
     """Everything the Rust core needs to reproduce a Python vehicle and its
-    driver (for `Core.inject(..., params=...)`)."""
+    driver (for `Core.inject(..., params=...)`): body, driver parameters,
+    and what population.sample_vehicle drew (kerb stopper, filtering
+    motorcycle, driver type: index in `driver_types`, the export's
+    driver_types.name, default config order if None)."""
     d = v.driver
+    names = driver_types if driver_types is not None else list(DEFAULT_DRIVER_TYPES)
     return {
+        "stopper": float(v.stopper),
+        "filters": float(v.filters),
+        "driver_type": float(names.index(d.driver_type) if d.driver_type in names else 0),
         "vclass": VTYPE_CODE.get(v.vehicle_type, 1),
         "length": v.length,
         "max_speed": v.max_speed,
