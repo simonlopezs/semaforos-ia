@@ -83,3 +83,13 @@ def test_eod_simulation_is_deterministic():
         sim.step(20)
         runs.append((len(sim.city.vehicles), sim.metrics.window()["total_delay_s"]))
     assert runs[0] == runs[1]
+
+
+def test_static_demand_stays_at_the_peak_hour():
+    from src.simulation.cities.osm_city import build_osm_city
+    from src.simulation.eod_demand import apply_eod_demand
+    path = "data/cities/la-serena-aguirre-ruta5.json"
+    demand, info = apply_eod_demand(build_osm_city(path), path, static=True)
+    assert info["static_hour"] == demand.peak_hour() + 0.5
+    assert demand.total_rate_h(0) == demand.total_rate_h(5400)
+    assert round(demand.total_rate_h(0)) == info["veh_h_peak"]

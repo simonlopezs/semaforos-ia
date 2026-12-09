@@ -51,6 +51,9 @@ class DemandModel:
     # hour 0–23 → origin spawn id → {despawn id: veh/h}. When set, it gives
     # both the rates and the destinations, and `profile` is not used.
     od_by_hour: dict[int, dict[str, dict[str, float]]] = field(default_factory=dict)
+    # Static scenario: the clock stays at this hour (e.g. the peak), so the
+    # demand does not change during the run. None = the clock runs.
+    frozen_hour: float | None = None
 
     def __post_init__(self) -> None:
         self._row_rate = {h: {sid: sum(row.values()) for sid, row in rows.items()}
@@ -76,7 +79,15 @@ class DemandModel:
     # ------------------------------------------------------------------
 
     def hour_at(self, t_s: float) -> float:
+        if self.frozen_hour is not None:
+            return self.frozen_hour % 24.0
         return (self.start_hour + t_s / 3600.0) % 24.0
+
+    def peak_hour(self) -> int | None:
+        """Hour of the hourly table with the most trips (None without one)."""
+        if not self._row_rate:
+            return None
+        return max(sorted(self._row_rate), key=lambda h: sum(self._row_rate[h].values()))
 
     def multiplier(self, t_s: float) -> float:
         """Time-of-day multiplier at simulated second `t_s`."""
