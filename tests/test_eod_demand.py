@@ -69,3 +69,17 @@ def test_heavy_share_follows_concession_range():
     mix = intercity_mix(2)
     assert abs(sum(mix.values()) - 1.0) < 1e-9
     assert abs(mix["truck"] + mix["bus"] - heavy_share(2)) < 1e-9
+
+
+def test_eod_simulation_is_deterministic():
+    """Same seed, same numbers: nothing may depend on the random UUIDs."""
+    from src.simulation.parallel import EnvSpec, build_sim
+    spec = EnvSpec(seed=3, city="data/cities/la-serena-aguirre-ruta5.json", demand="eod",
+                   start_hour=7.5, randomize_signals=False,
+                   config={"traffic_level": 1.0, "max_vehicles": 3000})
+    runs = []
+    for _ in range(2):
+        sim = build_sim(spec)
+        sim.step(20)
+        runs.append((len(sim.city.vehicles), sim.metrics.window()["total_delay_s"]))
+    assert runs[0] == runs[1]

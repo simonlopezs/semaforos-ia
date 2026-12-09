@@ -233,7 +233,10 @@ def apply_eod_demand(
     weights_veh = dict(URBAN_MIX)
     points: dict[int, list[tuple[str, str]]] = {}   # zone → [(spawn id, despawn id)]
     for zid, sts in sorted(by_zone.items()):
-        sts = sorted(sts, key=lambda st: st.id)
+        # By geometry, not by id: ids are random UUIDs that differ between
+        # processes, and the draw below must be the same in all of them.
+        sts = sorted(sts, key=lambda st: (round(st.nodes[0].x, 3), round(st.nodes[0].y, 3),
+                                          round(st.nodes[-1].x, 3), round(st.nodes[-1].y, 3)))
         k = min(points_per_zone, len(sts))
         chosen = []
         pool = list(sts)
