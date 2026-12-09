@@ -9,6 +9,41 @@ implementado todavía, salvo donde dice «Hoy».
 
 ---
 
+## Principio general. Todo parámetro de conductor o vehículo es una distribución
+
+Ningún parámetro de comportamiento (ruta, distancias, reacción, impulsividad)
+ni de tamaño es un número fijo: cada vehículo saca sus valores de una
+función de probabilidad al entrar a la simulación. Así se «perilla» la
+población, no un conductor promedio.
+
+1. **Tipos de conductor como mezcla.** La población es una mezcla de tipos
+   (p. ej. normal, impulsivo, cauteloso, distraído) con su proporción como
+   perilla. Cada tipo define la distribución de cada parámetro (media y
+   dispersión).
+2. **Parámetros correlacionados.** Un impulsivo deja menos distancia,
+   reacciona más rápido y se pasa más amarillas: dentro de un tipo, los
+   parámetros se sacan juntos (correlacionados), no por separado. Así no
+   aparecen combinaciones absurdas, como un conductor pegadísimo y lentísimo.
+3. **Rasgo frente a estado.** Algunas cosas son del conductor y no cambian
+   en el viaje (impulsividad, distancia que deja, uso de navegador). Otras
+   son momentáneas: el celular no distrae todo el viaje, sino a ratos. Para
+   esas, la perilla es la probabilidad de estar distraído en un momento dado
+   (p. ej. al detenerse en rojo) y cuánto dura.
+4. **Reproducible.** Misma semilla, misma población; otra semilla, otra
+   muestra de la misma distribución. Los resultados se dan como media ±
+   dispersión sobre varias semillas.
+5. **Se calibra con lo observable.** Las distribuciones no se miden
+   directamente; se ajustan hasta que la simulación reproduzca lo que sí se
+   mide en video y conteos: autos por cuadra en un taco, tiempo perdido al
+   inicio del verde, vehículos por segundo de verde, velocidades.
+
+**Hoy:** existe una «impulsividad» por conductor (0–1) con cinco perfiles
+(cauteloso a temerario) de la que se derivan todos los demás parámetros con
+fórmulas fijas y algo de ruido. Es una sola perilla acoplada; no hay estados
+momentáneos ni proporciones de tipos configurables.
+
+---
+
 ## Supuesto 1. Cada vehículo tiene un destino y decide su ruta en cada cruce
 
 - Un destino por vehículo. Un viaje con paradas son viajes encadenados
@@ -131,3 +166,28 @@ alcanza a frenar.
 **Datos para calibrar (video):** tiempo perdido al inicio del verde (segundos
 hasta que pasa el primer vehículo) e intervalo entre vehículos al descargar
 la cola (la norma ronda 2 s por vehículo).
+
+---
+
+# Iteración 1: qué entra y qué no
+
+Primera iteración lo más simple posible, solo con las variables que más
+pesan. Lo descartado queda anotado para iteraciones siguientes.
+
+| # | consideración | decisión iteración 1 |
+|---|---|---|
+| 1 | Variación de la demanda en el tiempo | **Escenario estático de máxima congestión**: demanda constante al nivel de la punta más crítica (punta mañana laboral). Sin variación dentro del episodio. Día completo, valle y temporada: iteraciones siguientes. |
+| 2 | Peatones | **Descartado.** Sin peatones ni verde peatonal mínimo. Riesgo anotado: el control puede aprender verdes cortos que en la calle no son legales; se revisa antes de llevarlo a terreno. |
+| 3 | Transporte público | **Detenciones aleatorias.** Una fracción de los vehículos (colectivos, buses) se detiene en la pista derecha con cierta probabilidad por cuadra y durante un tiempo aleatorio. Perillas: fracción de vehículos que se detienen, probabilidad por cuadra, distribución de la duración. Sin rutas ni paradas reales. |
+| 4 | Fricción lateral (estacionar, doble fila, carga) | **Mismo mecanismo que el punto 3**: detenciones aleatorias en la pista derecha, con su propia frecuencia y duración por tipo de calle. |
+| 5 | Capacidad real por movimiento | **Emergente y calibrada**: sale del comportamiento de los conductores (supuestos 2b y 3); sus perillas se ajustan hasta reproducir valores de referencia (~1.800–2.000 veh/h por pista recta, menos en virajes). Sin pendiente. Lluvia descartada también en iteraciones siguientes: en La Serena casi no llueve. |
+| 6 | Incidentes (choques, obras, semáforo apagado) | **Descartado.** Las detenciones de los puntos 3 y 4 ya meten algo de perturbación; los incidentes grandes entran cuando se pruebe la robustez. |
+| 7 | Cruces sin semáforo y rotondas | **Como están hoy**: simulados con sus reglas de preferencia (ceda el paso, pare, rotonda); forman parte del tráfico pero no son controlables. |
+| 8 | Qué puede ver el sistema (sensores) | **Información perfecta**: el control conoce todo lo que sabe la simulación (posición, velocidad, ruta y destino de cada vehículo). Sirve para medir el techo de lo alcanzable; para llevarlo a la calle habrá que restringirlo a sensores reales (cámaras, espiras, GPS) en una iteración siguiente. |
+| 9 | Qué puede hacer el control (acciones) | **Elegir la etapa en verde cada pocos segundos (~5 s)** en cada cruce. El controlador sigue imponiendo amarillo, todo rojo y verdes mínimo y máximo, así que ninguna acción produce una señal insegura. |
+| 10 | Qué se optimiza (objetivo) | **Travel Time Index (TTI) de la red**: Σ tiempo real ÷ Σ tiempo óptimo de todos los viajes (cociente de totales, real ÷ óptimo, 1,0 = ideal). Tiempo óptimo = ruta más rápida sin otros autos. El reloj parte cuando el auto quiere salir (incluye la espera para entrar) y los viajes no terminados cuentan con su tiempo hasta el final. Para entrenar se premia en cada paso la demora acumulada (real − ideal), cuya suma es el mismo objetivo. El PTI (percentil 95 de real ÷ óptimo) solo se reporta, para vigilar los viajes pésimos. |
+| 11 | Borde del mapa / zona simulada | **Recorte Aguirre / Ruta 5** (2×2 km, 44 grupos de semáforos, demanda EOD con matriz de cordón). Cómo cuenta la espera para entrar se define con el objetivo (punto 10). |
+| 12 | Escala y horizonte de las decisiones | **Jerárquico, dos niveles**: un nivel de red, cada pocos minutos, ve toda la zona y fija metas o prioridades por corredor; un nivel de cruce, cada ~5 s, decide las fases de cada semáforo respetando esas metas. Los dos persiguen el TTI de la red. |
+| 13 | Robustez frente a los parámetros | **Variar parámetros por episodio**: en cada episodio se vuelven a sortear las perillas de la población (fracción de distraídos, distancias, % de motos, demanda ±10–20 %) dentro de rangos razonables, para que la red no dependa de una sola calibración. |
+| 14 | Explicabilidad y respaldo | **Solo límites duros** del controlador (amarillo, todo rojo, verdes mínimo y máximo). La explicabilidad y la vuelta al plan fijo se diseñan cuando haya una red que funcione. |
+| 15 | Cómputo | **Acelerar el simulador primero**: perfilar y optimizar (PyPy, partes críticas compiladas) con meta de 30–50× tiempo real antes de entrenar. |
