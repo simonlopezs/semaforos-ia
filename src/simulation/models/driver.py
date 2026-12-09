@@ -115,6 +115,13 @@ class Driver:
 
     profile: DriverProfile = DriverProfile.NORMAL
 
+    # Drawn per driver by population.py (None = derived from impulsivity)
+    driver_type: str = ""
+    stopped_gap_m: float | None = None      # gap kept when stopped in a queue
+    headway_s: float | None = None          # time gap while moving
+    startup_s: float | None = None          # delay before moving off
+    yellow_reaction_s: float | None = None  # delay before braking on yellow
+
     # --- Factory methods ---
 
     @classmethod
@@ -200,11 +207,15 @@ class Driver:
     @property
     def time_headway(self) -> float:
         """T (s): desired time gap to the vehicle ahead."""
+        if self.headway_s is not None:
+            return self.headway_s
         return max(0.6, min(2.5, 1.2 * self.following_distance_factor))
 
     @property
     def min_gap(self) -> float:
         """s0 (m): bumper-to-bumper gap kept when stopped in a queue."""
+        if self.stopped_gap_m is not None:
+            return self.stopped_gap_m
         return 1.0 + self.following_distance_factor
 
     @property
@@ -224,6 +235,8 @@ class Driver:
         clears. Shorter than `reaction_time` (a surprise-braking value): the
         driver is already watching the vehicle ahead. Typical ~0.5–1.2 s.
         """
+        if self.startup_s is not None:
+            return self.startup_s
         return max(0.3, min(1.5, 0.45 * self.reaction_time * (1.5 - 0.5 * self.attention)))
 
     def critical_gap(self, turn: str) -> float:

@@ -201,3 +201,39 @@ pesan. Lo descartado queda anotado para iteraciones siguientes.
 | 13 | Robustez frente a los parámetros | **Variar parámetros por episodio**: en cada episodio se vuelven a sortear las perillas de la población (fracción de distraídos, distancias, % de motos, demanda ±10–20 %) dentro de rangos razonables, para que la red no dependa de una sola calibración. |
 | 14 | Explicabilidad y respaldo | **Solo límites duros** del controlador (amarillo, todo rojo, verdes mínimo y máximo). La explicabilidad y la vuelta al plan fijo se diseñan cuando haya una red que funcione. |
 | 15 | Cómputo | **Acelerar el simulador primero**: perfilar y optimizar (PyPy, partes críticas compiladas) con meta de 30–50× tiempo real antes de entrenar. |
+
+## Definiciones para implementar (09-12-2026)
+
+- **Vehículos (supuesto 2): subclases explícitas.** Moto, citycar (~3,7 m),
+  sedán (~4,5 m), camioneta/SUV (~5,2 m), furgón, bus, camión rígido
+  (8–12 m) y semirremolque (16–18,5 m). Proporciones como perillas; largo
+  con distribución normal dentro de cada subclase.
+- **Conductores (principio general): tres tipos de rasgo**, normal /
+  impulsivo / cauteloso (60/25/15 de partida), cada uno con sus
+  distribuciones de distancia detenido, separación en marcha, retardo de
+  arranque y conducta ante la amarilla. La distracción por celular es un
+  estado momentáneo que le puede tocar a cualquiera al detenerse en rojo.
+- **Reacción (supuesto 3): solo arranque y amarilla.** Retardo al arrancar
+  (ya existe, ahora con distribución propia) y retardo antes de empezar a
+  frenar con la amarilla. El seguimiento en marcha sigue instantáneo: sin
+  olas de para-y-sigue en esta iteración.
+
+**Implementado (09-12-2026, `population.py` y `SimulationConfig`):**
+- Subclases de vehículo con largo normal truncado (`vehicle_subclasses`).
+- Tipos de conductor normal / impulsivo / cauteloso (`driver_types`), con
+  distancia detenido, separación en marcha, retardo de arranque y reacción a
+  la amarilla propios de cada conductor.
+- Distracción en rojo: `distraction_prob` (15 %) por detención, con un
+  retardo extra lognormal de mediana 2,5 s.
+- Reacción a la amarilla: el que decide detenerse empieza a frenar tras su
+  `yellow_reaction_s`.
+- Detenciones en la pista derecha (puntos 3 y 4): una fracción de cada clase
+  hace paradas (`stopper_share`: colectivos 5 % de los autos, 50 % de los
+  buses, 20 % de los furgones) con un 30 % de probabilidad por calle,
+  ~20 s; además, cualquiera con un 1 % por calle, ~30 s (estacionar, doble
+  fila).
+- Motos que filtran (`moto_filter_share`, 60 %): con un auto lento a menos
+  de 25 m adelante, avanzan entre pistas a 4 m/s hasta la línea de
+  detención, sin ocupar lugar en la cola; nadie las sigue mientras filtran.
+- La red de seguridad contra solapamientos actúa bajo 0,2 m (antes 1 m), por
+  debajo de la distancia mínima en taco (0,3 m).

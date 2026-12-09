@@ -35,12 +35,11 @@ from src.simulation.demand import DemandModel
 from src.simulation.metrics import TrafficMetrics
 from src.simulation.enums import TrafficLightState, VehicleState, VehicleType
 from src.simulation.models.city import City
-from src.simulation.models.driver import Driver
 from src.simulation.models.signal_controller import ControlMode, Interval
 from src.simulation.models.spawn_point import SpawnKind, SpawnPoint
 from src.simulation.models.street import Street
 from src.simulation.models.traffic_light import TrafficLight
-from src.simulation.models.vehicle import VEHICLE_SPECS, Vehicle
+from src.simulation.models.vehicle import Vehicle
 from src.simulation.movements import Movement, TurnType
 from src.simulation.physics import G, compute_effective_friction
 from src.simulation.right_of_way import (
@@ -49,6 +48,7 @@ from src.simulation.right_of_way import (
     Lanes,
     RightOfWay,
 )
+from src.simulation.population import sample_vehicle
 from src.simulation.route_choice import RouteChoice
 from src.simulation.router import Route, Router
 
@@ -85,6 +85,12 @@ COURTESY_MAX_AGGRESSION = 0.8
 # Seconds stuck at the line in a lane that doesn't allow the turn before
 # the driver takes another turn and re-plans
 LANE_GIVE_UP_S = 15.0
+# Slower than this counts as queued (same as metrics.QUEUE_SPEED)
+QUEUE_SPEED_MS = 1.5
+
+# Above this speed a stopped driver is moving again (distraction re-arms)
+MOVING_AGAIN_MS = 2.0
+
 # Lateral speed for drawing the change (m/s)
 LC_LATERAL_SPEED = 1.5
 
@@ -419,10 +425,7 @@ class Simulator(RightOfWay):
         types = list(sp.vehicle_type_weights.keys())
         weights = list(sp.vehicle_type_weights.values())
         vtype = VehicleType(self.rng.choices(types, weights=weights, k=1)[0])
-        spec = VEHICLE_SPECS.get(vtype, VEHICLE_SPECS[VehicleType.CAR])
-
-        driver = Driver.random(seed=self.rng.randint(0, 2**31))
-        vehicle = Vehicle.from_spec(spec, driver=driver, seed=self.rng.randint(0, 2**31))
+        vehicle = sample_vehicle(self.rng, vtype, self.config)
 
         # Direction on the street and position (m from the lane entry)
         forward: bool
@@ -705,8 +708,8 @@ class Simulator(RightOfWay):
             return True
         if v.speed < 0.5:
             return False
-        # Distance covered while reacting (already alert: reduced reaction)
-        usable = dist_to_line - v.speed * v.driver.reaction_time * 0.3
+        # Distance covered while reacting, before braking starts
+        usable = dist_to_line - v.speed * self._yellow_reaction(v)
         if usable <= 0.0:
             return True
         needed = v.speed ** 2 / (2.0 * usable)
@@ -715,6 +718,11 @@ class Simulator(RightOfWay):
         if needed > self._max_physical_decel(v, street):
             return True
         return v.driver.will_run_yellow(self.rng)
+
+    @staticmethod
+    def _yellow_reaction(v: Vehicle) -> float:
+        r = v.driver.yellow_reaction_s
+        return v.driver.reaction_time * 0.3 if r is None else r
 
     def _can_stop_comfortably(self, f: Vehicle | None, iid: str) -> bool:
         """Can `f` still stop at its stop line at `iid` with comfortable braking?"""
@@ -764,7 +772,11 @@ class Simulator(RightOfWay):
         elif signal == TrafficLightState.YELLOW:
             if v.yellow_decision is None:
                 v.yellow_decision = self._decide_yellow(v, street, dist_to_line)
-            must_stop_for_light = not v.yellow_decision and dist_to_line > -0.1
+                if not v.yellow_decision and v.speed > 0.5:
+                    v.yellow_react_until = self.time + self._yellow_reaction(v)
+            # Deciding to stop, the driver starts braking only after reacting
+            must_stop_for_light = (not v.yellow_decision and dist_to_line > -0.1
+                                   and self.time >= v.yellow_react_until)
         else:
             v.yellow_decision = None
 
@@ -892,10 +904,37 @@ class Simulator(RightOfWay):
             # --- 1. Leader in the same lane ---
             vehs = lanes.get((street.id, v.forward, v.current_lane_index), [])
             idx = vehs.index(v)
-            if idx > 0:
-                ahead = vehs[idx - 1]
+            if v.filters:
+                v.filtering = self._moto_filtering(v, vehs, idx)
+                if v.filtering:
+                    v0 = min(v0, self.config.moto_filter_speed_ms)
+            j = idx - 1
+            while j >= 0:
+                ahead = vehs[j]
+                j -= 1
+                # A filtering motorcycle rides between the lanes: nobody
+                # follows it, and it does not follow the queue it passes.
+                if ahead.filtering and not v.filtering:
+                    continue
+                if v.filtering and not ahead.filters and ahead.speed < QUEUE_SPEED_MS:
+                    continue
                 gap = ahead.lane_pos - ahead.length - v.lane_pos
                 obstacles.append((gap, ahead.speed, ahead.acceleration))
+                break
+            # Kerb-lane stop (colectivo, delivery, parking) ahead on this street
+            if v.stop_at is not None:
+                if v.stop_until is None:
+                    left = v.stop_at - v.lane_pos
+                    if left < -0.5 or v.current_lane_index != street.lanes_in(v.forward) - 1:
+                        v.stop_at = None   # overshot it, or left the kerb lane
+                    else:
+                        if left <= 0.5 and v.speed < 0.1:
+                            v.stop_until = self.time + v.stop_duration
+                        obstacles.append((max(left, 0.0) + s0, 0.0, 0.0))
+                elif self.time < v.stop_until:
+                    obstacles.append((s0, 0.0, 0.0))
+                else:
+                    v.stop_at = v.stop_until = None
             # Courtesy: let in a vehicle from the next lane that must merge
             # into ours, if it is already ahead of us
             for r in self._merge_requests.get((street.id, v.forward, v.current_lane_index), ()):
@@ -959,10 +998,19 @@ class Simulator(RightOfWay):
             # Start-up lost time: a stopped driver reacts late when the way clears
             if v.speed < 0.1:
                 if acc <= 0.0:
-                    v.startup_timer = v.driver.startup_delay  # arm while blocked
+                    # Stopped at a red light: maybe looking at the phone
+                    if must_stop_for_light and not v.distract_rolled:
+                        v.distract_rolled = True
+                        if self.rng.random() < self.config.distraction_prob:
+                            med, sig = self.config.distraction_delay_s
+                            v.distract_extra = med * self.rng.lognormvariate(0.0, sig)
+                    v.startup_timer = v.driver.startup_delay + v.distract_extra  # arm while blocked
                 elif v.startup_timer > 0.0:
                     v.startup_timer -= dt
                     acc = 0.0
+            elif v.distract_rolled and v.speed > MOVING_AGAIN_MS:
+                v.distract_rolled = False
+                v.distract_extra = 0.0
 
             # --- Integrate (ballistic, never reversing) ---
             if v.speed + acc * dt < 0.0:
@@ -1192,12 +1240,29 @@ class Simulator(RightOfWay):
         self.lane_changes += 1
         return True
 
+    def _moto_filtering(self, v: Vehicle, vehs: list[Vehicle], idx: int) -> bool:
+        """A motorcycle that can filter does it while a slow car is close
+        ahead, and keeps doing it while it still overlaps a car behind."""
+        for a in reversed(vehs[:idx]):
+            if a.filters:
+                continue
+            gap = a.lane_pos - a.length - v.lane_pos
+            if gap < self.config.moto_filter_range_m and a.speed < QUEUE_SPEED_MS:
+                return True
+            break
+        for b in vehs[idx + 1:]:
+            if b.filters:
+                continue
+            return b.lane_pos > v.lane_pos - v.length - 1.0
+        return False
+
     def _resolve_overlaps(self, lanes: Lanes) -> None:
         """
         Safety net after integration: walk each lane from its front and push
-        back any vehicle closer than 1 m to the rear of the one ahead.
+        back any vehicle closer than 0.2 m to the rear of the one ahead (less
+        than the tightest queue gap drivers keep, see population.LIMITS).
         """
-        gap_m = 1.0
+        gap_m = 0.2
         for (street_id, forward, _), vehs in lanes.items():
             if len(vehs) < 2:
                 continue
@@ -1206,6 +1271,8 @@ class Simulator(RightOfWay):
                 continue
             # Vehicles removed this tick (arrived) must not push anyone.
             vehs = [x for x in vehs if x.id in self.city.vehicles]
+            # Filtering motorcycles ride between the lanes: they overlap cars
+            vehs = [x for x in vehs if not x.filtering]
             for i in range(1, len(vehs)):
                 ahead, behind = vehs[i - 1], vehs[i]
                 max_pos = ahead.lane_pos - ahead.length - gap_m
@@ -1294,6 +1361,26 @@ class Simulator(RightOfWay):
         v.street_entered_at = self.time
         v.street_partial = False
         rc.on_enter_street(v, entered)
+        self._roll_kerb_stop(v, entered)
+
+    def _roll_kerb_stop(self, v: Vehicle, street: Street) -> None:
+        """Will `v` stop somewhere along `street` (colectivo, delivery, parking)?
+        Only in the kerb lane, where stopping blocks the lane but not the others."""
+        v.stop_at = v.stop_until = None
+        cfg = self.config
+        if street.length < cfg.stop_min_street_m:
+            return
+        if v.current_lane_index != street.lanes_in(v.forward) - 1:
+            return
+        r = self.rng.random()
+        if v.stopper and r < cfg.stopper_prob_per_street:
+            med, sig = cfg.stopper_duration_s
+        elif r > 1.0 - cfg.friction_prob_per_street:
+            med, sig = cfg.friction_duration_s
+        else:
+            return
+        v.stop_at = street.length * self.rng.uniform(0.3, 0.8)
+        v.stop_duration = med * self.rng.lognormvariate(0.0, sig)
 
     def _vehicles_by_street(self) -> dict[tuple[str, bool], list[Vehicle]]:
         """(street, direction) → vehicles on it, for placing vehicles without

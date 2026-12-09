@@ -193,6 +193,19 @@ class Vehicle:
     street_partial: bool = True       # spawned mid-street: no full traversal to report
     # Route choice profile (route_choice.py): navigator, planned or erratic
     route_profile: str = "planned"
+    subclass: str = ""               # population.py: citycar, sedan, rigid, …
+    # Distraction (population.py): rolled once per stop at a red light
+    distract_rolled: bool = False
+    distract_extra: float = 0.0
+    yellow_react_until: float = -1.0  # braking for yellow starts after this time
+    # Kerb-lane stops (colectivos, delivery, parking): lane_pos to stop at
+    stopper: bool = False
+    stop_at: float | None = None
+    stop_duration: float = 0.0
+    stop_until: float | None = None
+    # Motorcycle filtering between lanes: able to, and doing it now
+    filters: bool = False
+    filtering: bool = False
     time_waiting: float = 0.0        # seconds spent stopped/waiting
 
     # ---------------------------------------------------------------------------
