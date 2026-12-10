@@ -1,0 +1,225 @@
+"""
+Every number of the network, its training and the world randomization, with
+its initial value: the code counterpart of the living list in
+docs/supuestos-modelo.md («Parámetros de arquitectura», A1–A20) and
+docs/arquitectura-red.md. Nothing in src/ai/ hard-codes one of these.
+
+Each field carries `metadata={"ref": "A#"}` when it comes from the living list
+(`refs()` lists them). When a value changes, change it there and here.
+
+    p = AIParams()                       # initial values
+    p = AIParams.from_dict({"arch": {"hidden": 32}})   # partial override
+    p.to_dict()                          # JSON-able, saved with checkpoints
+"""
+from __future__ import annotations
+
+import copy
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+
+
+def _f(default, ref: str = "", **kw):
+    """Field with an A# reference; mutable defaults are deep-copied."""
+    meta = {"ref": ref} if ref else {}
+    if isinstance(default, (dict, list)):
+        return field(default_factory=lambda: copy.deepcopy(default), metadata=meta, **kw)
+    return field(default=default, metadata=meta, **kw)
+
+
+# ---------------------------------------------------------------------------
+# Observation schema (A8): feature names and scales
+# ---------------------------------------------------------------------------
+
+# Per movement (incoming lane/street -> outgoing street). Physical magnitudes,
+# the same in any city (A8, A18). Scales divide the raw value (metres, s, …)
+# so the encoder sees numbers of order 1.
+MOVEMENT_FEATURES = {
+    "stopped_m": 100.0,          # metres of stopped queue (real lengths + gaps)
+    "moving_m": 100.0,           # metres occupied by vehicles still moving
+    "occupancy_ratio": 1.0,      # occupied metres / storage metres of the lanes
+    "occupancy_trend": 0.1,      # change of occupancy_ratio per minute
+    "turn_intent_share": 1.0,    # share of the lane(s) heading to this exit (A19)
+    "tail_to_upstream_m": 100.0, # distance from the queue's tail to the previous node
+    "green_s": 60.0,             # current green serving this movement (0 if none)
+    "lanes": 3.0,                # lanes allowed for this movement
+    "storage_m": 200.0,          # storage capacity of those lanes, metres
+}
+# Per directed street (edge of the graph)
+EDGE_FEATURES = {
+    "length_m": 200.0,
+    "lanes": 3.0,
+    "storage_m": 500.0,
+    "occupied_frac": 1.0,
+    "tail_to_upstream_m": 200.0,
+}
+# Per node (intersection); unsignalised nodes have n_stages = 0
+NODE_FEATURES = {
+    "n_stages": 4.0,
+    "cycle_s": 120.0,
+    "signalised": 1.0,
+}
+# Per green (stage of a signalised node): what the decision acts on
+GREEN_FEATURES = {
+    "green_s": 60.0,             # current green (A6: starts at the fixed plan)
+    "stage_pos": 1.0,            # position in the stage order, 0..1
+    "lost_s": 10.0,              # yellow + all-red after this stage (A4)
+    "green_share": 1.0,          # green_s / cycle
+}
+
+
+@dataclass
+class ObsParams:
+    """A8: what the network sees. Order of the dicts = column order."""
+    movement: dict = _f(MOVEMENT_FEATURES, "A8")
+    edge: dict = _f(EDGE_FEATURES, "A8")
+    node: dict = _f(NODE_FEATURES, "A8")
+    green: dict = _f(GREEN_FEATURES, "A8")
+
+
+# ---------------------------------------------------------------------------
+# Environment contract (docs/supuestos-modelo.md, «Contrato del entorno»)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class EnvParams:
+    pulse_s: float = _f(180.0, "A1")          # length of a pulse
+    max_delta_s: int = _f(5, "A2")            # change per green and pulse: -A2..+A2 (2*A2+1 options)
+    min_green_s: float = _f(5.0, "A3")
+    max_green_s: float = _f(60.0, "A3")
+    # A4 (yellow / all-red: the current plan's), A5 (apply at the end of the
+    # running cycle: Core.set_plan) and A6 (start from the fixed plan) are
+    # rules of the simulator, not numbers; recorded here for the list.
+    start_plan: str = _f("fixed", "A6")       # "fixed" | "webster"
+    warmup_s: float = _f(900.0, "A9")
+    episode_s: float = _f(3600.0, "A9")
+    objective: str = _f("tti_total", "A10")   # tti_total (≡ total delay) | tti_mean
+
+    @property
+    def n_options(self) -> int:
+        return 2 * self.max_delta_s + 1
+
+
+# ---------------------------------------------------------------------------
+# Network architecture (docs/arquitectura-red.md)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ArchParams:
+    hidden: int = 64                  # width of node / movement embeddings
+    movement_layers: int = 2          # MLP depth of the movement encoder
+    node_pool: str = "meanmax"        # movement -> node aggregation: mean | sum | max | meanmax
+    rounds: int = 3                   # message rounds between nodes (doc: 3–4)
+    share_round_weights: bool = False # same message weights in every round
+    use_upstream: bool = True         # also send messages against the flow (spillback)
+    memory: bool = True               # GRUCell memory per node between pulses
+    green_hidden: int = 32            # width of the green (stage) embedding
+    option_emb: int = 8               # embedding of each option (delta)
+    consequence_k: int = 3            # features per option from the predictor (0 = none)
+    decider_layers: int = 2
+    critic_pool: str = "meanmax"      # node -> network pooling for the value
+    critic_layers: int = 2
+    activation: str = "silu"
+    layer_norm: bool = True
+
+
+@dataclass
+class PredictorParams:
+    """Placeholder until the measurement in
+    docs/investigacion/06-matriz-virajes-mini-simulador.md defines the physics."""
+    ensemble: int = 3                 # doc: 3–5 copies; spread = uncertainty
+    horizon_pulses: int = _f(1, "A20")  # doc: 1–3
+    discharge_m_per_green_s: float = 0.0  # placeholder physics: metres of queue served per extra green s
+    noise: float = 0.0                # spread between placeholder copies (relative)
+    consequence_features: list = _f(["d_stopped_m_node", "d_occupancy_max", "uncertainty"])
+
+
+# ---------------------------------------------------------------------------
+# Training: evolution strategies (stage E2)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ESParams:
+    population: int = 32              # candidates per generation (even: antithetic pairs)
+    sigma: float = 0.02               # perturbation std
+    lr: float = 0.01
+    optimizer: str = "adam"           # adam | sgd
+    adam_betas: tuple = (0.9, 0.999)
+    weight_decay: float = 0.005       # L2 on the parameters (OpenAI-ES)
+    rank_shaping: bool = True         # centered ranks instead of raw fitness
+    episodes_per_eval: int = 1        # episodes (common seeds) per candidate
+    common_seeds: bool = True         # every candidate of a generation sees the same episodes
+    policy_mode: str = "argmax"       # argmax | sample
+    processes: int = 2                # max parallel evaluation processes (shared machine)
+    threads_per_process: int = 1      # torch threads inside each evaluation process
+    eval_center_every: int = 1        # evaluate the mean parameters every N generations (0 = never)
+    checkpoint_every: int = 10
+    seed: int = 0
+    generations: int = 200
+
+
+# ---------------------------------------------------------------------------
+# World randomization per episode (A11–A14, A16)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class RandomizationParams:
+    # (lo, hi) of the full range (c = 1). Multiplicative factors are around 1;
+    # absolute ranges are around the calibrated value.
+    demand_factor: tuple = _f((0.8, 1.2), "A11")          # × traffic_level
+    od_sigma: float = _f(0.2, "A12")                      # lognormal per OD cell, renormalized
+    distraction_prob: tuple = _f((0.10, 0.20), "A13")     # absolute
+    impulsive_factor: tuple = _f((0.5, 1.5), "A13")       # × share of impulsive drivers
+    cautious_factor: tuple = _f((0.5, 1.5), "A13")        # × share of cautious drivers
+    moto_factor: tuple = _f((0.5, 1.5), "A13")           # × motorcycle weight in the vehicle mix
+    navigator_share: tuple = _f((0.10, 0.30), "A13")      # absolute
+    gap_factor: tuple = _f((0.85, 1.15), "A13")           # × following distances
+    gap_keys: list = _f(["stopped_gap_m", "headway_s"], "A13")  # what "distances" scales
+    stopper_prob_factor: tuple = _f((0.5, 1.5), "A14")    # × stopper_prob_per_street
+    stopper_share_factor: tuple = _f((0.5, 1.5), "A14")   # × stopper_share of every class
+    friction_prob_factor: tuple = _f((0.5, 1.5), "A14")   # × friction_prob_per_street
+    # A16: curriculum c in [0, 1] scales the width of every range.
+    curriculum_start: float = _f(0.0, "A16")
+    curriculum_mode: str = _f("linear", "A16")   # linear (by generation) | fixed
+    curriculum_generations: int = _f(100, "A16") # generations to reach c = 1 (linear)
+
+
+# ---------------------------------------------------------------------------
+
+@dataclass
+class AIParams:
+    obs: ObsParams = field(default_factory=ObsParams)
+    env: EnvParams = field(default_factory=EnvParams)
+    arch: ArchParams = field(default_factory=ArchParams)
+    predictor: PredictorParams = field(default_factory=PredictorParams)
+    es: ESParams = field(default_factory=ESParams)
+    world: RandomizationParams = field(default_factory=RandomizationParams)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict | None) -> AIParams:
+        """Partial override: unspecified fields keep their initial value."""
+        out = cls()
+        for name, sub in (d or {}).items():
+            target = getattr(out, name)
+            for k, v in sub.items():
+                if not hasattr(target, k):
+                    raise KeyError(f"unknown parameter {name}.{k}")
+                cur = getattr(target, k)
+                setattr(target, k, tuple(v) if isinstance(cur, tuple) else v)
+        return out
+
+
+def refs(params: AIParams | None = None) -> dict[str, list[str]]:
+    """A# of the living list -> fields of the code that implement it."""
+    params = params or AIParams()
+    out: dict[str, list[str]] = {}
+    for group in fields(params):
+        sub = getattr(params, group.name)
+        if not is_dataclass(sub):
+            continue
+        for f in fields(sub):
+            ref = f.metadata.get("ref")
+            if ref:
+                out.setdefault(ref, []).append(f"{group.name}.{f.name}")
+    return out

@@ -7,3 +7,10 @@ asyncpg>=0.29.0
 alembic>=1.13.0
 python-dotenv>=1.0.0
 pygame-ce>=2.5.0
+# Red de control (src/ai/): PyTorch solo CPU. El índice de PyTorch trae las
+# ruedas "+cpu" (sin CUDA, ~200 MB en vez de ~2 GB); con él pip prefiere
+# 2.15.0+cpu sobre la de PyPI. Instalación a mano:
+#   uv pip install --python .venv/bin/python torch --index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.15
+numpy>=2.0
