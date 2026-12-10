@@ -307,6 +307,8 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A16 | Currículo de aleatorización | rangos que parten cerca del escenario calibrado y se ensanchan a medida que la red mejora, hasta los rangos completos | ritmo de ensanche | aprendizaje más rápido y estable |
 | A17 | Condiciones de los sensores | se define al final | ruido ±10–20 %, accesos caídos, alcance 50–150 m | aplicación real, después del modelo estudiado |
 | A18 | Generalidad | requisito de diseño: la misma red debe funcionar en cualquier ciudad (pesos compartidos por cruce/calle, nada atado a La Serena); se entrena con recortes de La Serena y Coquimbo y se prueba en un recorte nunca visto | otras ciudades chilenas, de otros países, grillas sintéticas | Simón, 09-12-2026 |
+| A19 | Matriz de virajes | por pista, con intención; memoria rápida (~10 min) + lenta; β global + ajuste por cruce | ventana, β, fracción reactiva | sección «Matriz de virajes» |
+| A20 | Uso del escenario paralelo | entrenamiento (mérito) → después operación | horizonte 1–3 pulsos | sección «Matriz de virajes» |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
@@ -314,3 +316,42 @@ otra perilla de la población, la demanda o las detenciones) se sortean **todos 
 en cada episodio, en el rango más amplio razonable**, para que la red no se ajuste a
 una configuración y extraiga los patrones de fondo del tráfico. Los rangos de la tabla
 son el punto de partida y se pueden ensanchar.
+
+## Matriz de virajes y escenarios paralelos (idea de Simón, 10-12-2026)
+
+**Qué es.** En cada cruce, para cada pista que llega, la proporción de autos que hace
+cada viraje. Son porcentajes, iguales en cualquier ciudad (calza con A18). Con la fila
+en metros (A8) y los verdes, permite un **mini simulador** que predice el próximo pulso
+en milisegundos y responde «¿qué pasa si este semáforo no cambia?» o «si le doy más
+verde, ¿por dónde se van los autos?».
+
+**Medición.**
+- **Intención, no solo lo que cruzó:** se cuentan los que cruzaron por cada viraje y los
+  que esperan en la fila según su pista. Una pista exclusiva da certeza; una compartida,
+  probabilidad según la matriz medida para esa pista. Cerca de la línea la intención es
+  más confiable (los cambios de pista obligatorios ya ocurrieron). Así se evita
+  subestimar el viraje bloqueado. El simulador ya modela que cada auto busca la pista de
+  su próximo viraje; una cámara real también lo ve.
+- Combinado con A8 da la **fila de cada movimiento en metros**, y permite ver venir el
+  bloqueo de pista (una fila exclusiva que crece y tapa la pista vecina).
+- **Dos memorias:** rápida (promedio con más peso a los últimos ~10 min) y lenta (lo
+  típico del cruce), mezcladas según cuántos autos se observaron. En la iteración 1 la
+  memoria lenta es una sola; la distinción por hora y tipo de día entra con la
+  aplicación real.
+
+**Reacción a la congestión.** Viraje hacia k ∝ preferencia_k × e^(−β × ocupación_k),
+con una fracción de conductores que reacciona (los navegadores) y el resto que mantiene
+su preferencia. **β global para la ciudad más un ajuste por cruce** que solo se aleja de
+la base con datos suficientes.
+
+**Alcance.** Encadenando matrices se ve adónde llega el flujo 2–3 cruces más allá.
+Horizonte de 1–3 pulsos (lo que tarda una onda de cola en cruzar la zona).
+
+**Uso.** Primero en el entrenamiento, para **repartir el mérito** entre los ~88 cambios
+(comparar la red con y sin el cambio de cada semáforo: recompensa de diferencia).
+Si el mini simulador acierta bien, en una etapa siguiente **la red también lo usa en
+operación** para imaginar antes de decidir.
+
+**Validación.** En Rust se puede correr el escenario paralelo de verdad (congelar,
+correr con y sin el cambio): es la referencia exacta contra la cual se mide el mini
+simulador, en el próximo pulso y en los escenarios paralelos.
