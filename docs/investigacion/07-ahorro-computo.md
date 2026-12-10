@@ -46,9 +46,34 @@ paralelizados no suma.
 
 ## 3. Recomendación
 
-1. Activar `SEMAFOROS_NUMBA=1` en la próxima corrida (e2-e): -20 % sin cambiar resultados. Requiere `numba` en `.venv`
-   (instalado; falta añadirlo a `requirements.txt` si se adopta como default).
+1. ~~Activar `SEMAFOROS_NUMBA=1`~~ Reemplazado por el kernel Rust (sección 4), que es el default desde el 10-dic-2026
+   para procesos nuevos con el `semaforos_core` actualizado (`SEMAFOROS_MINIPHYS=numpy|numba` fuerza los otros).
+   `numba` está en `requirements.txt` como opcional.
 2. `--processes 4` o 5 con el cupo actual, más el punto 2 (opción central duplicada): otro ~5-7 %.
 3. Si se necesita más: probar el punto 4 (predictor intermitente) en una corrida corta de 20 generaciones contra e2-d
    y comparar el TTI B abierto de evaluación; es el único cambio con un ahorro grande (más de la mitad) y es el que
    hay que medir en calidad antes de decidir.
+
+## 4. Mini física en Rust (10-dic-2026, idea 1 llevada a Rust)
+
+`core/src/mini_physics.rs` (`phys_run`, `green_timeline`), selector `SEMAFOROS_MINIPHYS=rust|numba|numpy`, detalle y
+validación en docs/nucleo-rust.md (etapa 6). Mismas condiciones que la sección 1 (un proceso, `nice -n 19`, e2-d
+corriendo; episodio con predictor, `horizon_pulses=2`, theta de e2-d, curriculum 0,5):
+
+| Backend | Semilla 11 | Semilla 12 | Resultado |
+|---|---|---|---|
+| numpy | 47,9-52,7 s | 49,4-51,8 s | referencia |
+| numba (`SEMAFOROS_MINIPHYS=numba`) | 34,5 s | 39,5 s | idéntico al bit |
+| Rust, solo `phys_run` | 30,5 s | 31,1 s | idéntico al bit |
+| Rust, `phys_run` + `green_timeline` | 28,6 s | 31,8 s | idéntico al bit |
+
+(-40 % frente a numpy, -20 % frente a numba; fitness -11,457772 y -9,699758, histograma de opciones igual.)
+
+Perfil de un episodio con Rust (cProfile, 30,5 s): `Core.step` 14,4 s (47 %), `phys_run` 12,0 s (39 %: unión 0,5-0,6 s por
+pulso, base 0,06 s), `bind` 1,8 s, construcción del mundo caliente 2,2 s (una vez por proceso), torch + observaciones
+~0,9 s, resto del predictor ~1,5 s. El kernel de la unión cuesta ~1,2 us por paso y copia (15 dirs, 21 movimientos,
+~25 pasadas): está limitado por cómputo, no por memoria, una vez que cada copia se simula entera (el primer intento,
+paso a paso sobre la unión de 17 666 dirs, tardaba 0,58 s por pulso por fallos de caché al leer verdes y llegadas
+`[pasos, movimientos]`). Para bajarlo más haría falta cambiar el modelo (idea 2: saltar la opción central, ~-9 % de la
+unión) o `SEMAFOROS_MINIPHYS_THREADS`>1, que con 14 procesos sobre 4 núcleos de cupo no suma.
+

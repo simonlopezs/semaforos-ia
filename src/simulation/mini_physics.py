@@ -46,7 +46,31 @@ def signed_turn(a, b):
     return (np.asarray(b) - np.asarray(a) + 180.0) % 360.0 - 180.0
 
 
-_USE_NUMBA = os.environ.get("SEMAFOROS_NUMBA") == "1"   # opt-in numba kernel (mini_physics_nb.py)
+_RUST_OK: bool | None = None
+
+
+def _rust_available() -> bool:
+    """The installed semaforos_core has the mini-physics kernel (older builds do not)."""
+    global _RUST_OK
+    if _RUST_OK is None:
+        try:
+            import semaforos_core
+            _RUST_OK = hasattr(semaforos_core, "phys_run") and hasattr(semaforos_core, "green_timeline")
+        except ImportError:
+            _RUST_OK = False
+    return _RUST_OK
+
+
+def _backend() -> str:
+    """`SEMAFOROS_MINIPHYS` = rust | numba | numpy. Default: rust when the installed core has
+    it (bit-identical to numpy on the validated episodes, docs/nucleo-rust.md stage 3), else
+    numpy. The old `SEMAFOROS_NUMBA=1` still selects numba. Read per call: tests may switch it."""
+    v = os.environ.get("SEMAFOROS_MINIPHYS", "").strip().lower()
+    if not v and os.environ.get("SEMAFOROS_NUMBA") == "1":
+        v = "numba"
+    if not v:
+        return "rust" if _rust_available() else "numpy"
+    return v
 
 
 def _seg_sum(values: np.ndarray, index: np.ndarray, n: int) -> np.ndarray:
@@ -241,6 +265,10 @@ def green_timeline_fast(stage: int, interval: int, t_in: float, greens, pending,
     [steps, n_stages] effective green fraction of each step of dt s."""
     n = len(greens)
     steps = int(round(horizon_s / dt))
+    if _backend() == "rust":
+        from src.simulation.mini_physics_rs import green_timeline_rs
+        return green_timeline_rs(stage, interval, t_in, greens, pending, yellow, all_red, horizon_s,
+                                 plans_at, lost_s, yellow_used_s, dt)
     out = np.zeros((steps, max(n, 1)))
     if n < 2:
         # one stage: always green after lost_s (the core never advances it)
@@ -333,11 +361,16 @@ class PhysState:
     src: np.ndarray               # [n_dirs] veh/s appearing on the dir
     flow0: np.ndarray             # [n_mv] recent discharge (veh/s), for the conflicts
 
-    def take(self, mv, dirs) -> PhysState:
-        return PhysState(q0=self.q0[mv], arr0=self.arr0[:, mv], moving0=self.moving0[dirs],
-                         loose0=self.loose0[dirs], fp_s=self.fp_s[dirs], fp_m=self.fp_m[dirs],
-                         share=self.share[mv], sink=self.sink[dirs], src=self.src[dirs],
-                         flow0=self.flow0[mv])
+    def take(self, mv, dirs, arr0: bool = True) -> PhysState:
+        """arr0=False (Rust backend): no [steps, n_mv] gather, the kernel reads
+        `arr0_src` = (full arr0, mv) itself."""
+        out = PhysState(q0=self.q0[mv], arr0=self.arr0[:, mv] if arr0 else None,
+                        moving0=self.moving0[dirs], loose0=self.loose0[dirs], fp_s=self.fp_s[dirs],
+                        fp_m=self.fp_m[dirs], share=self.share[mv], sink=self.sink[dirs],
+                        src=self.src[dirs], flow0=self.flow0[mv])
+        if not arr0:
+            out.arr0_src = (self.arr0, mv)
+        return out
 
 
 def phys_state(topo: Topology, net: Net, p: PhysParams, intent: dict, ds: dict, lane_share: np.ndarray,
@@ -382,6 +415,20 @@ class Boundary:
     [steps, n_dirs], NaN = computed)."""
     ext_in: np.ndarray
     allow: np.ndarray
+    # Optional compact form (Rust backend only): `ext_in` / `allow` are then the
+    # arrays of the full network [steps, n_full] and column k of the sub-network
+    # reads column ext_col[k] / allow_col[k] of them (-1 = NaN: use own src /
+    # computed capacity). None = dense [steps, n_dirs] arrays.
+    ext_col: np.ndarray | None = None
+    allow_col: np.ndarray | None = None
+
+    def dense(self) -> Boundary:
+        if self.ext_col is None:
+            return self
+
+        def g(a, col):
+            return np.where((col >= 0)[None, :], a[:, np.maximum(col, 0)], np.nan)
+        return Boundary(g(self.ext_in, self.ext_col), g(self.allow, self.allow_col))
 
 
 class PhysSim:
@@ -397,7 +444,13 @@ class PhysSim:
         """g: [steps, n_mv] effective green. Reports every `report_every`
         steps: per dir stopped / moving metres and their sum, max queue ratio
         (spillback), exits, vehicle-seconds queued and moving."""
-        if _USE_NUMBA and not record:
+        be = _backend()
+        if be == "rust":
+            from src.simulation.mini_physics_rs import run_rs
+            return run_rs(self, st, g, report_every, boundary, record, getattr(self, "blocks", None))
+        if boundary is not None:
+            boundary = boundary.dense()
+        if be == "numba" and not record:
             from src.simulation.mini_physics_nb import run_nb
             return run_nb(self, st, g, report_every, boundary)
         n, p = self.net, self.p
@@ -593,6 +646,9 @@ class Lookahead:
         self.ctrl_cols = np.nonzero(self.union.mv_ctrl == self.copy_ctrl[self.u_copy_mv])[0]
         self.n_stages = n_stages
         self.sim = PhysSim(self.union, self.params)
+        # disjoint copies: contiguous (movement, dir) blocks, simulated one by one in Rust
+        self.sim.blocks = (np.cumsum([0] + [n.n_mv for n in nets]).astype(np.int64),
+                           np.cumsum([0] + [n.n_dirs for n in nets]).astype(np.int64))
         self._built = True
         return self
 
@@ -605,8 +661,13 @@ class Lookahead:
             self.build([len(pl[0]) for pl in signal_plans])
         p = self.params
         steps = base_g.shape[0]
-        ust = st.take(self.u_mv, self.u_dir)
-        g = base_g[:, self.u_mv].copy()
+        rs = _backend() == "rust"
+        ust = st.take(self.u_mv, self.u_dir, arr0=not rs)
+        if rs:   # greens kept as [n_mv, steps] (what the kernel reads); `g` is its transposed view
+            gt = np.ascontiguousarray(base_g.T)[self.u_mv]
+            g = gt.T
+        else:
+            g = base_g[:, self.u_mv].copy()
         # option timelines of each copy's controller
         H = steps * p.dt
         tl = {}
@@ -628,7 +689,18 @@ class Lookahead:
             sel = cols[ks == k]
             T_ = tl[int(k)]
             bits = ((grant[ks == k][None, :] >> np.arange(T_.shape[1])[:, None]) & 1).astype(float)
-            g[:, sel] = T_ @ bits
+            if rs:
+                gt[sel] = (T_ @ bits).T
+            else:
+                g[:, sel] = T_ @ bits
+        if rs:   # no [steps, n_union] gathers: the kernel reads the base columns
+            bnd = Boundary(ext_in=base_rec["inflow"], allow=base_rec["allow"],
+                           ext_col=np.where(self.u_ext_up, self.u_dir, -1).astype(np.int64),
+                           allow_col=np.where(self.u_ext_dn, self.u_dir, -1).astype(np.int64))
+            out = self.sim.run(ust, g, report_every, bnd)
+            out["g"] = g
+            out["share"] = ust.share
+            return out
         ext_in = np.where(self.u_ext_up[None, :], base_rec["inflow"][:, self.u_dir], np.nan)
         allow = np.where(self.u_ext_dn[None, :], base_rec["allow"][:, self.u_dir], np.nan)
         # dirs leaving the region have no movements: PhysSim ends their trips at the line

@@ -6,6 +6,7 @@
 pub mod demand;
 pub mod follow;
 pub mod metrics;
+pub mod mini_physics;
 pub mod network;
 pub mod probe;
 pub mod rng;
@@ -960,5 +961,7 @@ impl Core {
 #[pymodule]
 fn semaforos_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Core>()?;
+    m.add_function(wrap_pyfunction!(mini_physics::phys_run, m)?)?;
+    m.add_function(wrap_pyfunction!(mini_physics::green_timeline, m)?)?;
     Ok(())
 }

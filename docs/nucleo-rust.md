@@ -430,3 +430,49 @@ queda siempre en 0. Sin desborde (< 50 en cola) los resultados son idénticos bi
   `rejected_demand`.
 - Las validaciones anteriores a esto (p. ej. `results/cmaes-fixed-plan-aguirre-rust.json`, `results/cache/`)
   usan la métrica antigua; la nueva está en `results/cmaes-validation-fixedmetric.json`.
+
+## Etapa 6: mini física del predictor en Rust (10-12-2026)
+
+La mini física del predictor (`src/simulation/mini_physics.py`, `PhysSim.run` y `green_timeline_fast`) era el 56-66 % de un
+episodio de entrenamiento con el predictor activo (la unión del look-ahead: 13 verdes × 11 opciones = 17 666 dirs, 360
+pasos, un bucle numpy de ~40 operaciones por paso). Ahora corre en Rust: `core/src/mini_physics.rs`, expuesta como
+`semaforos_core.phys_run(dict)` y `semaforos_core.green_timeline(...)`. Python deriva los mismos arreglos que el kernel
+numba (`mini_physics_rs.py`) y los pasa como buffers float64/int64 contiguos (protocolo de buffer de PyO3, sin la
+dependencia `numpy` de Rust); los reportes vuelven como bytes y se leen con `np.frombuffer`.
+
+- **Selector**: `SEMAFOROS_MINIPHYS=rust|numba|numpy`. Sin variable: `rust` si el `semaforos_core` instalado trae
+  `phys_run` y `green_timeline`, si no `numpy` (un `.so` viejo no rompe nada). `SEMAFOROS_NUMBA=1` sigue eligiendo numba.
+- **Qué se porta**: la corrida base (`record=True`, con `inflow`/`allow` para la frontera) y la corrida de la unión del
+  look-ahead (frontera `ext_in`/`allow` con NaN = usar lo propio), con las mismas ecuaciones y el mismo orden de
+  acumulación que el bucle numpy; más `green_timeline_fast` (10 % del episodio con Rust: un bucle Python de intervalos).
+- **Bloques**: la unión es una unión disjunta de 1 144 copias de ~15 dirs. El kernel simula cada copia durante todo el
+  horizonte antes de pasar a la siguiente (memoria contigua en L1/L2; los verdes y las llegadas se leen como
+  `[movimientos, pasos]`), y solo suma entre copias los tres escalares por reporte (`exits`, `delay_q`, `delay_m`, que el
+  predictor no usa). Python no arma los `[360, 17 666]` de frontera: pasa las columnas de la red base (`ext_col`,
+  `allow_col`) y el kernel las lee.
+- **Hilos**: `SEMAFOROS_MINIPHYS_THREADS` (por defecto 1) reparte bloques en hilos del sistema. El entrenamiento paraleliza
+  por proceso, así que se deja en 1; no se añadió `rayon` (sin red para bajar crates y sin uso con 1 hilo).
+- **Sin caminos nuevos de redondeo**: `exp` de Rust y de numpy coinciden bit a bit en 100 000 valores; las únicas sumas
+  que cambian de orden son los tres escalares de arriba.
+
+### Validación (Rust vs numpy)
+
+- `tests/test_rust_mini_physics.py` (reales de Aguirre y aleatorios): corrida base con `record`, entradas aleatorias
+  (colas, llegadas, flujos, verdes, sumideros), frontera densa con NaN, unión del look-ahead (verdes incluidos) y 300
+  casos aleatorios de `green_timeline`; tolerancia `rtol=1e-9`; **la diferencia medida es 0 (idéntico al bit)**.
+  `cargo test` (`core/src/mini_physics.rs`): conservación de vehículos y cola en rojo.
+- Episodio completo de `run_episode` con la red de e2-d (predictor, `horizon_pulses=2`, 20 pulsos), semillas 11 y 12:
+  fitness, TTI A y B abiertos, demora, viajes, desborde e histograma de opciones **idénticos al bit** en numpy, numba y
+  Rust. Además se comparó la unión y la corrida base de los 20 pulsos de la semilla 11 con ambos caminos sobre las
+  mismas entradas: diferencia relativa máxima 0.
+- Tiempo por episodio (un proceso con `nice -n 19`, máquina cargada por e2-d, 1 hilo de torch): numpy 48-53 s,
+  numba 34-40 s, Rust 29-32 s (-40 % frente a numpy, -20 % frente a numba). Detalle en
+  docs/investigacion/07-ahorro-computo.md.
+
+### Qué no se porta (resto del episodio)
+
+Con la mini física en Rust, un episodio de 31 s se reparte: `Core.step` 14 s (44 %), `phys_run` 11,5 s (36 %),
+`green_timeline_fast` 3,1 s (10 %, portado después: el episodio queda en 30,5 s con el perfilador), y el resto (~2,5 s: `bind` 1,7 s con `estimate_stock`
+0,4 s y `phys_state` 0,2 s, forward de la red y los residuales 0,6 s, `ObsBuilder.observe` 0,2 s, construcción del mundo
+caliente 2,2 s una vez por proceso) son operaciones numpy/torch ya vectorizadas de ≤ 0,4 s cada una; portarlas ahorraría
+menos del 3 % del episodio y duplicaría lógica que cambia seguido (rasgos del predictor, observaciones). No se portan.
