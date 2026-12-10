@@ -27,7 +27,9 @@ Baselines (what a traffic engineer would install):
                 the usual reference for learned controllers.
 
 Policies run inside the simulation process: build_sim attaches one as
-`sim.policy` and `advance(sim, seconds)` lets it act at its period.
+`sim.policy` and `advance(sim, seconds)` lets it act at its period. With
+EnvSpec(engine="rust") the same classes act on rust_engine.RustSim, which
+reads the demand per movement and the signals from the Rust core.
 """
 from __future__ import annotations
 
@@ -71,7 +73,10 @@ def movement_demand(sim: Simulator, range_m: float = APPROACH_RANGE_M):
           vehicles within `range_m` of the stop line of signalised `iid`,
           by the movement they will make (nearest_m: closest one, metres);
       leaving[(iid, street_id)] = vehicles on that street driving away from iid.
+    On the Rust engine the core counts them (rust_engine.RustSim).
     """
+    if getattr(sim, "is_rust", False):
+        return sim.movement_demand(range_m)
     city = sim.city
     ctrls = city.signal_controllers
     demand: dict[str, dict] = defaultdict(dict)
@@ -274,6 +279,9 @@ POLICIES = {"actuated": ActuatedPolicy, "max_pressure": MaxPressurePolicy}
 
 def advance(sim: Simulator, seconds: float) -> None:
     """Step `sim`, letting its policy act if it has one."""
+    if getattr(sim, "is_rust", False):
+        sim.advance(seconds)  # same policy loop, the core steps between decisions
+        return
     policy = sim.__dict__.get("policy")
     if policy is None:
         sim.step(seconds)

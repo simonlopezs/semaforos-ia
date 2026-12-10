@@ -285,7 +285,8 @@ Simplificado / pendiente:
   `core_from_sim` sobre un simulador que ya corrió arranca vacío y hace su
   propia pre-carga.
 - Políticas de control (`actuated`, `max_pressure`) y observación por
-  grupos siguen en Python (`build_core` las rechaza): son la etapa 5.
+  grupos: hechas en la etapa 5 (`EnvSpec(engine="rust")`); `build_core`
+  sigue siendo el núcleo pelado con plan fijo.
 - `DemandModel` sin tabla OD (perfil horario, red de grilla) está portado
   pero solo validado con la tabla EOD estática y el test sintético.
 
@@ -304,3 +305,73 @@ Para la etapa 5:
   `period` segundos.
 - Validación de controles: comparar `compare_controls.py` en los dos
   motores (5 semillas) antes de entrenar sobre Rust.
+
+## Etapa 5: integración (hecha)
+
+`EnvSpec(engine="python"|"rust")`, por defecto `"python"` (sin cambios de
+resultado ni de claves de caché para Python). Con `"rust"`,
+`parallel.build_sim` delega en `rust_engine.build_rust_sim`, que devuelve un
+`RustSim`: la parte de `Simulator` que usan `worker.py` y `control.py`.
+
+- **Adaptador** (`src/simulation/rust_engine.py`): guarda el `Simulator`
+  «cáscara» que se exportó (ciudad, etapas, `_approaches`, `_movement`) para
+  todo lo estático y lee lo dinámico del núcleo: `time`, `metrics.window()` /
+  `snapshot()` / `tti()`, `metrics.queues()` (de `Core.queues()`, con clave
+  `(iid, calle)`), `metrics.approaches` (de `Core.approach_stats()`, objetos
+  con `arrivals`, `delay_s`…; se rearma solo si avanzó el tiempo),
+  `observe()` (el mismo `Simulator.observe` sobre esos datos),
+  `request_stage(iid, etapa)`, `set_control_mode`, `signalised_ids` (el
+  orden de los controladores exportados). El estado de los semáforos se
+  copia a los `SignalController` de la cáscara (`Core.signal_state()`, nuevo:
+  etapa, intervalo, tiempo, destino, pedida, cambios) antes de cada decisión
+  y al final de cada `advance`, así que `signal_groups`, `stage_lane_flows`,
+  `group_observations` y el `switches` del worker corren sin cambios.
+- **Controles: se quedan en Python**, las mismas clases de `control.py`.
+  `control.movement_demand` y `control.advance` despachan al adaptador
+  (`is_rust`): la demanda por movimiento sale de `Core.movement_demand()`
+  convertida a los mismos dicts (`demand[iid][(calle, giro, salida)]`,
+  `leaving[(iid, calle)]`), y `RustSim.advance` reproduce la grilla de
+  pasos de `Policy.run` (`_k`, actúa cuando `_k % every == 0`) pero deja
+  correr al núcleo `period` segundos entre decisiones. `policy.prepare`
+  (modo externo, verdes mínimo y máximo) se aplica a la cáscara antes de
+  exportar. fixed y webster: `apply_fixed_greens` sobre la cáscara antes de
+  exportar; `stage_lane_flows` lee las llegadas de `approach_stats`.
+  Costo medido (Aguirre en punta tras 900 s de calentamiento, 1.200 s,
+  ~1.500 vehículos): actuado (actúa cada 1 s) 0,45 s de política sobre
+  4,3 s, **~11 %**; max_pressure (cada 5 s) 0,12 s sobre 4,1 s, **~3 %**.
+  Portarlos a Rust ahorraría eso como mucho; queda para cuando la red
+  neuronal entrene con muchos entornos.
+- **Workers**: `run_many` y `VecSim` usan `parallel.worker_python`: si
+  algún spec es `engine="rust"` y el intérprete es PyPy, avisa
+  (`UserWarning`) y usa el CPython del que llama (el módulo compilado es
+  para CPython). Cada worker importa `semaforos_core` al construir.
+- `compare_controls.py --engine rust`: la clave de caché incluye `engine`
+  solo si no es `"python"` (las claves Python existentes siguen valiendo),
+  la salida es `results/controls-<red>-rust.json`, y la tabla agrega TTI A
+  (`tti_mean`), TTI B (`tti_total`) y PTI de la ventana.
+
+Comparación de controles en Rust (`compare_controls.py --engine rust
+--seeds 5 --warmup 900 --seconds 3600 --processes 2`, nice 19, EOD estática
+de punta, tráfico 1,0, `results/controls-la-serena-aguirre-ruta5-rust.json`):
+**156 s de pared** para las 20 corridas de 4.500 s (90.000 s simulados, dos
+procesos: ~290× tiempo real por proceso). Media ± desviación entre semillas:
+
+| control | demora/viaje (s) | TTI A | TTI B | PTI | desborde (s) | espera entrada (veh-h) | viajes | cambios |
+|---|---|---|---|---|---|---|---|---|
+| fixed | 251,8 ± 6,1 | 5,63 ± 0,16 | 5,53 ± 0,09 | 9,10 ± 0,43 | 44.278 ± 3.618 | 179,8 ± 23,7 | 8.243 ± 114 | 6.500 |
+| webster | 238,2 ± 4,8 | 5,43 ± 0,11 | 5,37 ± 0,05 | 9,18 ± 0,72 | 52.277 ± 2.853 | 158,0 ± 14,9 | 8.780 ± 171 | 7.800 |
+| actuated | 240,8 ± 7,6 | 5,73 ± 0,28 | 5,50 ± 0,21 | 10,00 ± 0,70 | 56.791 ± 3.217 | 192,5 ± 20,2 | 8.231 ± 431 | 7.076 ± 83 |
+| max_pressure | 242,0 ± 3,3 | 5,84 ± 0,17 | 5,63 ± 0,12 | 9,38 ± 0,33 | 64.175 ± 2.847 | 163,3 ± 16,2 | 7.907 ± 234 | 7.169 ± 63 |
+
+Demora por viaje contra fixed: webster −5,4 %, actuado −4,4 %,
+max_pressure −3,9 %; los adaptativos desbordan bastante más (+28 % y
++45 %), como en Python. Falta cruzarla con la corrida Python de
+`results/controls-la-serena-aguirre-ruta5.json` cuando termine (punto 2 de
+la validación).
+
+Tests (`tests/test_rust_engine.py`, ~6 s): cada control (fixed, webster con
+calibración, actuated, max_pressure) corre 120 s con las mismas claves de
+ventana que Python; las políticas cambian el resultado; determinismo por
+control; forma de `movement_demand`; `VecSim` con control externo y
+observación por grupos en 2 procesos; `observe` por acceso; `run_many` con
+2 workers igual al cálculo local; PyPy → CPython con aviso.

@@ -6,7 +6,9 @@ Worker process for parallel.py: holds some simulations and answers commands.
 Runs under any interpreter that can import the engine, CPython or PyPy:
 the engine is pure Python and PyPy's JIT runs it 1.5–3× faster. The parent
 (which may be CPython with torch/numpy) talks to it over stdin/stdout with
-pickled (command, payload) tuples of plain data.
+pickled (command, payload) tuples of plain data. Specs with engine="rust"
+build a rust_engine.RustSim (same interface; CPython only, the compiled
+module is not built for PyPy).
 
 Commands:
   init    [spec dicts]               build the simulations      → [(obs, snapshot)]

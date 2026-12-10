@@ -12,9 +12,9 @@ as for the Python simulator; the core gets them exported and does the rest
 Controllers are addressed by position in Simulator.signalised_ids, as in
 parallel.py: `core.request_stage(k, stage)`, `core.signals()[k]`.
 
-Not yet (stage 5): control policies other than "fixed" (actuated,
-max_pressure run in Python on Simulator internals) and the "groups"
-observation.
+This is the bare core (fixed plans only). Control policies, the "groups"
+observation and the Simulator-shaped interface that worker.py uses are in
+rust_engine.py: EnvSpec(engine="rust") with parallel.build_sim (stage 5).
 """
 from __future__ import annotations
 
@@ -69,11 +69,9 @@ def shell_sim(spec: EnvSpec) -> Simulator:
         demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
     sim = _ShellSimulator(city, SimulationConfig(**spec.config), seed=spec.seed,
                           randomize_signals=spec.randomize_signals, demand=demand)
-    if not spec.external_control:
-        if spec.control != "fixed":
-            raise NotImplementedError(f"control {spec.control!r} on the Rust core (stage 5)")
-        if "greens" in spec.control_options:
-            apply_fixed_greens(sim, spec.control_options["greens"])
+    if not spec.external_control and spec.control == "fixed" \
+            and "greens" in spec.control_options:
+        apply_fixed_greens(sim, spec.control_options["greens"])
     return sim
 
 
@@ -81,7 +79,10 @@ def build_core(spec: EnvSpec):
     """parallel.build_sim for the Rust core: pre-spawn, warm-up, external
     control if asked, and a first window() so measures start after it."""
     if spec.obs != "approaches":
-        raise NotImplementedError(f"obs {spec.obs!r} on the Rust core (stage 5)")
+        raise NotImplementedError(f"obs {spec.obs!r}: use EnvSpec(engine='rust') / build_sim")
+    if not spec.external_control and spec.control != "fixed":
+        raise NotImplementedError(
+            f"control {spec.control!r} needs the policy loop: use EnvSpec(engine='rust') / build_sim")
     core = core_from_sim(shell_sim(spec), seed=spec.seed)
     if spec.warmup_s > 0:
         core.step(spec.warmup_s)

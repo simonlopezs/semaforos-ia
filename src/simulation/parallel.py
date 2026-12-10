@@ -20,6 +20,8 @@ Workers are separate interpreters (src/simulation/worker.py) talking over
 pipes, so they can be PyPy while the caller is CPython: `python="pypy"`
 (or a path, or the SEMAFOROS_PYTHON environment variable) runs the engine
 1.5–3× faster per core with identical results. Default: this interpreter.
+EnvSpec(engine="rust") runs the compiled core instead (~50–200× faster);
+its workers are always CPython.
 
 Intersections are addressed by position in `Simulator.signalised_ids`
 (a fixed order by coordinates): intersection ids are random UUIDs and
@@ -36,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import warnings
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from queue import Queue
@@ -78,9 +81,17 @@ class EnvSpec:
     # Observation and actions per VecSim step: "approaches" (one entry per
     # signal) or "groups" (control.group_observations; one action per group).
     obs: str = "approaches"
+    # "python": the reference simulator; "rust": the compiled core
+    # (rust_engine.RustSim, CPython workers only; docs/nucleo-rust.md).
+    engine: str = "python"
 
 
 def build_sim(spec: EnvSpec) -> Simulator:
+    if spec.engine == "rust":
+        from src.simulation.rust_engine import build_rust_sim
+        return build_rust_sim(spec)
+    if spec.engine != "python":
+        raise ValueError(f"unknown engine {spec.engine!r}")
     path = None
     if spec.city:
         path = Path(spec.city)
@@ -146,6 +157,16 @@ def resolve_python(python: str | None = None) -> str:
     )
 
 
+def worker_python(specs: list[EnvSpec], python: str | None = None) -> str:
+    """resolve_python, except that the Rust engine needs CPython (the
+    compiled module is built for it): PyPy is replaced, with a warning."""
+    exe = resolve_python(python)
+    if any(s.engine == "rust" for s in specs) and "pypy" in os.path.basename(exe).lower():
+        warnings.warn(f"engine='rust' runs on CPython workers, not {exe}", stacklevel=3)
+        return sys.executable
+    return exe
+
+
 def default_processes() -> int:
     return max(1, (os.cpu_count() or 2) - 1)
 
@@ -199,7 +220,7 @@ def run_many(
     """Run every spec for `seconds` (after its warm-up); measures in spec order.
     Specs are handed to whichever worker is free. `on_result(i, measures)` is
     called as each run finishes (from a worker thread), e.g. to save it."""
-    exe = resolve_python(python)
+    exe = worker_python(specs, python)
     n_workers = min(len(specs), processes or default_processes())
     jobs: Queue = Queue()
     for i, s in enumerate(specs):
@@ -256,7 +277,7 @@ class VecSim:
         self, specs: list[EnvSpec], processes: int | None = None, python: str | None = None,
     ):
         self.n = len(specs)
-        exe = resolve_python(python)
+        exe = worker_python(specs, python)
         n_workers = min(self.n, processes or default_processes())
         # Round-robin envs over workers
         self._slices = [list(range(w, self.n, n_workers)) for w in range(n_workers)]

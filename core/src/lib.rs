@@ -623,6 +623,28 @@ impl Core {
         PyList::new(py, items)
     }
 
+    /// Full runtime state per controller, for policies run in Python
+    /// (stage 5): (current stage, interval code, time in interval,
+    /// target stage or -1, requested stage or -1, switches).
+    fn signal_state<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        let items: Vec<(usize, u8, f64, i64, i64, u64)> = self
+            .sim
+            .controllers
+            .iter()
+            .map(|c| {
+                (
+                    c.current_stage,
+                    c.interval as u8,
+                    c.time_in_interval,
+                    c.target_stage.map_or(-1, |s| s as i64),
+                    c.requested_stage.map_or(-1, |s| s as i64),
+                    c.switches,
+                )
+            })
+            .collect();
+        PyList::new(py, items)
+    }
+
     fn request_stage(&mut self, controller: usize, stage: usize) -> PyResult<()> {
         let c = self.sim.controllers.get_mut(controller).ok_or_else(|| PyIndexError::new_err("controller"))?;
         c.request_stage(stage).map_err(PyIndexError::new_err)

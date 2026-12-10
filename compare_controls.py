@@ -5,6 +5,7 @@ Compare signal control strategies on the same demand and seeds.
     .venv/bin/python compare_controls.py                       # Aguirre / Ruta 5, EOD 7:30
     .venv/bin/python compare_controls.py --seeds 5 --seconds 3600 --python pypy
     .venv/bin/python compare_controls.py --grid --traffic 1.0  # 4x4 test grid
+    .venv/bin/python compare_controls.py --engine rust         # Rust core (…-rust.json)
 
 Steps:
   1. Calibration: the network's own fixed plan, one run per seed; the
@@ -45,6 +46,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--controls", default="fixed,webster,actuated,max_pressure")
     p.add_argument("--processes", type=int, default=None)
     p.add_argument("--python", default=None, help="worker interpreter, e.g. pypy")
+    p.add_argument("--engine", choices=("python", "rust"), default="python",
+                   help="simulator: the Python reference or the Rust core (CPython workers)")
     p.add_argument("--out", default=None)
     return p.parse_args()
 
@@ -53,15 +56,19 @@ def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
     config = {"traffic_level": args.traffic, "max_vehicles": 3000}
     if args.grid:
         return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
-                       randomize_signals=False, warmup_s=args.warmup)
+                       randomize_signals=False, warmup_s=args.warmup, engine=args.engine)
     return EnvSpec(seed=seed, city=args.city, config=config, demand="eod",
                    demand_options={} if args.dynamic else {"static": True},
-                   start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup)
+                   start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup,
+                   engine=args.engine)
 
 
 MEASURES = [
     ("avg_delay_per_trip_s", "demora/viaje s", 1.0),
     ("total_delay_s", "demora total veh-h", 1 / 3600),
+    ("tti_mean", "TTI A", 1.0),
+    ("tti_total", "TTI B", 1.0),
+    ("pti", "PTI", 1.0),
     ("completed_trips", "viajes", 1.0),
     ("stops_per_trip", "detenciones/viaje", 1.0),
     ("entry_wait_s", "espera entrada veh-h", 1 / 3600),
@@ -93,7 +100,10 @@ def cached_run_many(specs: list[EnvSpec], seconds: float, **kw) -> list[dict]:
     CACHE.mkdir(parents=True, exist_ok=True)
 
     def path(spec: EnvSpec) -> Path:
-        key = json.dumps([asdict(spec), seconds], sort_keys=True)
+        d = asdict(spec)
+        if d["engine"] == "python":
+            del d["engine"]  # keys from before the engine field stay valid
+        key = json.dumps([d, seconds], sort_keys=True)
         return CACHE / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 
     results: list = [None] * len(specs)
@@ -166,7 +176,8 @@ def main() -> None:
         row = f"{c:14s}"
         for key, _, _ in MEASURES:
             mean, sd = m[key]
-            row += f"{mean:>15.1f} ± {sd:<6.1f}"
+            row += f"{mean:>15.2f} ± {sd:<6.2f}" if key in ("tti_mean", "tti_total", "pti") \
+                else f"{mean:>15.1f} ± {sd:<6.1f}"
         print(row)
     if ref:
         print()
@@ -175,6 +186,8 @@ def main() -> None:
     print(f"\n{time.time() - t0:.0f} s")
 
     name = "grid" if args.grid else Path(args.city).stem
+    if args.engine != "python":
+        name += f"-{args.engine}"
     out = Path(args.out or f"results/controls-{name}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({

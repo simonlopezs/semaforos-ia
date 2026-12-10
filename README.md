@@ -56,9 +56,11 @@ como uno):
 ```bash
 .venv/bin/python compare_controls.py                    # Aguirre / Ruta 5, EOD 7:30, 5 semillas
 .venv/bin/python compare_controls.py --grid --warmup 300 --seconds 1800
+.venv/bin/python compare_controls.py --engine rust      # mismo cálculo en el núcleo Rust
 ```
 
-Deja `results/controls-<red>.json` y una tabla (media ± desviación).
+Deja `results/controls-<red>.json` (con `--engine rust`,
+`results/controls-<red>-rust.json`) y una tabla (media ± desviación).
 
 `EnvSpec(control="actuated"|"max_pressure", control_options={...})` corre
 un control en cualquier simulación; `demand="eod"` usa la demanda real
@@ -74,6 +76,12 @@ proceso en CPython, ~100× en PyPy (`uv python install pypy@3.11`, y
 mal con muchos procesos: con 8–15 ambos topan en ~400 s simulados por segundo.
 Úsalo con pocos workers. numpy no ayuda: ~70 % del paso son decisiones con
 ramas (semáforo, derecho de paso, pistas) que no se vectorizan.
+
+Núcleo Rust (`core/`, docs/nucleo-rust.md): `EnvSpec(engine="rust")` corre
+el mismo episodio en el paso compilado, ~200× tiempo real en Aguirre cargado,
+con los mismos controles (`control.py`, que actúan desde Python cada
+`period`) y la misma interfaz para `build_sim`, `run_many` y `VecSim`
+(workers CPython). Compilar: `cd core && maturin develop --uv --release`.
 
 Módulos: `simulator.py` (motor), `car_following.py` (ACC), `right_of_way.py`
 (caja del cruce), `movements.py` (geometría de virajes), `demand.py`,
