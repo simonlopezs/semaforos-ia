@@ -44,3 +44,5 @@ core/target/
 runs/
 results/cache-fixedmetric/
 results/cmaes-state.pkl
+results/cache-cmaes-open/
+results/*.pkl

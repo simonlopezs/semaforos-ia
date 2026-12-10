@@ -276,3 +276,18 @@ luego valida 10 semillas × ×0,8/×1,0/×1,2 contra actual, Webster y max-press
 
 Ver el avance: `journalctl --user -u semaforos-es -f`, `tail -n 1 runs/e2-b/eval.jsonl | python -m json.tool`,
 `journalctl --user -u semaforos-cmaes -f`, `systemctl --user stop semaforos-es` para detener (reanudar con `--resume`).
+
+### Validación del CMA-ES (TTI B abierto, plan fijo optimizado)
+
+Validación con 10 semillas por factor de demanda, caché `results/cache-cmaes-open`, frente al plan fijo
+actual (variación del TTI B abierto; negativo = mejor que el plan actual):
+
+| Demanda | CMA-ES | Webster | Max-pressure |
+|---------|--------|---------|--------------|
+| ×0,8 | −26,0 % | −21,9 % | −9,8 % |
+| ×1,0 | −16,9 % | −19,0 % | −12,5 % |
+| ×1,2 | −17,0 % | −18,6 % | −15,2 % |
+
+Conclusión: el plan fijo del CMA-ES queda aproximadamente a la par de Webster; Webster sigue siendo
+ligeramente mejor con ×1,0 y ×1,2 (solo gana el CMA-ES con ×0,8). El listón de «plan fijo optimizado»
+para la red es, por tanto, Webster. Resultado en `results/cmaes-fixed-plan-aguirre-rust.json`.
