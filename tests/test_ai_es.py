@@ -23,6 +23,13 @@ def test_centered_ranks():
     np.testing.assert_allclose(r, [1 / 6, -0.5, 0.5, -1 / 6])
 
 
+def test_centered_ranks_ties_share_average_rank():
+    r = centered_ranks(np.array([1.0, 5.0, 1.0, 1.0, 9.0]))
+    assert r[0] == r[2] == r[3]
+    np.testing.assert_allclose(r, [-0.25, 0.25, -0.25, -0.25, 0.5])
+    assert abs(r.sum()) < 1e-12
+
+
 def test_quadratic_improves_monotonically_on_average():
     dim = 10
     tr = ESTrainer(quadratic, np.zeros(dim), es_params())

@@ -68,7 +68,18 @@ def test_episode_runs_end_to_end(params):
 
 def test_zero_weights_reproduce_the_fixed_plan(params):
     fixed = E.run_episode(None, seed=SEED, params=params)
-    zero = E.run_episode(np.zeros(get_flat(TrafficNet(params)).numel()), seed=SEED, params=params)
+    net = TrafficNet(params)
+    th0 = np.zeros(get_flat(net).numel())
+    # all weights zero except the learnable "0 s" bias (A21): the soft prior alone is the fixed plan
+    off = 0
+    for n_, p_ in net.named_parameters():
+        if n_ == "option_bias":
+            break
+        off += p_.numel()
+    off += params.env.max_delta_s
+    th0[off] = 1.0
+    assert get_flat(net)[off] == pytest.approx(params.arch.center_bias_init)
+    zero = E.run_episode(th0, seed=SEED, params=params)
     keep = E.run_episode(None, seed=SEED, params=params, options=params.env.max_delta_s)
     assert zero["fitness"] == fixed["fitness"] == keep["fitness"]
     assert zero["mean_abs_change_s"] == 0.0

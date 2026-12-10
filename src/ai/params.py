@@ -92,11 +92,11 @@ class EnvParams:
     warmup_s: float = _f(900.0, "A9")
     episode_s: float = _f(3600.0, "A9")
     objective: str = _f("tti_total_open", "A10")  # tti_total_open (TTI B open) | tti_mean_open | delay
-    # Not in the living list: a fixed logit bonus on the "no change" option, so
-    # that a network with all weights at zero reproduces the fixed plan (the
-    # start of E2) and the first perturbations move only the greens whose
-    # learned preference is stronger than this.
-    keep_bonus: float = 0.1
+    # Fixed (non-learnable) logit bonus on the "no change" option. Off since e2-c:
+    # with near-tied logits it won the argmax everywhere and the policy collapsed
+    # to "0 s" (see "Entrenamiento E2"). The soft, learnable version is
+    # ArchParams.center_bias_init (A21).
+    keep_bonus: float = 0.0
 
     @property
     def n_options(self) -> int:
@@ -124,6 +124,9 @@ class ArchParams:
     critic_layers: int = 2
     activation: str = "silu"
     layer_norm: bool = True
+    # A21: initial value (learnable) of the per-option logit bias on the "0 s"
+    # option (centre). A soft prior toward the fixed plan; the other 10 start at 0.
+    center_bias_init: float = _f(0.5, "A21")
 
 
 @dataclass
@@ -145,7 +148,7 @@ class PredictorParams:
 @dataclass
 class ESParams:
     population: int = 32              # candidates per generation (even: antithetic pairs)
-    sigma: float = 0.02               # perturbation std
+    sigma: float = 0.05               # perturbation std
     lr: float = 0.01
     optimizer: str = "adam"           # adam | sgd
     adam_betas: tuple = (0.9, 0.999)

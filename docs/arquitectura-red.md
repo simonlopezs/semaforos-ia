@@ -277,6 +277,22 @@ luego valida 10 semillas × ×0,8/×1,0/×1,2 contra actual, Webster y max-press
 Ver el avance: `journalctl --user -u semaforos-es -f`, `tail -n 1 runs/e2-b/eval.jsonl | python -m json.tool`,
 `journalctl --user -u semaforos-cmaes -f`, `systemctl --user stop semaforos-es` para detener (reanudar con `--resume`).
 
+### Run e2-c (10-12-2026): corrección del colapso de e2-b
+
+e2-b **colapsó a «no hacer nada»**: la política elegía la opción «0 s» en todos los verdes. Causas:
+(1) `keep_bonus = 0,1` sumado al logit central, con logits iniciales casi empatados, ganaba el argmax en todas
+partes; (2) σ = 0,02 sobre ~114 mil parámetros era muy chico, así que muchos candidatos perturbados daban la
+misma política que el centro (fitness idéntico); (3) `centered_ranks` rompía los empates por índice, metiendo
+ruido en el gradiente. Solo se registraba `mean_abs_change_s`.
+
+Cambios en e2-c: `keep_bonus = 0`; en su lugar un sesgo **aprendible** por opción en la decisora
+(`option_bias`, A21, valor inicial); σ y sesgo se ajustaron en dos intentos: con σ = 0,05 y sesgo 0,5 la generación 0 salió **100 % empatada con el centro** (todos los candidatos con el mismo fitness, política 100 % «0 s»), así que la corrida definitiva usa σ = 0,1 y sesgo 0,2 (9 % de empates en la gen 0, fitness de −14,9 a −10,8); fitness iguales reciben el rango
+promedio (misma utilidad); `log.jsonl` registra por generación `center_option_hist` (fracción de cada una de
+las 11 opciones en la política central), `center_mean_abs_change_s` y `frac_tied_with_center` (fracción de
+candidatos con fitness exactamente igual al del centro). Lanzada con 14 procesos (la máquina quedó libre al
+terminar el CMA-ES), población 54, `CPUQuota=1400%`, mismas 10 h, sin `--keep-bonus`:
+`train_es.py --name e2-c --population 54 --processes 14 --generations 300 --sigma 0.1 --share-round-weights --curriculum-generations 150 --eval-every 10 --set predictor.use=true --set predictor.horizon_pulses=2 --set arch.center_bias_init=0.2`.
+
 ### Validación del CMA-ES (TTI B abierto, plan fijo optimizado)
 
 Validación con 10 semillas por factor de demanda, caché `results/cache-cmaes-open`, frente al plan fijo

@@ -309,6 +309,7 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A18 | Generalidad | requisito de diseño: la misma red debe funcionar en cualquier ciudad (pesos compartidos por cruce/calle, nada atado a La Serena); se entrena con recortes de La Serena y Coquimbo y se prueba en un recorte nunca visto | otras ciudades chilenas, de otros países, grillas sintéticas | Simón, 09-12-2026 |
 | A19 | Matriz de virajes | por pista, con intención; memoria rápida (~10 min) + lenta; β global + ajuste por cruce | ventana, β, fracción reactiva | sección «Matriz de virajes» |
 | A20 | Uso del escenario paralelo | entrenamiento (mérito) → después operación | horizonte 1–3 pulsos | sección «Matriz de virajes» |
+| A21 | Sesgo inicial de la opción «0 s» | +0,5 en el logit de la opción central, aprendible (e2-c usa 0,2) (un sesgo por opción en la decisora); el resto parte en 0 | 0–1 | prior suave hacia el plan fijo; reemplaza el bono fijo `keep_bonus` (e2-b colapsó por él) |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier

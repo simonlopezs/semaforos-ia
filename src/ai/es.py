@@ -55,9 +55,18 @@ Evaluate = Callable[[np.ndarray, EpisodeSpec], float]
 
 
 def centered_ranks(x: np.ndarray) -> np.ndarray:
-    """Ranks scaled to [-0.5, 0.5] (ties broken by order)."""
+    """Ranks scaled to [-0.5, 0.5]; equal values share their average rank."""
+    x = np.asarray(x)
+    order = np.argsort(x, kind="stable")
     r = np.empty(len(x), dtype=np.float64)
-    r[np.argsort(x, kind="stable")] = np.arange(len(x))
+    r[order] = np.arange(len(x))
+    xs = x[order]
+    start = 0
+    for i in range(1, len(x) + 1):
+        if i == len(x) or xs[i] != xs[start]:
+            if i - start > 1:
+                r[order[start:i]] = (start + i - 1) / 2.0
+            start = i
     return r / max(1, len(x) - 1) - 0.5
 
 
@@ -100,9 +109,13 @@ def _init_worker(threads: int) -> None:
         pass
 
 
-def _run(job) -> float:
+def _run(job):
+    """float fitness, or (fitness, info) if the evaluator returns a dict."""
     evaluate, theta, spec = job
-    return float(evaluate(theta, spec))
+    v = evaluate(theta, spec)
+    if isinstance(v, dict):
+        return float(v["fitness"]), v
+    return float(v)
 
 
 def _mean_fitness(evaluate: Evaluate, theta: np.ndarray, specs: list[EpisodeSpec]) -> float:
@@ -133,6 +146,7 @@ class ESTrainer:
         self.generation = 0
         self.log: list[dict] = []
         self._pool: ProcessPoolExecutor | None = None
+        self._infos: list = []
 
     # --- episodes ---------------------------------------------------------
     def episodes(self, gen: int, candidate: int = 0) -> list[EpisodeSpec]:
@@ -165,6 +179,8 @@ class ESTrainer:
                     initializer=_init_worker, initargs=(self.es.threads_per_process,))
             vals = list(self._pool.map(_run, jobs))
         k = self.es.episodes_per_eval
+        self._infos = [v[1] if isinstance(v, tuple) else None for v in vals]
+        vals = [v[0] if isinstance(v, tuple) else v for v in vals]
         return np.asarray(vals, dtype=np.float64).reshape(len(thetas), k).mean(axis=1)
 
     def close(self) -> None:
@@ -189,6 +205,17 @@ class ESTrainer:
             specs.append(self.episodes(gen, len(specs)))
         fit = self._evaluate_all(thetas, specs)
         center_fit = float(fit[-1]) if center else None
+        # diagnostics: options chosen by the centre policy (fraction per option)
+        # and how many candidates are indistinguishable from the centre
+        opt_hist = tie_frac = mac = None
+        if center:
+            k = es.episodes_per_eval
+            hs = [i["opt_hist"] for i in self._infos[-k:] if i and "opt_hist" in i]
+            if hs:
+                h = np.sum(hs, axis=0)
+                opt_hist = [round(float(x), 4) for x in h / max(1.0, h.sum())]
+                mac = float(np.mean([i["mean_abs_change_s"] for i in self._infos[-k:] if i]))
+            tie_frac = float(np.mean(fit[: 2 * n] == center_fit))
         fit = fit[: 2 * n]
         if es.rank_shaping:
             w = centered_ranks(fit)
@@ -203,6 +230,7 @@ class ESTrainer:
             "generation": gen, "curriculum": specs[0][0].curriculum,
             "fitness_mean": float(fit.mean()), "fitness_max": float(fit.max()),
             "fitness_min": float(fit.min()), "center_fitness": center_fit,
+            "center_option_hist": opt_hist, "center_mean_abs_change_s": mac, "frac_tied_with_center": tie_frac,
             "grad_norm": float(np.linalg.norm(grad)), "theta_norm": float(np.linalg.norm(self.theta)),
             "seconds": round(time.time() - t0, 3),
         }

@@ -210,6 +210,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         greens = [list(g) for g in plan]
         push(greens)
     center = env.max_delta_s
+    opt_counts = np.zeros(env.n_options, dtype=np.int64)
     for _ in range(n_pulses):
         if net is not None or options is not None:
             ta = time.time()
@@ -226,6 +227,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
                 logits = out.logits.clone()
                 logits[:, center] += env.keep_bonus
                 idx = select_options(logits, policy_mode, gen)
+                opt_counts += torch.bincount(idx, minlength=env.n_options).numpy()
             else:
                 idx = torch.full((obs.n_greens,), int(options), dtype=torch.long)
             cur = torch.tensor(b.flat_greens(greens), dtype=torch.float32)
@@ -253,6 +255,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "tti_b_unfinished": tti["tti_total"], "tti_a_unfinished": tti["tti_mean"],
         "spillback_s": m["spillback_s"], "completed_trips": m["completed_trips"],
         "mean_abs_change_s": mods / max(1, n_pulses),
+        "opt_hist": [int(x) for x in opt_counts],
         "seed": int(seed), "curriculum": float(curriculum),
         "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
         "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
@@ -279,3 +282,11 @@ def evaluate(theta, spec) -> float:
     """evaluate(vector, EpisodeSpec) -> fitness (higher is better), picklable."""
     torch.set_num_threads(1)
     return float(evaluate_record(theta, spec)["fitness"])
+
+
+def evaluate_info(theta, spec) -> dict:
+    """Like evaluate, plus the option histogram (ESTrainer logs it for the centre policy)."""
+    torch.set_num_threads(1)
+    r = evaluate_record(theta, spec)
+    return {"fitness": float(r["fitness"]), "opt_hist": r["opt_hist"],
+            "mean_abs_change_s": r["mean_abs_change_s"]}

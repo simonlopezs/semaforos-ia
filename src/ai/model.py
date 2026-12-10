@@ -139,6 +139,10 @@ class TrafficNet(nn.Module):
                        ar.decider_layers, layer_norm=ar.layer_norm, **a)
         self.option_emb = nn.Embedding(self.n_options, ar.option_emb)
         self.scorer = mlp(H + ar.option_emb + self.k, H, 1, ar.decider_layers, **a)
+        # learnable per-option logit bias, a soft prior on the "0 s" option (A21)
+        ob_init = torch.zeros(self.n_options)
+        ob_init[self.n_options // 2] = ar.center_bias_init
+        self.option_bias = nn.Parameter(ob_init)
 
         self.critic = mlp(pool_width(ar.critic_pool) * H, H, 1, ar.critic_layers, **a)
 
@@ -197,7 +201,7 @@ class TrafficNet(nn.Module):
         else:
             cons = []
         logits = self.scorer(torch.cat([ctx.unsqueeze(1).expand(G, O, H), opt, *cons], dim=-1))
-        logits = logits.squeeze(-1)
+        logits = logits.squeeze(-1) + self.option_bias
 
         # 5. critic
         gi = x.graph_index()

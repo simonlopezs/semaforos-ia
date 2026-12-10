@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.ai.env import Setup, evaluate, plan_from_json, run_episode
+from src.ai.env import Setup, evaluate_info as evaluate, plan_from_json, run_episode
 from src.ai.es import ESTrainer, _init_worker
 from src.ai.model import TrafficNet, get_flat
 from src.ai.params import AIParams
