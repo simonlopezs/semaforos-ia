@@ -43,7 +43,7 @@ import torch
 
 from src.ai.env import Setup, evaluate_info as evaluate, plan_from_json, run_episode
 from src.ai.es import ESTrainer, _init_worker
-from src.ai.model import TrafficNet, get_flat
+from src.ai.model import TrafficNet, get_flat, trainable_mask
 from src.ai.params import AIParams
 
 CMA_JSON = Path("results/cmaes-fixed-plan-aguirre-rust.json")
@@ -76,6 +76,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--curriculum-start", type=float, default=None)
     p.add_argument("--curriculum-generations", type=int, default=None)
     p.add_argument("--curriculum-mode", choices=("linear", "fixed"), default=None)
+    p.add_argument("--train-subset", choices=("all", "head"), default=None,
+                   help="head: ES only on the decider head (ctx, scorer, option emb/bias); the rest stays frozen")
     p.add_argument("--eval-every", type=int, default=10, help="generations between evaluations (0 = never)")
     p.add_argument("--init-weights", default=None, metavar="PATH",
                    help="theta.npy (or its directory) of pretrain_imitation.py: ES starts from there")
@@ -98,6 +100,7 @@ def build_params(a: argparse.Namespace) -> AIParams:
     put("es", "processes", a.processes)
     put("es", "episodes_per_eval", a.episodes_per_eval)
     put("es", "seed", a.seed)
+    put("es", "train_subset", a.train_subset)
     put("arch", "hidden", a.hidden)
     if a.share_round_weights:
         put("arch", "share_round_weights", True)
@@ -284,11 +287,14 @@ def main() -> None:
             theta0 = w0
             log(f"initial weights from {wp}")
         params.es.checkpoint_every = 1
-        tr = ESTrainer(evaluate, theta0, params, out_dir=out, payload=payload)
+        mask = trainable_mask(TrafficNet(params), params.es.train_subset)
+        n_train = theta0.size if mask is None else int(mask.sum())
+        tr = ESTrainer(evaluate, theta0, params, out_dir=out, payload=payload, mask=mask)
         (out / "config.json").write_text(json.dumps({"params": params.to_dict(), "setup": setup.__dict__,
-                                                     "argv": sys.argv[1:], "n_params": int(theta0.size)},
+                                                     "argv": sys.argv[1:], "n_params": int(theta0.size),
+                                                     "n_trainable": n_train, "train_subset": params.es.train_subset},
                                                     indent=1))
-        log(f"new run {out}: {theta0.size} parameters")
+        log(f"new run {out}: {theta0.size} parameters, {n_train} trainable ({params.es.train_subset})")
     params.es.checkpoint_every = 1
     payload_params.update(params.to_dict())
     log("config:", json.dumps({"es": params.es.__dict__, "arch": params.arch.__dict__,

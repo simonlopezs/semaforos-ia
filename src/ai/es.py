@@ -126,11 +126,14 @@ class ESTrainer:
     def __init__(self, evaluate: Evaluate, theta0, params: AIParams | None = None,
                  out_dir: str | Path | None = None,
                  curriculum: Callable[[int], float] | None = None,
-                 payload: Callable[[int, int], dict] | None = None):
+                 payload: Callable[[int, int], dict] | None = None,
+                 mask: np.ndarray | None = None):
         """`evaluate` must be picklable (a module-level function) when
         processes > 1. `curriculum(generation) -> c`: default from
         params.world (A16). `payload(generation, episode) -> dict` goes into
-        every EpisodeSpec (e.g. which city cut-out)."""
+        every EpisodeSpec (e.g. which city cut-out). `mask` (bool over theta): only those parameters
+        are perturbed and updated, the rest stay as in theta0 (noise, gradient and Adam have the
+        size of the active part)."""
         self.params = params or AIParams()
         self.es = self.params.es
         if self.es.population % 2:
@@ -138,11 +141,13 @@ class ESTrainer:
         self.evaluate = evaluate
         self.theta = np.asarray(theta0, dtype=np.float64).copy()
         self.dim = self.theta.size
+        self.idx = None if mask is None else np.flatnonzero(mask)
+        self.n_active = self.dim if self.idx is None else int(self.idx.size)
         self.out_dir = Path(out_dir) if out_dir else None
         self.curriculum = curriculum or (lambda g: curriculum_at(g, self.params.world))
         self.payload = payload
-        self.opt = (Adam(self.dim, self.es.lr, self.es.adam_betas) if self.es.optimizer == "adam"
-                    else SGD(self.dim, self.es.lr))
+        self.opt = (Adam(self.n_active, self.es.lr, self.es.adam_betas) if self.es.optimizer == "adam"
+                    else SGD(self.n_active, self.es.lr))
         self.generation = 0
         self.log: list[dict] = []
         self._pool: ProcessPoolExecutor | None = None
@@ -165,7 +170,15 @@ class ESTrainer:
 
     def noise(self, gen: int) -> np.ndarray:
         rng = np.random.default_rng([self.es.seed, gen, 0])
-        return rng.standard_normal((self.es.population // 2, self.dim))
+        return rng.standard_normal((self.es.population // 2, self.n_active))
+
+    def _perturb(self, eps_i: np.ndarray, sign: float) -> np.ndarray:
+        th = self.theta.copy()
+        if self.idx is None:
+            th += sign * self.es.sigma * eps_i
+        else:
+            th[self.idx] += sign * self.es.sigma * eps_i
+        return th
 
     # --- evaluation -------------------------------------------------------
     def _evaluate_all(self, thetas: list[np.ndarray], specs: list[list[EpisodeSpec]]) -> np.ndarray:
@@ -197,7 +210,7 @@ class ESTrainer:
         thetas, specs = [], []
         for i in range(n):
             for sign in (1.0, -1.0):
-                thetas.append(self.theta + sign * es.sigma * eps[i])
+                thetas.append(self._perturb(eps[i], sign))
                 specs.append(self.episodes(gen, len(specs)))
         center = es.eval_center_every and gen % es.eval_center_every == 0
         if center:
@@ -224,8 +237,12 @@ class ESTrainer:
             w = (fit - fit.mean()) / (sd if sd > 0 else 1.0)
         w_pos, w_neg = w[0::2], w[1::2]
         grad = (w_pos - w_neg) @ eps / (2 * n * es.sigma)
-        grad = grad - es.weight_decay * self.theta
-        self.theta = self.theta + self.opt.step(grad)
+        th_act = self.theta if self.idx is None else self.theta[self.idx]
+        grad = grad - es.weight_decay * th_act
+        if self.idx is None:
+            self.theta = self.theta + self.opt.step(grad)
+        else:
+            self.theta[self.idx] += self.opt.step(grad)
         rec = {
             "generation": gen, "curriculum": specs[0][0].curriculum,
             "fitness_mean": float(fit.mean()), "fitness_max": float(fit.max()),
@@ -278,7 +295,11 @@ class ESTrainer:
         out_dir = Path(out_dir)
         with open(out_dir / "checkpoint.pkl", "rb") as f:
             st = pickle.load(f)
-        tr = cls(evaluate, st["theta"], AIParams.from_dict(st["params"]), out_dir=out_dir, **kw)
+        params = AIParams.from_dict(st["params"])
+        if "mask" not in kw and params.es.train_subset != "all":
+            from src.ai.model import TrafficNet, trainable_mask
+            kw["mask"] = trainable_mask(TrafficNet(params), params.es.train_subset)
+        tr = cls(evaluate, st["theta"], params, out_dir=out_dir, **kw)
         tr.generation = st["generation"]
         tr.log = st["log"]
         tr.opt.__dict__.update(st["opt"])

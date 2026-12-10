@@ -158,6 +158,7 @@ class ESParams:
     episodes_per_eval: int = 1        # episodes (common seeds) per candidate
     common_seeds: bool = True         # every candidate of a generation sees the same episodes
     policy_mode: str = "argmax"       # argmax | sample
+    train_subset: str = "all"         # all | head: ES only on the decider head (ctx, scorer, option emb/bias)
     processes: int = 2                # max parallel evaluation processes (shared machine)
     threads_per_process: int = 1      # torch threads inside each evaluation process
     eval_center_every: int = 1        # evaluate the mean parameters every N generations (0 = never)

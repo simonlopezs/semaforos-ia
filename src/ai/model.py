@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from torch import Tensor, nn
 
@@ -235,6 +236,20 @@ def apply_options(greens: Tensor, idx: Tensor, env: EnvParams) -> Tensor:
 
 def count_parameters(module: nn.Module) -> int:
     return sum(p.numel() for p in module.parameters())
+
+
+HEAD_PREFIXES = ("ctx.", "scorer.", "option_emb.", "option_bias")
+
+
+def trainable_mask(module: nn.Module, subset: str = "all") -> np.ndarray | None:
+    """Boolean mask over the flat parameter vector (None = all trainable). `head`: only the decider
+    head (ctx, scorer, option embedding and bias); perception, GRU and critic stay frozen."""
+    if subset == "all":
+        return None
+    if subset != "head":
+        raise ValueError(f"unknown train subset {subset!r}")
+    parts = [np.full(p.numel(), n.startswith(HEAD_PREFIXES)) for n, p in module.named_parameters()]
+    return np.concatenate(parts)
 
 
 def get_flat(module: nn.Module) -> Tensor:

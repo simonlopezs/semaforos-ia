@@ -98,3 +98,30 @@ def test_green_toy_with_traffic_net_improves():
                         for s in range(1000, 1006)])
     before, after = score(theta0), score(tr.theta)
     assert after > before + 0.3 * abs(before), (before, after)
+
+
+def test_masked_es_moves_only_active_parameters():
+    dim = 10
+    mask = np.zeros(dim, bool)
+    mask[3:7] = True
+    theta0 = np.arange(dim, dtype=float)
+    tr = ESTrainer(quadratic, theta0, es_params(weight_decay=0.01), mask=mask)
+    tr.train(5)
+    np.testing.assert_array_equal(tr.theta[~mask], theta0[~mask])
+    assert np.any(tr.theta[mask] != theta0[mask])
+    assert tr.opt.m.size == 4
+
+
+def test_trainable_mask_head_excludes_encoder_and_critic():
+    from src.ai.model import TrafficNet, trainable_mask
+    net = TrafficNet(AIParams())
+    assert trainable_mask(net, "all") is None
+    m = trainable_mask(net, "head")
+    sizes = {n: p.numel() for n, p in net.named_parameters()}
+    want = sum(v for n, v in sizes.items() if n.startswith(("ctx.", "scorer.", "option_emb.", "option_bias")))
+    assert m.sum() == want and 0 < want < sum(sizes.values())
+    off = 0
+    for n, k in sizes.items():
+        if n.startswith(("critic.", "mov_enc.", "node_enc.", "rounds.", "memory.", "green_enc.")):
+            assert not m[off:off + k].any(), n
+        off += k
