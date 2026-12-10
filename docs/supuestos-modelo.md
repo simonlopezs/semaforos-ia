@@ -245,7 +245,7 @@ dice cómo piensa la red por dentro.
 
 | Punto | Decisión |
 |---|---|
-| Sensores | **Realistas**: solo lo que mediría una cámara o espira en cada acceso: autos detenidos y en movimiento hasta ~100 m, ocupación, estado del semáforo y tiempo en la fase. Nada de rutas ni destinos de los vehículos. Lo aprendido debe poder instalarse en un cruce real. Además ve los verdes vigentes de cada semáforo. |
+| Sensores | **Se define al final** (Simón, 09-12-2026): todo lo que tiene que ver con llevarlo a la realidad (sensores, alcance, ruido, caídas) se parametriza cuando haya un modelo estudiado. Mientras tanto, lo que ve la red se define junto con la arquitectura, sin restringirlo a sensores reales. |
 | Acción | **Un solo nivel central por pulso** (reemplaza los dos niveles del punto 12). Cada pulso, la central cambia **solo los verdes de cada etapa de todos los semáforos a la vez**; nada de ciclo ni desfase como decisión (el ciclo es la suma de verdes + amarillo + todo rojo; la coordinación queda implícita en la decisión conjunta). Orden de etapas fijo; dentro del pulso el plan se ejecuta fijo, sin ajuste local. El plan nuevo entra al terminar el ciclo en curso. |
 | Límite de cambio | **Acción = cambio entero en segundos por verde, entre −5 y +5 s por pulso** (11 opciones por verde; p. ej. A +1, B +3, F +5, G −4), decidido para cada verde de cada semáforo a la vez. Así cada semáforo se mueve distinto en cada pulso y la suavidad queda garantizada. La suavidad es restricción de diseño (09-12-2026, Simón): el conductor en la fila se acostumbra al ritmo del semáforo y un corte brusco del verde puede provocar accidentes; además filtra el ruido de los sensores y evita que los navegadores cambien de ruta en masa. El plan parte del fijo actual (o Webster) y la red lo corrige. Como la acción es relativa, la red ve también los verdes vigentes. |
 | Largo del pulso | **Parámetro de arquitectura** (1–10 min). La prueba con regla simple apunta a 3–5 min. |
@@ -296,8 +296,8 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A4 | Amarillo / todo rojo | los del plan actual | — | límite duro |
 | A5 | Momento de aplicar el cambio | al terminar el ciclo en curso | — | no cortar un verde |
 | A6 | Plan de partida | plan fijo actual | fijo / Webster | la red corrige alrededor de él |
-| A7 | Alcance de los sensores | ~100 m por acceso | 50–150 m | cámara o espira realista |
-| A8 | Qué ve la red | detenidos y en movimiento por acceso, ocupación, estado y tiempo en fase, verdes vigentes | agregar historia de pulsos | sensores realistas |
+| A7 | Alcance de los sensores | se define al final | 50–150 m | aplicación real, después del modelo estudiado |
+| A8 | Qué ve la red | se define con la arquitectura (sin restricción de sensores reales por ahora); incluye los verdes vigentes | — | diseño de la red |
 | A9 | Episodio | 15 min de calentamiento con plan fijo + 60 min controlados | — | igual que la comparación de controles |
 | A10 | Objetivo de entrenamiento | demora acumulada (≡ TTI B) | TTI A | punto 10; ambos se reportan, más PTI |
 | A11 | Demanda total por episodio | ×U(0,8; 1,2) sobre la punta EOD | ±10 a ±30 % | punto 13 |
@@ -305,7 +305,7 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A13 | Población de conductores | distraídos 10–20 %; impulsivos/cautelosos ±50 % de su fracción; motos ±50 %; navegadores 10–30 %; distancias entre autos ±15 % | — | punto 13 |
 | A14 | Detenciones en la orilla | probabilidad por calle y fracción de detenedores ×U(0,5; 1,5) | — | punto 13 |
 | A16 | Currículo de aleatorización | rangos que parten cerca del escenario calibrado y se ensanchan a medida que la red mejora, hasta los rangos completos | ritmo de ensanche | aprendizaje más rápido y estable |
-| A17 | Condiciones de los sensores | perfectos dentro de su alcance (sin ruido, sin caídas) | ruido ±10–20 %, accesos caídos, alcance 50–150 m | iteración 1 simple |
+| A17 | Condiciones de los sensores | se define al final | ruido ±10–20 %, accesos caídos, alcance 50–150 m | aplicación real, después del modelo estudiado |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
