@@ -281,3 +281,27 @@ pero la diferencia entre pulsos (≈ 8 s) es del orden de una desviación entre 
 rinde mejor. Con 60 s el flujo medido en una ventana tan corta es ruidoso y el plan oscila; con 600 s el plan se
 parece al Webster fijo y reacciona poco. Una regla de Webster por pulso no supera al Webster fijo ni al actuated;
 sirve de piso para lo que debería mejorar una red con coordinación.
+
+## Parámetros de arquitectura (lista viva)
+
+Todo lo decidido para el entorno y la red es **valor inicial**, no definitivo: cada
+parámetro se puede modificar y probar. Esta tabla es la única lista; cuando se
+cambie un valor, se cambia aquí y en la configuración del código.
+
+| # | Parámetro | Valor inicial | Rango a explorar | Origen |
+|---|---|---|---|---|
+| A1 | Largo del pulso | 180 s | 60–600 s | prueba con regla simple: 180–300 s rinde mejor |
+| A2 | Cambio máximo por verde y pulso | ±5 s, enteros (11 opciones) | ±2 a ±8 s | suavidad para el conductor |
+| A3 | Verde mínimo / máximo | 5 s / 60 s | — | límite duro |
+| A4 | Amarillo / todo rojo | los del plan actual | — | límite duro |
+| A5 | Momento de aplicar el cambio | al terminar el ciclo en curso | — | no cortar un verde |
+| A6 | Plan de partida | plan fijo actual | fijo / Webster | la red corrige alrededor de él |
+| A7 | Alcance de los sensores | ~100 m por acceso | 50–150 m | cámara o espira realista |
+| A8 | Qué ve la red | detenidos y en movimiento por acceso, ocupación, estado y tiempo en fase, verdes vigentes | agregar historia de pulsos | sensores realistas |
+| A9 | Episodio | 15 min de calentamiento con plan fijo + 60 min controlados | — | igual que la comparación de controles |
+| A10 | Objetivo de entrenamiento | demora acumulada (≡ TTI B) | TTI A | punto 10; ambos se reportan, más PTI |
+| A11 | Demanda total por episodio | ×U(0,8; 1,2) sobre la punta EOD | ±10 a ±30 % | punto 13 |
+| A12 | Reparto origen-destino | cada celda OD × lognormal(σ = 0,2), renormalizada al total | σ 0,1–0,3 | punto 13 |
+| A13 | Población de conductores | distraídos 10–20 %; impulsivos/cautelosos ±50 % de su fracción; motos ±50 %; navegadores 10–30 %; distancias entre autos ±15 % | — | punto 13 |
+| A14 | Detenciones en la orilla | probabilidad por calle y fracción de detenedores ×U(0,5; 1,5) | — | punto 13 |
+| A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
