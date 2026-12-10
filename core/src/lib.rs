@@ -329,6 +329,7 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
                 target_stage: opt(target[k]),
                 requested_stage: opt(req[k]),
                 switches: switches[k],
+                pending_plan: None,
             }
         })
         .collect();
@@ -648,6 +649,19 @@ impl Core {
     fn request_stage(&mut self, controller: usize, stage: usize) -> PyResult<()> {
         let c = self.sim.controllers.get_mut(controller).ok_or_else(|| PyIndexError::new_err("controller"))?;
         c.request_stage(stage).map_err(PyIndexError::new_err)
+    }
+
+    /// New fixed greens (s per stage) for one controller, clamped to
+    /// [min_green, max_green]. Applied at the end of the cycle in progress.
+    #[pyo3(signature = (controller, greens, min_green = 5.0, max_green = 60.0))]
+    fn set_plan(&mut self, controller: usize, greens: Vec<f64>, min_green: f64, max_green: f64) -> PyResult<()> {
+        let c = self.sim.controllers.get_mut(controller).ok_or_else(|| PyIndexError::new_err("controller"))?;
+        c.set_plan(&greens, min_green, max_green).map_err(PyValueError::new_err)
+    }
+
+    /// Current fixed greens per controller (not the pending plan).
+    fn fixed_greens(&self) -> Vec<Vec<f64>> {
+        self.sim.controllers.iter().map(|c| c.fixed_green.clone()).collect()
     }
 
     /// External control on every controller (True) or back to fixed time.

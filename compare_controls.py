@@ -48,6 +48,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--python", default=None, help="worker interpreter, e.g. pypy")
     p.add_argument("--engine", choices=("python", "rust"), default="python",
                    help="simulator: the Python reference or the Rust core (CPython workers)")
+    p.add_argument("--min-green", type=float, default=None,
+                   help="green limits for webster/actuated/max_pressure/pulse (default: each one's own)")
+    p.add_argument("--max-green", type=float, default=None)
+    p.add_argument("--pulses", default="60,180,300,600",
+                   help="pulse lengths (s) for the pulse_webster control")
     p.add_argument("--out", default=None)
     return p.parse_args()
 
@@ -128,7 +133,12 @@ def cached_run_many(specs: list[EnvSpec], seconds: float, **kw) -> list[dict]:
 def main() -> None:
     args = parse_args()
     seeds = list(range(1, args.seeds + 1))
-    controls = args.controls.split(",")
+    controls = []
+    for c in args.controls.split(","):
+        if c == "pulse_webster":
+            controls += [f"pulse_webster:{int(float(x))}" for x in args.pulses.split(",")]
+        else:
+            controls.append(c)
     kw = {"processes": args.processes, "python": args.python}
     t0 = time.time()
 
@@ -142,7 +152,9 @@ def main() -> None:
          for s in range(len(fixed_runs[0]["stage_lane_flows"][k]))]
         for k in range(n_flows)
     ]
-    greens = webster_greens(flows, fixed_runs[0]["groups"])
+    greens = webster_greens(flows, fixed_runs[0]["groups"],
+                            **({"min_green": args.min_green} if args.min_green is not None else {}),
+                            max_green=args.max_green)
 
     # 2. The other strategies, all in one batch
     specs, labels = [], []
@@ -153,8 +165,16 @@ def main() -> None:
             spec = base_spec(args, s)
             if c == "webster":
                 spec = replace(spec, control_options={"greens": greens})
+            elif c.startswith("pulse_webster"):
+                # pulse_webster:60 -> pulse_s=60 ; bare name -> --pulses
+                opts = {"min_green": args.min_green if args.min_green is not None else 5.0,
+                        "max_green": args.max_green if args.max_green is not None else 60.0,
+                        "pulse_s": float(c.split(":")[1])}
+                spec = replace(spec, control="pulse_webster", control_options=opts)
             else:
-                spec = replace(spec, control=c)
+                opts = {k: v for k, v in (("min_green", args.min_green), ("max_green", args.max_green))
+                        if v is not None}
+                spec = replace(spec, control=c, control_options=opts)
             specs.append(spec)
             labels.append(c)
     print(f"{len(specs)} runs: {', '.join(c for c in controls if c != 'fixed')} …", flush=True)

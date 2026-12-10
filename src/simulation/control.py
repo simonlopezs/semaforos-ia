@@ -274,7 +274,38 @@ def _set_green_limits(sim: Simulator, min_green: float | None, max_green: float 
                 st.max_green = max_green
 
 
-POLICIES = {"actuated": ActuatedPolicy, "max_pressure": MaxPressurePolicy}
+class PulseWebsterPolicy(Policy):
+    """Pulse scheme (Rust engine): every `pulse_s` a central sets, for all
+    nodes at once, new fixed greens per stage (Webster on the flows of the
+    previous pulse, common cycle 60-120 s, greens in [min_green, max_green]).
+    Stage order is fixed, the plan is not adjusted locally within a pulse,
+    and a node adopts it at the end of its current cycle (Core.set_plan).
+    The first pulse runs the network's own plan."""
+
+    def __init__(self, pulse_s: float = 300.0, min_green: float = 5.0, max_green: float = 60.0):
+        super().__init__()
+        self.period = pulse_s
+        self.min_green = min_green
+        self.max_green = max_green
+        self._since: tuple[float, dict] | None = None
+        self.plans: list = []   # (time, greens) per pulse, for inspection
+
+    def prepare(self, sim: Simulator) -> None:
+        pass  # signals stay fixed-time: the policy only swaps the plan
+
+    def act(self, sim: Simulator) -> None:
+        if self._since is not None and sim.time > self._since[0]:
+            flows = stage_lane_flows(sim, self._since)
+            greens = webster_greens(flows, signal_groups(sim), min_green=self.min_green,
+                                    common_cycle=True, max_green=self.max_green)
+            for iid, g in zip(sim.signalised_ids, greens):
+                sim.set_plan(iid, g, self.min_green, self.max_green)
+            self.plans.append((sim.time, greens))
+        self._since = arrivals_snapshot(sim)
+
+
+POLICIES = {"actuated": ActuatedPolicy, "max_pressure": MaxPressurePolicy,
+            "pulse_webster": PulseWebsterPolicy}
 
 
 def advance(sim: Simulator, seconds: float) -> None:
@@ -293,11 +324,19 @@ def advance(sim: Simulator, seconds: float) -> None:
 # Fixed-time plans
 # ---------------------------------------------------------------------------
 
-def stage_lane_flows(sim: Simulator) -> list[list[float]]:
+def arrivals_snapshot(sim: Simulator) -> tuple[float, dict]:
+    """(time, cumulative stop-line arrivals per approach), the `since` of
+    stage_lane_flows for a window."""
+    return sim.time, {k: a.arrivals for k, a in sim.metrics.approaches.items()}
+
+
+def stage_lane_flows(sim: Simulator, since: tuple[float, dict] | None = None) -> list[list[float]]:
     """Per signalised intersection (sim.signalised_ids order), per stage: the
     critical lane flow (veh/h), i.e. the busiest lane among the approaches
-    the stage serves, measured by stop-line arrivals since t=0."""
-    hours = max(sim.time, 1.0) / 3600.0
+    the stage serves, measured by stop-line arrivals since t=0 (or since
+    `since`, an arrivals_snapshot: only the window after it)."""
+    t0, base = since if since is not None else (0.0, {})
+    hours = max(sim.time - t0, 1.0) / 3600.0
     out = []
     for iid in sim.signalised_ids:
         ctrl = sim.city.signal_controllers[iid]
@@ -308,7 +347,7 @@ def stage_lane_flows(sim: Simulator) -> list[list[float]]:
                 st = sim.metrics.approaches.get((iid, sid))
                 if st is None:
                     continue
-                best = max(best, st.arrivals / hours / _lanes_into(sim, sid, iid))
+                best = max(best, (st.arrivals - base.get((iid, sid), 0)) / hours / _lanes_into(sim, sid, iid))
             flows.append(best)
         out.append(flows)
     return out
@@ -318,6 +357,7 @@ def webster_greens(
     flows: list[list[float]], groups: list[list[int]],
     lost_per_stage: float = 6.0, min_green: float = 10.0,
     min_cycle: float = 60.0, max_cycle: float = 120.0, common_cycle: bool = True,
+    max_green: float | None = None,
 ) -> list[list[float]]:
     """
     Webster's plan from stage_lane_flows (averaged over runs): cycle
@@ -325,7 +365,7 @@ def webster_greens(
     time after lost time split by each stage's flow ratio y = q / s.
     `common_cycle`: every group runs the longest of their cycles (signals
     a block apart need the same cycle to keep any progression; this is what
-    a network plan does), each with its own split. Members of a group get
+    a network plan does), each with its own split. `max_green` caps every green. Members of a group get
     the same greens (they run as one). Returns greens per signalised index.
     """
     plans = []
@@ -347,6 +387,8 @@ def webster_greens(
             g = [gi * effective / sum(g) for gi in g]  # min greens keep the cycle
         else:
             g = [effective / n] * n
+        if max_green is not None:
+            g = [min(max_green, x) for x in g]
         for k in group:
             greens[k] = g
     return greens

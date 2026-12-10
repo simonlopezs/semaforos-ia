@@ -388,3 +388,24 @@ observación por grupos en 2 procesos; `observe` por acceso; `run_many` con
 - **Desde ahí, Rust manda**: los cambios de supuestos se hacen solo en Rust. Python
   queda congelado como referencia de la iteración 1, con los tests cortos de
   `tests/test_rust_core.py`.
+
+## Cambio de plan en ejecución: `Core.set_plan` (09-12-2026)
+
+`Core.set_plan(controller, greens, min_green=5, max_green=60)` cambia los verdes por etapa
+de un nodo (`RustSim.set_plan(iid, greens)`; `Core.fixed_greens()` lee el plan vigente).
+Solo cambian los verdes: el orden de etapas, el amarillo y el todo rojo no se tocan, y el
+ciclo es la suma de verdes + intervalos (no se decide). Sin desfase ni reloj común.
+
+Regla de transición:
+
+- El plan nuevo queda **pendiente** y entra cuando el controlador está por empezar la etapa 0
+  de nuevo, es decir **al terminar el ciclo en curso**. Ningún verde se corta ni se salta un
+  amarillo o un todo rojo; los verdes que quedan del ciclo en curso son los del plan viejo.
+- Cada verde se **acota a [5, 60] s** al recibirlo. Un segundo `set_plan` antes de que el
+  pendiente entre lo reemplaza.
+- Nodos con una sola etapa: el plan se aplica de inmediato (no tienen ciclo).
+- Cada nodo cambia en su propio fin de ciclo: dentro de un pulso, nodos con ciclos distintos
+  adoptan el plan en momentos distintos (con ciclo común y sin desfase, el desajuste dura a lo
+  más un ciclo).
+
+Tests: `tests/test_rust_engine.py` (`test_set_plan_*`, `test_pulse_webster_*`).

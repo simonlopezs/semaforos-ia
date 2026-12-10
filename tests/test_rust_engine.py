@@ -136,3 +136,71 @@ def test_default_engine_is_python():
     assert EnvSpec().engine == "python"
     with pytest.raises(ValueError, match="engine"):
         build_sim(replace(BASE, engine="cobol"))
+
+
+def _watch(sim, k, seconds):
+    """Intervals of controller k as (stage, interval code, duration) while
+    stepping the core in dt steps."""
+    out, cur, dur = [], None, 0.0
+    for _ in range(round(seconds / sim.dt)):
+        sim.core.step(sim.dt)
+        stage, iv, _t, *_ = sim.core.signal_state()[k]
+        if (stage, iv) != cur:
+            if cur is not None:
+                out.append((*cur, dur))
+            cur, dur = (stage, iv), 0.0
+        dur += sim.dt
+    return out
+
+
+def test_set_plan_enters_at_end_of_cycle_and_respects_limits():
+    sim = build_sim(BASE)
+    k = next(i for i, iid in enumerate(sim.signalised_ids)
+             if len(sim.city.signal_controllers[iid].stages) >= 2)
+    iid = sim.signalised_ids[k]
+    ctrl = sim.city.signal_controllers[iid]
+    n = len(ctrl.stages)
+    old = list(sim.core.fixed_greens()[k])
+    new = [3.0, 90.0] + [20.0] * (n - 2)           # outside 5-60: clamped
+    sim.core.step(1.0)
+    sim.set_plan(iid, new)
+    assert sim.core.fixed_greens()[k] == old       # not yet: the cycle goes on
+    sim._sync()
+    seq = _watch(sim, k, 2 * (sum(old) + sum(new)) + 4 * n * (ctrl.yellow + ctrl.all_red))
+    want = [5.0, 60.0] + [20.0] * (n - 2)
+    greens = [(s, d) for s, iv, d in seq if iv == 0]
+    # Every green before the first stage-0 green that follows the call is old
+    first_new = next(i for i, (s, d) in enumerate(greens) if s == 0 and d == pytest.approx(want[0], abs=0.2))
+    assert all(d == pytest.approx(old[s], abs=0.2) for s, d in greens[1:first_new])
+    for s, d in greens[first_new:first_new + n]:
+        assert d == pytest.approx(want[s], abs=0.2)
+    assert sim.core.fixed_greens()[k] == pytest.approx(want)
+    # the plan changed only on stage 0, and no interval was skipped or cut
+    # (full intervals are seen except the first and last of the window)
+    for s, iv, d in seq[1:-1]:
+        if iv == 1:
+            assert d == pytest.approx(ctrl.yellow, abs=0.2)
+        if iv == 2:
+            assert d == pytest.approx(ctrl.all_red, abs=0.2)
+    order = [(s, iv) for s, iv, _ in seq]
+    for (s1, i1), (s2, i2) in zip(order, order[1:]):
+        assert (i1, i2) in ((0, 1), (1, 2), (2, 0))
+        assert (s2 == s1) if i1 in (0, 1) else (s2 == (s1 + 1) % n)
+
+
+def test_set_plan_validates_length():
+    sim = build_sim(BASE)
+    with pytest.raises(ValueError):
+        sim.set_plan(sim.signalised_ids[0], [10.0])
+
+
+def test_pulse_webster_runs_and_changes_plan():
+    spec = replace(BASE, control="pulse_webster",
+                   control_options={"pulse_s": 60.0, "min_green": 5.0, "max_green": 60.0})
+    sim = build_sim(spec)
+    advance(sim, 240.0)
+    assert len(sim.policy.plans) >= 3
+    g = sim.core.fixed_greens()
+    assert all(5.0 <= x <= 60.0 for row in g for x in row)
+    assert all(c.mode.name == "FIXED" for c in sim.city.signal_controllers.values())
+    assert sim.metrics.window()["completed_trips"] > 0

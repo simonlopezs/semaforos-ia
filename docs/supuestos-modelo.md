@@ -246,6 +246,38 @@ dice cómo piensa la red por dentro.
 | Punto | Decisión |
 |---|---|
 | Sensores | **Realistas**: solo lo que mediría una cámara o espira en cada acceso: autos detenidos y en movimiento hasta ~100 m, ocupación, estado del semáforo y tiempo en la fase. Nada de rutas ni destinos de los vehículos. Lo aprendido debe poder instalarse en un cruce real. |
-| Acción del nivel de cruce | **Por conversar** (Simón: «esto tenemos que conversarlo bien»). |
+| Acción | **Un solo nivel central por pulso** (reemplaza los dos niveles del punto 12). Cada pulso, la central cambia **solo los verdes de cada etapa de todos los semáforos a la vez**; nada de ciclo ni desfase como decisión (el ciclo es la suma de verdes + amarillo + todo rojo; la coordinación queda implícita en la decisión conjunta). Orden de etapas fijo; dentro del pulso el plan se ejecuta fijo, sin ajuste local. El plan nuevo entra al terminar el ciclo en curso. |
+| Límite de cambio | **La acción es el cambio, en incrementos fijos de segundos** (no porcentaje), como SCOOT: cada verde sube, baja o se mantiene un paso fijo por pulso, siempre dentro de 5–60 s. El tamaño del paso es parámetro de arquitectura, junto con el largo del pulso. |
+| Largo del pulso | **Parámetro de arquitectura** (1–10 min). La prueba con regla simple apunta a 3–5 min. |
 | Episodios | **1 h de punta con 15 min previos** de calentamiento con plan fijo, igual que la comparación de controles (~16 s por episodio en Rust). |
 | Límites duros | **Verde mínimo 5 s, máximo 60 s**; amarillo y todo rojo como en el plan actual. |
+
+### Prueba de pulsos con regla simple (09-12-2026)
+
+Esquema por pulso: cada T minutos una central fija a la vez, en todos los nodos, los **verdes por etapa**
+(orden de etapas fijo; el ciclo sale de la suma de verdes + amarillo + todo rojo; sin desfase). Dentro del pulso
+el plan corre fijo. Cada nodo adopta el plan nuevo al terminar su ciclo en curso (`Core.set_plan`, regla en
+`docs/nucleo-rust.md`). Regla de la central (`PulseWebsterPolicy`): Webster con los flujos por etapa del pulso
+anterior, ciclo común 60–120 s, verdes acotados a 5–60 s; el primer pulso corre el plan fijo de la red.
+Motor Rust, Aguirre, punta estática, warm-up 900 s + 3.600 s, 5 semillas, media ± sd. Archivos:
+`results/controls-la-serena-aguirre-ruta5-rust-g5-60.json` (controles de referencia con verdes 5–60) y
+`results/pulse-webster-aguirre-rust.json`.
+
+| control | demora/viaje s | demora total veh-h | TTI A | TTI B | PTI | desborde s | espera entrada veh-h | viajes | detenc./viaje | cambios etapa | vs fixed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| fixed | 251,8 ± 6,1 | 1177 ± 30 | 5,63 ± 0,16 | 5,53 ± 0,09 | 9,10 ± 0,43 | 44278 ± 3618 | 179,8 ± 23,7 | 8243 ± 114 | 8,7 ± 0,4 | 6500 | 0 % |
+| webster (5–60) | 239,5 ± 3,8 | 1261 ± 24 | 5,59 ± 0,19 | 5,52 ± 0,12 | 9,33 ± 0,47 | 57420 ± 2159 | 188,7 ± 25,5 | 8333 ± 285 | 8,6 ± 0,2 | 7800 | -4,9 % |
+| actuated (5–60) | 239,4 ± 3,7 | 1215 ± 39 | 5,70 ± 0,16 | 5,50 ± 0,13 | 9,94 ± 0,50 | 54150 ± 2358 | 186,7 ± 13,3 | 8296 ± 272 | 7,5 ± 0,3 | 7745 | -4,9 % |
+| max_pressure (5–60) | 242,6 ± 7,3 | 1371 ± 30 | 6,05 ± 0,18 | 5,85 ± 0,14 | 9,73 ± 0,60 | 62455 ± 2992 | 169,8 ± 22,1 | 7304 ± 213 | 10,3 ± 0,4 | 9325 | -3,7 % |
+| pulso 60 s | 243,9 ± 7,0 | 1281 ± 35 | 5,78 ± 0,10 | 5,58 ± 0,10 | 9,67 ± 0,17 | 58105 ± 1972 | 166,8 ± 8,5 | 8054 ± 314 | 8,4 ± 0,4 | 6620 | -3,1 % |
+| pulso 180 s | 236,3 ± 6,0 | 1308 ± 16 | 5,64 ± 0,13 | 5,55 ± 0,08 | 9,16 ± 0,31 | 60070 ± 2607 | 168,3 ± 15,7 | 8108 ± 141 | 8,9 ± 0,2 | 7361 | -6,2 % |
+| pulso 300 s | 238,9 ± 3,4 | 1297 ± 28 | 5,70 ± 0,13 | 5,57 ± 0,09 | 9,37 ± 0,64 | 58956 ± 2808 | 179,6 ± 16,3 | 8115 ± 220 | 8,8 ± 0,4 | 7589 | -5,1 % |
+| pulso 600 s | 244,6 ± 7,0 | 1306 ± 36 | 5,61 ± 0,17 | 5,53 ± 0,14 | 9,09 ± 0,43 | 58886 ± 4454 | 171,0 ± 19,1 | 8305 ± 125 | 8,8 ± 0,3 | 7589 | -2,9 % |
+
+Lectura: la demora por viaje mejora 3–6 % con cualquier pulso, pero **todas las demás medidas quedan dentro del
+ruido** (TTI A y B, PTI, viajes, espera de entrada), la demora total sube (1.180 → 1.300 veh-h, porque la demora
+por viaje solo cuenta viajes terminados) y el desborde crece ~30 %. El mejor es 180 s (-6,2 %), seguido de 300 s,
+pero la diferencia entre pulsos (≈ 8 s) es del orden de una desviación entre semillas: no se puede afirmar que uno
+rinde mejor. Con 60 s el flujo medido en una ventana tan corta es ruidoso y el plan oscila; con 600 s el plan se
+parece al Webster fijo y reacciona poco. Una regla de Webster por pulso no supera al Webster fijo ni al actuated;
+sirve de piso para lo que debería mejorar una red con coordinación.

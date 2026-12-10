@@ -52,6 +52,8 @@ pub struct Controller {
     pub target_stage: Option<usize>,
     pub requested_stage: Option<usize>,
     pub switches: u64,
+    /// Plan queued by `set_plan`: applied when the running cycle ends.
+    pub pending_plan: Option<Vec<f64>>,
 }
 
 impl Controller {
@@ -81,6 +83,22 @@ impl Controller {
             return Err(format!("stage {stage} out of range"));
         }
         self.requested_stage = Some(stage);
+        Ok(())
+    }
+
+    /// Queue new fixed greens (clamped to [lo, hi]); they replace the plan
+    /// when the controller is about to start stage 0 again, i.e. at the end
+    /// of the cycle in progress (no green is cut, no yellow/all-red skipped).
+    pub fn set_plan(&mut self, greens: &[f64], lo: f64, hi: f64) -> Result<(), String> {
+        if greens.len() != self.n_stages() {
+            return Err(format!("{} greens for {} stages", greens.len(), self.n_stages()));
+        }
+        let g: Vec<f64> = greens.iter().map(|x| x.clamp(lo, hi)).collect();
+        if self.n_stages() < 2 {
+            self.fixed_green = g;
+        } else {
+            self.pending_plan = Some(g);
+        }
         Ok(())
     }
 
@@ -114,6 +132,11 @@ impl Controller {
                     }
                     self.time_in_interval -= self.all_red;
                     self.current_stage = self.target_stage.take().expect("target stage");
+                    if self.current_stage == 0 {
+                        if let Some(g) = self.pending_plan.take() {
+                            self.fixed_green = g;
+                        }
+                    }
                     self.interval = Interval::Green;
                     self.switches += 1;
                 }

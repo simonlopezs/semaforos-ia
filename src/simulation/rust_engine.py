@@ -128,6 +128,12 @@ class RustSim:
         self.core.request_stage(self._ctrl_index[intersection_id], int(stage))
         self.city.signal_controllers[intersection_id].requested_stage = int(stage)
 
+    def set_plan(self, intersection_id: str, greens: list[float],
+                 min_green: float = 5.0, max_green: float = 60.0) -> None:
+        """New fixed greens for one node, clamped to [min_green, max_green];
+        they start when its running cycle ends (Core.set_plan)."""
+        self.core.set_plan(self._ctrl_index[intersection_id], list(greens), min_green, max_green)
+
     def set_control_mode(self, mode: ControlMode) -> None:
         self.core.set_external(mode is ControlMode.EXTERNAL)
         for ctrl in self._ctrls:
@@ -180,7 +186,9 @@ class RustSim:
 
     def _sync(self) -> None:
         """Copy the controllers' runtime state from the core to the shell."""
-        for ctrl, (stage, iv, t, target, req, sw) in zip(self._ctrls, self.core.signal_state()):
+        plans = self.core.fixed_greens()
+        for ctrl, plan, (stage, iv, t, target, req, sw) in zip(self._ctrls, plans, self.core.signal_state()):
+            ctrl.fixed_green = plan
             ctrl.current_stage = stage
             ctrl.interval = _INTERVALS[iv]
             ctrl.time_in_interval = t
