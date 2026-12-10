@@ -179,3 +179,28 @@ verdes muy desiguales (|g0 − g1| ≥ 30 s) y 22 de 104 verdes pegados a un lí
 nodos que más cambian están en el extremo este (x ≈ 660–990 m: p. ej. 60/5, 5/60, 48/60) y en el
 extremo oeste (x ≈ −230 a −320, y ≈ −880: 5/50, 5/46). Verdes por nodo en el JSON, claves
 `k:x,y` (orden por posición; los ids de nodo cambian en cada construcción).
+
+### Re-evaluación con la métrica corregida (10-12-2026)
+
+La tabla anterior usa la métrica con el agujero: la demanda que no cabía en la cola de entrada
+(> 50) se descartaba y su espera dejaba de contar, así que un plan «mejoraba» TTI B sirviendo
+menos demanda (el −13 % de CMA-ES venía con −15 % de viajes). Con el núcleo Rust corregido
+(`docs/nucleo-rust.md`, «Demanda nunca descartada») nada se descarta y el objetivo es
+**TTI B abierto** (`tti_total_open`: viajes terminados + no terminados + solicitudes en espera,
+cola virtual incluida). Mismas 10 semillas (1001–1010), tráfico ×1,0, 900 + 3.600 s, % contra el plan
+actual con semillas comunes (± error estándar pareado). Fuente: `results/cmaes-validation-fixedmetric.json`.
+
+| plan | TTI B abierto | vs actual | viajes terminados | solicitudes en cola virtual |
+|---|---|---|---|---|
+| actual (todo 30 s) | 11,37 | — | 8.150 | 3.066 |
+| CMA-ES (métrica antigua) | 16,58 | **+46,2 ± 2,7 %** | 7.007 | 5.040 |
+| Webster | 9,19 | −19,0 ± 1,5 % | 8.610 | 2.208 |
+| max-pressure | 9,93 | −12,5 ± 1,6 % | 7.366 | 2.401 |
+
+Lectura: el plan CMA-ES anterior explotaba el agujero y con la métrica correcta es el peor;
+Webster y max-pressure sí mejoran el plan actual. El listón de «plan fijo optimizado» hay que
+rehacerlo: CMA-ES relanzado el 10-12-2026 con TTI B abierto como objetivo (unidad
+`semaforos-cmaes`, 3 h, validación final con caché nueva en `results/cmaes-fixed-plan-aguirre-rust.json`;
+el estado y el JSON antiguos quedan como `*-oldmetric.*`). Los números de demora y TTI B de las
+secciones anteriores de este documento no son comparables con los de esta tabla (TTI B abierto ≈ 2× el
+TTI B de los terminados).

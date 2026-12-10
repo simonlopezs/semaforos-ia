@@ -63,6 +63,7 @@ class ObsBuilder:
                  half_life_s: float = 600.0):
         self.obs_params = obs_params or ObsParams()
         e = export if export is not None else export_network(sim._shell)
+        self.export = e
         topo = self.topo = Topology.from_export(e)
         self.half_life_s = half_life_s
         c = e["controllers"]

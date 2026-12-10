@@ -2,8 +2,9 @@
 """
 Stage E2: OpenAI-ES on the TrafficNet in the Rust simulator (Aguirre / Ruta 5).
 
-    nice -n 19 .venv/bin/python train_es.py --name e2-a --population 32 --processes 12
-    nice -n 19 .venv/bin/python train_es.py --name e2-a --resume          # continue
+    nice -n 19 .venv/bin/python train_es.py --name e2-b --population 46 --processes 10 \
+        --set predictor.use=true --set predictor.horizon_pulses=2
+    nice -n 19 .venv/bin/python train_es.py --name e2-b --resume          # continue
     ... --set arch.share_round_weights=true --set world.curriculum_generations=150
 
 Everything numeric comes from src/ai/params.py (AIParams); the flags below and
@@ -14,12 +15,15 @@ Everything numeric comes from src/ai/params.py (AIParams); the flags below and
   checkpoint.pkl  full state, every generation; theta.npy = current parameters
   eval.jsonl      every --eval-every generations (and at the start): the mean policy
                   (argmax) on fixed seeds never used in training, against the current
-                  fixed plan and the CMA-ES fixed plan (same seeds), at c = 0 and c = 1
+                  fixed plan, Webster and the best CMA-ES fixed plan available (same
+                  seeds), at c = 0 and c = 1; TTI B open (the objective), TTI A open,
+                  PTI, trips, virtual backlog, spillback, delay
   baselines.json  cache of the fixed-plan runs (do not depend on the network)
   (console output: the journal of the unit, `journalctl --user -u semaforos-es`)
 
-Fitness = -(total delay + entry wait of the 60-min episode, vehicle-hours), the
-same objective as TTI B (A10). Eval seeds 2001..2005 (CMA-ES trained on >= 5000,
+Fitness = -TTI B open of the 60-min episode (`tti_total_open` of the Rust core: finished
+trips + trips under way + requests waiting to enter, virtual backlog included; A10, see
+src/ai/env.py). Eval seeds 2001..2005 (CMA-ES trained on >= 5000,
 noise 1..N, validation 1001..1010; ES seeds are random in 0..2^31).
 """
 from __future__ import annotations
@@ -37,15 +41,18 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.ai.env import Setup, evaluate, run_episode
+from src.ai.env import Setup, evaluate, plan_from_json, run_episode
 from src.ai.es import ESTrainer, _init_worker
 from src.ai.model import TrafficNet, get_flat
 from src.ai.params import AIParams
 
 CMA_JSON = Path("results/cmaes-fixed-plan-aguirre-rust.json")
+WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 EVAL_SEEDS = [2001, 2002, 2003, 2004, 2005]
 EVAL_C = [0.0, 1.0]
-KEYS = ["fitness", "tti_b", "tti_a", "pti", "spillback_s", "completed_trips", "mean_abs_change_s"]
+KEYS = ["fitness", "tti_b_open", "tti_a_open", "tti_b", "tti_a", "pti", "spillback_s", "completed_trips",
+        "virtual_backlog", "entry_backlog", "delay_veh_h", "mean_abs_change_s"]
+PLAN_KINDS = ("cma", "webster")      # fixed plans set right after the warm-up (same start as the net)
 
 
 def log(*a) -> None:
@@ -107,16 +114,29 @@ def build_params(a: argparse.Namespace) -> AIParams:
 # evaluation of the mean policy
 # ---------------------------------------------------------------------------
 
+def _plan_id(plan) -> str:
+    return hashlib.md5(json.dumps(plan).encode()).hexdigest()[:8]
+
+
 def load_cma_plan() -> tuple[list | None, str]:
+    """Best plan of the running (or finished) CMA-ES: its current mean."""
     if not CMA_JSON.exists():
         return None, ""
-    d = json.loads(CMA_JSON.read_text())
-    plan = [list(map(float, d["greens"][i])) for i in d["node_ids"]]
-    return plan, hashlib.md5(json.dumps(plan).encode()).hexdigest()[:8]
+    try:
+        d = json.loads(CMA_JSON.read_text())
+        plan = plan_from_json(d)
+    except (ValueError, KeyError):       # being rewritten
+        return None, ""
+    return plan, _plan_id(plan)
+
+
+def load_webster_plan() -> tuple[list, str]:
+    plan = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
+    return plan, _plan_id(plan)
 
 
 def eval_job(job: dict) -> dict:
-    """Module level for the process pool. kind: net | fixed | cma | cma_warm."""
+    """Module level for the process pool. kind: net | fixed | cma | webster."""
     torch.set_num_threads(1)
     params = AIParams.from_dict(job["params"])
     setup = Setup.from_dict(job["setup"])
@@ -126,10 +146,8 @@ def eval_job(job: dict) -> dict:
         r = run_episode(np.asarray(job["theta"]), **kw)
     elif kind == "fixed":
         r = run_episode(None, **kw)
-    elif kind == "cma":              # fixed plan set after the warm-up (same start as the net)
+    elif kind in PLAN_KINDS:         # fixed plan set after the warm-up (same start as the net)
         r = run_episode(None, plan=plan, **kw)
-    elif kind == "cma_warm":         # as the CMA-ES optimizer ran it: plan also during warm-up
-        r = run_episode(None, plan=plan, warm_plan=plan, **kw)
     else:
         raise ValueError(kind)
     return {"job": {k: job[k] for k in ("kind", "seed", "c")}, **r}
@@ -143,12 +161,21 @@ class Evaluator:
     def __init__(self, out_dir: Path, params: AIParams, setup: Setup, processes: int, trainer=None):
         self.dir, self.params, self.setup, self.processes = out_dir, params, setup, processes
         self.trainer = trainer
-        self.cma, self.cma_id = load_cma_plan()
+        self.reload_plans()
         self.cache_path = out_dir / "baselines.json"
         self.cache = json.loads(self.cache_path.read_text()) if self.cache_path.exists() else {}
 
+    def reload_plans(self) -> None:
+        """The CMA-ES plan changes while it runs: take the current one at each evaluation."""
+        self.cma, self.cma_id = load_cma_plan()
+        self.web, self.web_id = load_webster_plan()
+
+    def plan_id(self, kind: str) -> str:
+        return {"cma": self.cma_id, "webster": self.web_id}.get(kind, "")
+
     def _jobs(self, kind: str, theta=None) -> list[dict]:
-        return [{"kind": kind, "seed": s, "c": c, "theta": theta, "plan": self.cma,
+        plan = {"cma": self.cma, "webster": self.web}.get(kind)
+        return [{"kind": kind, "seed": s, "c": c, "theta": theta, "plan": plan,
                  "params": self.params.to_dict(), "setup": self.setup.__dict__}
                 for c in EVAL_C for s in EVAL_SEEDS]
 
@@ -166,35 +193,35 @@ class Evaluator:
                 pool.shutdown()
 
     def baselines(self) -> dict:
-        kinds = ["fixed"] + (["cma", "cma_warm"] if self.cma else [])
+        kinds = ["fixed", "webster"] + (["cma"] if self.cma else [])
         todo = [j for k in kinds for j in self._jobs(k)
-                if f"{k}:{self.cma_id if k.startswith('cma') else ''}:{j['seed']}:{j['c']}" not in self.cache]
+                if f"{k}:{self.plan_id(k)}:{j['seed']}:{j['c']}" not in self.cache]
         if todo:
             log(f"eval: baselines, {len(todo)} episodes")
             for j, r in zip(todo, self._run(todo)):
                 k = j["kind"]
-                self.cache[f"{k}:{self.cma_id if k.startswith('cma') else ''}:{j['seed']}:{j['c']}"] = r
+                self.cache[f"{k}:{self.plan_id(k)}:{j['seed']}:{j['c']}"] = r
             self.cache_path.write_text(json.dumps(self.cache))
         return self.cache
 
     def evaluate(self, theta: np.ndarray, generation: int) -> dict:
         t0 = time.time()
+        self.reload_plans()
         cache = self.baselines()
         net = self._run(self._jobs("net", theta.tolist()))
         rec: dict = {"generation": generation, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
-                     "seeds": EVAL_SEEDS, "cma_gen_plan": self.cma_id}
+                     "seeds": EVAL_SEEDS, "cma_gen_plan": self.cma_id, "webster_plan": self.web_id}
         for c in EVAL_C:
             rows = {"net": [r for r in net if r["job"]["c"] == c]}
-            for k in ("fixed", "cma", "cma_warm"):
-                rr = [cache.get(f"{k}:{self.cma_id if k.startswith('cma') else ''}:{s}:{c}")
-                      for s in EVAL_SEEDS]
+            for k in ("fixed", "webster", "cma"):
+                rr = [cache.get(f"{k}:{self.plan_id(k)}:{s}:{c}") for s in EVAL_SEEDS]
                 if all(x is not None for x in rr):
                     rows[k] = rr
             out = {k: _mean(v) for k, v in rows.items()}
             fit = {k: np.array([r["fitness"] for r in sorted(v, key=lambda r: r["seed"])])
                    for k, v in rows.items()}
-            for ref in ("fixed", "cma", "cma_warm"):
-                if ref in fit:       # delay change in %, paired by seed (negative = the net is better)
+            for ref in ("fixed", "webster", "cma"):
+                if ref in fit:       # TTI B open change in %, paired by seed (negative = the net is better)
                     d = (-fit["net"] / -fit[ref] - 1.0) * 100.0
                     out[f"net_vs_{ref}_pct"] = {"mean": float(d.mean()),
                                                 "se": float(d.std(ddof=1) / np.sqrt(len(d))),
@@ -210,8 +237,10 @@ def summary_line(rec: dict) -> str:
     parts = []
     for c in EVAL_C:
         r = rec[f"c{c:g}"]
-        s = f"c={c:g}: net delay {-r['net']['fitness']:.1f} veh-h, TTI B {r['net']['tti_b']:.3f}"
-        for ref in ("fixed", "cma"):
+        n = r["net"]
+        s = (f"c={c:g}: net TTI B open {n['tti_b_open']:.3f} (A {n['tti_a_open']:.3f}, PTI {n['pti']:.1f}, "
+             f"trips {n['completed_trips']:.0f}, vbacklog {n['virtual_backlog']:.0f}, spill {n['spillback_s']:.0f})")
+        for ref in ("fixed", "webster", "cma"):
             if f"net_vs_{ref}_pct" in r:
                 d = r[f"net_vs_{ref}_pct"]
                 s += f" | vs {ref} {d['mean']:+.1f}% (se {d['se']:.1f}, wins {d['wins']}/{len(EVAL_SEEDS)})"
@@ -265,8 +294,8 @@ def main() -> None:
 
     def cb(rec: dict) -> None:
         g = rec["generation"] + 1
-        log(f"gen {rec['generation']:4d} c={rec['curriculum']:.2f} fit mean {rec['fitness_mean']:.1f} "
-            f"max {rec['fitness_max']:.1f} center {rec['center_fitness']:.1f} "
+        log(f"gen {rec['generation']:4d} c={rec['curriculum']:.2f} fit mean {rec['fitness_mean']:.3f} "
+            f"max {rec['fitness_max']:.3f} center {rec['center_fitness']:.3f} "
             f"|g| {rec['grad_norm']:.3f} |theta| {rec['theta_norm']:.1f} {rec['seconds']:.0f}s")
         if every and g % every == 0:
             r = ev.evaluate(tr.theta, g)

@@ -6,14 +6,23 @@ Episode (A1, A9, A10):
   1. world of the episode: `randomize.sample_world(seed, c)` (A11–A14), applied
      to the EnvSpec (config + `EnvSpec.world` for A12 / motorcycles);
   2. simulator (`RustSim`), warm-up 900 s with the fixed plan (A9);
-  3. 60 min of pulses of 180 s: observe (`ObsBuilder`) -> `TrafficNet` (memory
-     between pulses; consequences at zero until the predictor is hooked) ->
-     options -5..+5 s per green (`apply_options`, 5–60 s) -> `Core.set_plan` of
+  3. 60 min of pulses of 180 s: observe (`ObsBuilder`) -> consequences of every
+     option (`ConsequenceProvider`, GreyBoxEnsemble, `params.predictor.use`;
+     zeros when off) -> `TrafficNet` (memory between pulses) -> options
+     -5..+5 s per green (`apply_options`, 5–60 s) -> `Core.set_plan` of
      every node (enters when its cycle ends, A5);
-  4. fitness = -(total delay of the episode + entry wait), seconds / 3600
-     (vehicle-hours): the accumulated delay that A10 says is the same
-     objective as TTI B. TTI A / B (finished trips of the window), PTI,
-     spillback and the TTI with unfinished trips are reported too.
+  4. fitness = -TTI B open (`params.env.objective = "tti_total_open"`): the
+     window's `tti_total_open` of the Rust core = (travel time of the trips that
+     ended + of those under way + the wait of every request not yet in, the
+     virtual backlog included) / (their optimal time). It is exactly the
+     objective, not a proxy. It is NOT proportional to
+     -(delay + entry wait): the denominator (optimal time of the trips counted)
+     changes with what has finished, so the delay form would reward a plan for
+     leaving long trips unfinished. A plan cannot improve it by serving less.
+     Other objectives: "tti_mean_open" (TTI A open) and "delay"
+     (-(total delay + entry wait incl. backlog), vehicle-hours).
+     Reported with it: TTI A open, TTI A / B and PTI of the finished trips,
+     completed trips, virtual backlog and entry backlog, spillback, delay.
 
 Speed: all candidates of a generation share the world (common seeds), so the
 simulator after the warm-up is built once per process and (seed, c) and every
@@ -39,12 +48,25 @@ import torch
 
 from src.ai.model import TrafficNet, apply_options, select_options, set_flat
 from src.ai.obs import ObsBuilder
+from src.ai.consequences import ConsequenceProvider
 from src.ai.params import AIParams
 from src.ai.randomize import sample_world
 from src.simulation.control import apply_fixed_greens  # noqa: F401  (re-exported for callers)
 from src.simulation.parallel import EnvSpec, build_sim
 
 AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+
+
+def plan_from_json(d: dict) -> list[list[float]]:
+    """Greens per controller (signalised_ids order = order by position) from
+    the CMA-ES JSON. Keys of `greens`: "k:x,y" (`node_labels`, k = the order)
+    or, in older files, the ids listed in `node_ids` (random per process: only
+    their order matters)."""
+    g = d["greens"]
+    keys = d.get("node_labels") or d.get("node_ids")
+    if keys is None:
+        keys = sorted(g, key=lambda k: int(str(k).split(":", 1)[0]))
+    return [[float(x) for x in g[k]] for k in keys]
 
 
 @dataclass
@@ -172,6 +194,8 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     if theta is not None:
         net = get_net(params)
         set_flat(net, theta)
+    cons = ConsequenceProvider(b, params) if (net is not None and params.predictor.use) else None
+    t_cons = 0.0
     gen = torch.Generator().manual_seed(int(policy_seed))
     memory = None
     mods = 0.0
@@ -191,8 +215,13 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
             ta = time.time()
             obs = b.observe(sim, greens)
             if net is not None:
+                c = None
+                if cons is not None:
+                    tc = time.time()
+                    c = cons.tensor(sim)
+                    t_cons += time.time() - tc
                 with torch.no_grad():
-                    out = net(obs, memory)
+                    out = net(obs, memory, c)
                 memory = out.memory
                 logits = out.logits.clone()
                 logits[:, center] += env.keep_bonus
@@ -213,16 +242,20 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     m = sim.metrics.window()
     tti = sim.metrics.tti(True)
     delay_s = m["total_delay_s"] + m["entry_wait_s"]
+    fitness = {"tti_total_open": -m["tti_total_open"], "tti_mean_open": -m["tti_mean_open"],
+               "delay": -delay_s / 3600.0}[env.objective]
     return {
-        "fitness": -delay_s / 3600.0,
+        "fitness": fitness,
+        "tti_b_open": m["tti_total_open"], "tti_a_open": m["tti_mean_open"],
         "delay_veh_h": delay_s / 3600.0, "entry_wait_veh_h": m["entry_wait_s"] / 3600.0,
+        "virtual_backlog": m["virtual_backlog"], "entry_backlog": m["entry_backlog"],
         "tti_b": m["tti_total"], "tti_a": m["tti_mean"], "pti": m["pti"],
         "tti_b_unfinished": tti["tti_total"], "tti_a_unfinished": tti["tti_mean"],
         "spillback_s": m["spillback_s"], "completed_trips": m["completed_trips"],
         "mean_abs_change_s": mods / max(1, n_pulses),
         "seed": int(seed), "curriculum": float(curriculum),
         "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
-        "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2),
+        "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
     }
 
 

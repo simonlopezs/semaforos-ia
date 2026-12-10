@@ -12,9 +12,14 @@ noise     fixed plan on N seeds (warm-up 900 + 3600 s): mean, sd and CV of the
           -> results/seed-noise-aguirre-rust.json
 optimize  CMA-ES over every green of every multi-stage node, in [0,1]
           (green = 5 + 55 x), fixed plan for the whole episode, objective =
-          mean TTI B (tti_total) over common seeds, new seeds each generation,
-          warm-up 900 + 1800 s. Starts at the current plan. Resumable
-          (results/cmaes-state.pkl). -> results/cmaes-fixed-plan-aguirre-rust.json
+          mean TTI B OPEN (tti_total_open: trips that ended + under way +
+          requests waiting to enter, virtual backlog included; a plan cannot
+          improve it by serving less) over common seeds, new seeds each
+          generation, warm-up 900 + 1800 s. Starts at the current plan.
+          Also logged per generation: TTI A open, PTI, trips, virtual
+          backlog, spillback. Resumable (results/cmaes-state.pkl).
+          -> results/cmaes-fixed-plan-aguirre-rust.json
+          (runs with the previous metric: *-oldmetric.* files)
 validate  best plan vs current fixed, webster and max_pressure, 10 fresh
           seeds, warm-up 900 + 3600 s, demand x0.8 / x1.0 / x1.2.
           Adds "validation" to the same JSON.
@@ -175,13 +180,18 @@ def to_x(greens: list[list[float]]) -> list[float]:
     return [(v - GMIN) / (GMAX - GMIN) for g in greens if len(g) > 1 for v in g]
 
 
+OPEN_KEYS = {"tti_b": "tti_total_open", "tti_a": "tti_mean_open", "pti": "pti",
+             "trips": "completed_trips", "vbacklog": "virtual_backlog", "spill": "spillback_s",
+             "delay": "avg_delay_per_trip_s"}
+
+
 def evaluate(plans: list[list[list[float]]], seeds: list[int], seconds: float, processes: int):
-    """Mean TTI B (and delay) of each plan over the common seeds."""
+    """Mean of the measures of each plan over the common seeds. The objective
+    is `tti_b` = TTI B open (tti_total_open)."""
     specs = [fixed_spec(s, p) for p in plans for s in seeds]
     runs = run_many(specs, seconds, processes=processes)
     n = len(seeds)
-    return [{"tti_b": statistics.mean(r["tti_total"] for r in runs[i * n:(i + 1) * n]),
-             "delay": statistics.mean(r["avg_delay_per_trip_s"] for r in runs[i * n:(i + 1) * n])}
+    return [{k: statistics.mean(r[v] for r in runs[i * n:(i + 1) * n]) for k, v in OPEN_KEYS.items()}
             for i in range(len(plans))]
 
 
@@ -211,20 +221,23 @@ def cmd_optimize(a) -> None:
         mean_x = list(es.mean)
         plans = [to_greens(x, template) for x in xs] + [to_greens(mean_x, template), template]
         res = evaluate(plans, seeds, a.seconds, a.processes)
-        fit = [r["tti_b"] for r in res[:len(xs)]]
+        fit = [r["tti_b"] for r in res[:len(xs)]]        # TTI B open: minimised
         es.tell(xs, fit)
         h = {"gen": len(hist) + 1, "seeds": seeds, "elapsed_s": time.time() - t_start + elapsed0,
              "pop_mean": statistics.mean(fit), "pop_best": min(fit),
-             "mean_plan_tti_b": res[-2]["tti_b"], "mean_plan_delay": res[-2]["delay"],
-             "current_plan_tti_b": res[-1]["tti_b"], "current_plan_delay": res[-1]["delay"],
+             "mean_plan": res[-2], "current_plan": res[-1],
+             "mean_plan_tti_b": res[-2]["tti_b"], "current_plan_tti_b": res[-1]["tti_b"],
              "sigma": float(es.sigma), "xmean": [float(v) for v in es.mean]}
         h["gain_pct"] = 100 * (h["mean_plan_tti_b"] / h["current_plan_tti_b"] - 1)
         hist.append(h)
         STATE.write_bytes(pickle.dumps({"es": es, "hist": hist, "rng": rng,
                                         "elapsed": time.time() - t_start + elapsed0}))
-        print(f"gen {h['gen']:3d} {h['elapsed_s'] / 60:6.1f} min  TTI B: pop {h['pop_mean']:.3f} "
-              f"best {h['pop_best']:.3f}  mean-plan {h['mean_plan_tti_b']:.3f} vs current "
-              f"{h['current_plan_tti_b']:.3f} ({h['gain_pct']:+.1f} %)  sigma {h['sigma']:.3f}", flush=True)
+        mp, cp = h["mean_plan"], h["current_plan"]
+        print(f"gen {h['gen']:3d} {h['elapsed_s'] / 60:6.1f} min  TTI B open: pop {h['pop_mean']:.3f} "
+              f"best {h['pop_best']:.3f}  mean-plan {mp['tti_b']:.3f} vs current "
+              f"{cp['tti_b']:.3f} ({h['gain_pct']:+.1f} %)  | mean-plan TTI A {mp['tti_a']:.3f} PTI {mp['pti']:.1f} "
+              f"trips {mp['trips']:.0f} (cur {cp['trips']:.0f}) vbacklog {mp['vbacklog']:.0f} (cur {cp['vbacklog']:.0f}) "
+              f"spill {mp['spill']:.0f}  sigma {h['sigma']:.3f}", flush=True)
         write_cma_json(template, hist, a, partial=True)
         if es.sigma < 0.01:
             print("converged (sigma < 0.01)")
@@ -256,7 +269,6 @@ def cmd_validate(a) -> None:
     opt = to_greens(data["best_plan_xmean"], current_plan())
     data["node_labels"] = node_labels()
     data["greens"] = dict(zip(data["node_labels"], opt))
-    data.pop("node_ids", None)
     plans = {"current_fixed": current_plan(), "cmaes": opt, "webster": webster_plan()}
     kw = {"processes": a.processes}
     result: dict = {}

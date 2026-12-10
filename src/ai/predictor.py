@@ -391,7 +391,8 @@ class GreyBoxEnsemble(PredictorEnsemble):
 
     def consequence_tensor(self, params: AIParams | None = None, hops: int | None = None) -> Tensor:
         """[G, n_options, k] of params.predictor.consequence_features for
-        every green and option at once: Lookahead union run (1 pulse) plus
+        every green and option at once: Lookahead union run (params.predictor.horizon_pulses
+        pulses, bind with at least that horizon) plus
         the residual copies on the dirs entering and leaving each node.
         Node features: change of the stopped metres of its incoming dirs
         (÷ scale), change of the maximum occupancy ratio of its incoming
@@ -407,11 +408,14 @@ class GreyBoxEnsemble(PredictorEnsemble):
             self._la.build([len(pl[0]) for pl in self.ctx["plans"]])
         la = self._la
         n = int(180 / self.p.dt)
+        h = int(params.predictor.horizon_pulses)      # the option held for h pulses (A20)
+        if not 1 <= h <= self.ctx["horizon"]:
+            raise ValueError(f"horizon_pulses {h}: bind with horizon >= {h}")
         st = self.ctx["state"]
-        base_g = self.ctx["base_g"][:n]
-        base_rec = {k: self.ctx["base"][k][:n] for k in ("inflow", "allow")}
+        base_g = self.ctx["base_g"][:h * n]
+        base_rec = {k: self.ctx["base"][k][:h * n] for k in ("inflow", "allow")}
         out = la.run(st, self.ctx["sig"], self.ctx["plans"], base_g, base_rec, n)
-        rep = out["reports"][0]
+        rep = out["reports"][h - 1]
         # local dirs of each copy: incoming to the controller's node
         t = self.topo
         node_of_copy = t.ctrl_node[la.copy_ctrl]
@@ -419,14 +423,14 @@ class GreyBoxEnsemble(PredictorEnsemble):
         incoming = t.dir_exit[la.u_dir] == node_of_copy[cpy]
         rows = np.nonzero(incoming & self.feat.valid[la.u_dir])[0]
         d = la.u_dir[rows]
-        gs = DirFeatures.green_share(la.union, out["g"], out["share"], len(la.u_dir))[rows]
+        gs = DirFeatures.green_share(la.union, out["g"][(h - 1) * n: h * n], out["share"], len(la.u_dir))[rows]
         x = np.concatenate([self.feat.static[d], self.ctx["state_feat"][d],
                             DirFeatures.phys_block({k: rep[k][rows] for k in
                                                     ("stopped_m", "moving_m", "occ_m", "spill_ratio")},
                                                    self.ctx["occ"][d], gs)], axis=1)
         x_t = torch.from_numpy(x)
         with torch.no_grad():
-            res = torch.stack([m(x_t) for m in self.by_h[1]]).numpy()
+            res = torch.stack([m(x_t) for m in self.by_h[h]]).numpy()
         stop_k = np.maximum(rep["stopped_m"][rows][None] + RESID_SCALE_M * res[..., 0], 0)
         occ_k = stop_k + np.maximum(rep["moving_m"][rows][None] + RESID_SCALE_M * res[..., 1], 0)
         ratio_k = occ_k / np.maximum(t.dir_storage[d], 1.0)[None]

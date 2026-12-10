@@ -157,8 +157,9 @@ semáforo, 104 verdes, 479 nodos, 913 calles dirigidas, 2.071 movimientos).
 | Archivo | Qué hace |
 |---|---|
 | `src/ai/obs.py` | `ObsBuilder(sim, params.obs)`: arma el `GraphObs` desde la exportación (cruces, calles con pistas, movimientos, etapas = verdes y qué movimientos sirve cada una) y lo llena cada pulso desde el núcleo: `lane_intent` + `turning.estimate_stock` (metros detenidos y en marcha por movimiento; el carril compartido se reparte por la matriz por pista, nunca se lee el próximo movimiento real), `dir_stats` (ocupación, cola → cruce anterior), verdes vigentes, y `mov_turn` = matriz de virajes por acceso (`TurningMatrix`, memoria rápida + lenta, alimentada con `probe_counters` cada pulso y durante el calentamiento). Todas las columnas de `params.obs` están disponibles; un nombre nuevo sin proveedor queda en 0. |
-| `src/ai/env.py` | `run_episode` / `evaluate(theta, EpisodeSpec) -> fitness` (nivel de módulo). Mundo sorteado (`sample_world`, currículo c) → simulador → calentamiento 900 s con el plan fijo → 20 pulsos de 180 s: observar → `TrafficNet` (memoria entre pulsos, consecuencias en cero) → `apply_options` (−5..+5, 5–60 s) → `Core.set_plan` en todos los cruces. Fitness = −(demora total + espera de entrada, veh-h), el mismo objetivo que TTI B (A10). Registra TTI A/B, PTI, desborde. Velocidad: todos los candidatos de una generación comparten mundo, así que cada proceso construye y calienta el simulador una vez por (semilla, c) y cada candidato corre sobre `RustSim.clone()` (resultado idéntico a reconstruir). |
+| `src/ai/env.py` | `run_episode` / `evaluate(theta, EpisodeSpec) -> fitness` (nivel de módulo). Mundo sorteado (`sample_world`, currículo c) → simulador → calentamiento 900 s con el plan fijo → 20 pulsos de 180 s: observar → `TrafficNet` (memoria entre pulsos; consecuencias de la predictora si `predictor.use`, si no en cero) → `apply_options` (−5..+5, 5–60 s) → `Core.set_plan` en todos los cruces. Fitness = −TTI B abierto (`env.objective = tti_total_open`, A10; ver «Run e2-b»). Registra TTI A/B abiertos y de los terminados, PTI, viajes, cola virtual, desborde. Velocidad: todos los candidatos de una generación comparten mundo, así que cada proceso construye y calienta el simulador una vez por (semilla, c) y cada candidato corre sobre `RustSim.clone()` (resultado idéntico a reconstruir). |
 | `src/simulation/parallel.py`, `fast_core.py` | `EnvSpec.world` (el `demand_hook()` de `randomize`): A12 y fracción de motos se aplican con `apply_to_demand` justo después de `apply_eod_demand`. Con `world=None` nada cambia (probado; la clave de caché de `compare_controls` tampoco). |
+| `src/ai/consequences.py` | `ConsequenceProvider`: por pulso arma el estado de la predictora (`GreyBoxEnsemble` con `build/predictor/{calibration.json,residual.pt}` y `online-prior.npz`, los priors de las 48 corridas de entrenamiento del estudio: tasas de origen/destino y tiempo de viaje por calle; se genera una vez con `python -m src.ai.consequences`) y devuelve `consequence_features` `[G, 11, 3]`. Tasas origen/destino = media móvil de los contadores de la corrida sobre el prior; matriz de virajes la del `ObsBuilder`. El ensemble se construye una vez por proceso. |
 | `train_es.py` | Entrenador: config de `AIParams` con overrides (`--population`, `--set arch.hidden=32`, …), `runs/<nombre>/`, reanudable, checkpoint cada generación, evaluación periódica. |
 | `tests/test_ai_env.py` | 7 pruebas (~1 min, con `PYTHONPATH=build/core-dev` mientras el núcleo nuevo no esté en el venv). |
 
@@ -229,3 +230,49 @@ nuevas cuando termine la corrida.
 Primer punto de evaluación (generación 0, red inicial = plan fijo exacto, semillas
 2001–2005): demora 1.355 veh-h, TTI B 5,59 en c = 0; el plan fijo de CMA-ES puesto tras
 el calentamiento rinde ≈ 24–31 % menos demora. Ese es el listón de E2.
+
+### Run e2-b (10-12-2026): objetivo TTI B abierto y predictora conectada
+
+Cambios respecto de e2-a (que se detuvo; sus números usan la métrica con agujero y no son comparables):
+
+- **Objetivo = −TTI B abierto** (`tti_total_open` del núcleo: tiempo real de viajes terminados + no
+  terminados + espera de toda solicitud aún fuera, cola virtual incluida, ÷ su tiempo óptimo). Se
+  eligió esto y no −(demora + espera de entrada) porque **no son proporcionales**: el denominador
+  (tiempo óptimo de los viajes contados) cambia con lo que termina, y la forma de demora premiaría
+  dejar viajes largos sin terminar. TTI B abierto es exactamente lo que se quiere minimizar y un plan
+  no lo mejora sirviendo menos. `env.objective` admite también `tti_mean_open` (TTI A abierto) y
+  `delay` (la forma anterior). Cada episodio registra además TTI A abierto, TTI A/B de terminados,
+  PTI, viajes, cola virtual y de entrada, desborde y demora; la evaluación cada 10 generaciones
+  también (`runs/e2-b/eval.jsonl`).
+- **Predictora conectada**: `predictor.use = true`, `predictor.horizon_pulses = 2`. Por pulso y por
+  verde y opción, la consecuencia de mantener esa opción 2 pulsos (cambio de metros detenidos del
+  cruce, cambio de la ocupación máxima, incertidumbre = dispersión entre las 5 copias) entra a la
+  decisora. Con `predictor.use = false` (valor por defecto) las consecuencias son cero, como en e2-a.
+  `consequence_tensor` ahora respeta `horizon_pulses` (1–3; antes fijo en 1).
+- **Costo por episodio** (un proceso, máquina libre, 1 episodio = calentar + 20 pulsos): 9,6 s sin
+  predictora y 28,1 s con ella (+18,7 s = 0,93 s por pulso; la red y la observación suman 0,3 s).
+- Evaluación cada 10 generaciones (semillas 2001–2005, c = 0 y c = 1) contra: plan fijo actual,
+  Webster y el mejor plan CMA-ES disponible (la media actual del CMA-ES en curso, que se relee en
+  cada evaluación; se quitó `cma_warm`). El listón real de «plan fijo optimizado» vale cuando el CMA-ES termine.
+- Misma configuración que e2-a: población 46 antitética, σ = 0,02, lr = 0,01, `share_round_weights`,
+  currículo lineal hasta la generación 150, 300 generaciones previstas.
+
+Lanzado (el núcleo Rust ya está en el venv: no hace falta `PYTHONPATH`); 10 procesos del ES + 6 del
+CMA-ES = 16 núcleos, todo `Nice=19`:
+
+```
+systemd-run --user --unit=semaforos-es --property=Nice=19 --property=OOMScoreAdjust=0 \
+  --property=CPUQuota=1000% --property=RuntimeMaxSec=36000 --setenv=OMP_NUM_THREADS=1 \
+  --working-directory=/home/simo/Projects/semaforos-ia \
+  .venv/bin/python -u train_es.py --name e2-b --population 46 --processes 10 --generations 300 \
+  --share-round-weights --curriculum-generations 150 --eval-every 10 --keep-bonus 0.1 \
+  --set predictor.use=true --set predictor.horizon_pulses=2
+```
+
+CMA-ES (unidad `semaforos-cmaes`, 3 h, 6 procesos, desde el plan fijo actual, objetivo TTI B abierto,
+luego valida 10 semillas × ×0,8/×1,0/×1,2 contra actual, Webster y max-pressure con caché nueva
+`results/cache-cmaes-open`):
+`optimize_fixed_plan.py optimize --hours 3 --processes 6 && optimize_fixed_plan.py validate --processes 6 --cache results/cache-cmaes-open`.
+
+Ver el avance: `journalctl --user -u semaforos-es -f`, `tail -n 1 runs/e2-b/eval.jsonl | python -m json.tool`,
+`journalctl --user -u semaforos-cmaes -f`, `systemctl --user stop semaforos-es` para detener (reanudar con `--resume`).

@@ -91,7 +91,7 @@ class EnvParams:
     start_plan: str = _f("fixed", "A6")       # "fixed" | "webster"
     warmup_s: float = _f(900.0, "A9")
     episode_s: float = _f(3600.0, "A9")
-    objective: str = _f("tti_total", "A10")   # tti_total (≡ total delay) | tti_mean
+    objective: str = _f("tti_total_open", "A10")  # tti_total_open (TTI B open) | tti_mean_open | delay
     # Not in the living list: a fixed logit bonus on the "no change" option, so
     # that a network with all weights at zero reproduces the fixed plan (the
     # start of E2) and the first perturbations move only the greens whose
@@ -130,6 +130,7 @@ class ArchParams:
 class PredictorParams:
     """Placeholder until the measurement in
     docs/investigacion/06-matriz-virajes-mini-simulador.md defines the physics."""
+    use: bool = False                 # hook GreyBoxEnsemble to the decider (False: consequences = 0)
     ensemble: int = 3                 # doc: 3–5 copies; spread = uncertainty
     horizon_pulses: int = _f(1, "A20")  # doc: 1–3
     discharge_m_per_green_s: float = 0.0  # placeholder physics: metres of queue served per extra green s

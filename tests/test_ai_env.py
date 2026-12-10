@@ -122,5 +122,28 @@ def test_cma_plan_file_matches_the_network():
     d = json.loads(p.read_text())
     sim = build_sim(E.base_spec(1))
     # node ids are random per process; the order (by position) is what matches
-    plan = [d["greens"][i] for i in d["node_ids"]]
+    plan = E.plan_from_json(d)
     assert [len(g) for g in plan] == [len(c) for c in sim.core.fixed_greens()]
+
+
+def test_objective_is_tti_b_open_and_reports_the_rest(params):
+    r = E.run_episode(None, seed=SEED, curriculum=0.0, params=params)
+    assert r["fitness"] == pytest.approx(-r["tti_b_open"])
+    for k in ("tti_a_open", "pti", "completed_trips", "virtual_backlog", "entry_backlog", "spillback_s"):
+        assert k in r
+    p2 = AIParams.from_dict({"env": {"objective": "delay", "warmup_s": 360.0, "episode_s": 360.0}})
+    r2 = E.run_episode(None, seed=SEED, curriculum=0.0, params=p2)
+    assert r2["fitness"] == pytest.approx(-r2["delay_veh_h"])
+
+
+def test_predictor_hooked_to_the_decider():
+    """predictor.use feeds consequences (2 pulses ahead) to the network; off = zeros."""
+    kw = {"env": {"warmup_s": 360.0, "episode_s": 360.0}, "arch": {"share_round_weights": True}}
+    off = AIParams.from_dict(kw)
+    on = AIParams.from_dict({**kw, "predictor": {"use": True, "horizon_pulses": 2}})
+    torch.manual_seed(1)
+    theta = get_flat(TrafficNet(off)).numpy().astype(np.float64)
+    a = E.run_episode(theta, seed=SEED, curriculum=0.0, params=off)
+    b = E.run_episode(theta, seed=SEED, curriculum=0.0, params=on)
+    assert a["cons_s"] == 0.0 and b["cons_s"] > 0.0
+    assert np.isfinite(b["fitness"])
