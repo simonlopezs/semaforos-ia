@@ -341,3 +341,11 @@ runs/imitation-webster/theta.npy --set predictor.use=true --set predictor.horizo
 «0 s» y el resto repartido (ya no es 100 %), `center_mean_abs_change_s` 0,62, fitness del centro −11,07, ningún
 candidato empatado con el centro (0 % contra 9–15 % en e2-c), media −11,49 y mejor −10,53; evaluación c0 de la gen 0
 = la de la política clonada (10,854).
+
+### Run e2-head (10-dic-2026): ES solo sobre la cabeza decisora
+
+`--train-subset head`: el ruido, el gradiente y Adam solo tocan `ctx`, `scorer`, `option_emb` y `option_bias`
+(23.716 de 114.277 parámetros); encoder, GRU, `green_enc` y critic quedan como en `imitation-webster/theta.npy`.
+Lanzado como `semaforos-es-head` (1 proceso, `CPUQuota=100%`, `Nice=19`): 20 generaciones, población 24, sigma 0,05,
+evaluación cada 5, resto igual que e2-d. Comparación con e2-d a igual número de generaciones y a igual tiempo de CPU
+pendiente (la corrida tarda ~6-8 h con 1 proceso); resultado en docs/investigacion/08-ahorro-algoritmico.md.
