@@ -77,6 +77,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--curriculum-generations", type=int, default=None)
     p.add_argument("--curriculum-mode", choices=("linear", "fixed"), default=None)
     p.add_argument("--eval-every", type=int, default=10, help="generations between evaluations (0 = never)")
+    p.add_argument("--init-weights", default=None, metavar="PATH",
+                   help="theta.npy (or its directory) of pretrain_imitation.py: ES starts from there")
     p.add_argument("--set", action="append", default=[], metavar="SECTION.FIELD=JSON")
     p.add_argument("--out-root", default="runs")
     return p.parse_args()
@@ -273,6 +275,14 @@ def main() -> None:
         params = build_params(a)
         torch.manual_seed(params.es.seed)
         theta0 = get_flat(TrafficNet(params)).numpy().astype(np.float64)
+        if a.init_weights:
+            wp = Path(a.init_weights)
+            w0 = np.load(wp / "theta.npy" if wp.is_dir() else wp).astype(np.float64)
+            if w0.shape != theta0.shape:
+                raise SystemExit(f"--init-weights has {w0.size} parameters, the net {theta0.size}: "
+                                 "use the same architecture flags as the pretraining")
+            theta0 = w0
+            log(f"initial weights from {wp}")
         params.es.checkpoint_every = 1
         tr = ESTrainer(evaluate, theta0, params, out_dir=out, payload=payload)
         (out / "config.json").write_text(json.dumps({"params": params.to_dict(), "setup": setup.__dict__,

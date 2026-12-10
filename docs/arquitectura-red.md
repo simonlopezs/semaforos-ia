@@ -307,3 +307,37 @@ actual (variación del TTI B abierto; negativo = mejor que el plan actual):
 Conclusión: el plan fijo del CMA-ES queda aproximadamente a la par de Webster; Webster sigue siendo
 ligeramente mejor con ×1,0 y ×1,2 (solo gana el CMA-ES con ×0,8). El listón de «plan fijo optimizado»
 para la red es, por tanto, Webster. Resultado en `results/cmaes-fixed-plan-aguirre-rust.json`.
+
+### Run e2-c (resultado) y e2-d: arranque por imitación (10-12-2026)
+
+**e2-c quedó atascada en «no hacer nada».** Tras 9 generaciones la política central seguía 100 % en la opción
+«0 s» (`center_mean_abs_change_s` = 0,0), los candidatos perturbados promediaban peor que el centro (≈ −11,6 contra
+≈ −11,2) y los mejores ≈ −10,8. Diagnóstico: desde una política que no hace nada, casi toda perturbación al azar
+empeora, y ES no encuentra una dirección de mejora. Se detuvo.
+
+**Arranque por imitación** (`src/ai/imitation.py`, `pretrain_imitation.py`; parámetros iniciales en A22 de
+`supuestos-modelo.md`). Maestro: el plan de Webster de cada mundo (flujos de parada del calentamiento, mismas
+funciones y límites que `compare_controls.py`; difiere ≈ 2,8 s por verde del Webster fijo del JSON), acción por verde
+`clip(round(objetivo − verde actual), −5, +5)`. DAgger-light: 3 iteraciones (β = 1,0 → 0,75 → 0,5), 42 episodios por
+iteración en mundos aleatorizados (c ~ U(0, 1)), todo lo acumulado se reentrena con entropía cruzada sobre los logits
+de la decisora, con predictor activo y horizonte 2 (el mismo camino que e2-d). Resultado (126 episodios, 87 mil
+decisiones por iteración sobre el conjunto acumulado):
+
+| Iteración | β | Precisión | Precisión donde el maestro cambia algo (13–16 % de los casos) |
+|-----------|---|-----------|------------------------------|
+| 0 | 1,0 | 94,5 % | 65,7 % |
+| 1 | 0,75 | 95,6 % | 72,9 % |
+| 2 | 0,5 | 95,2 % | 72,5 % |
+
+Política clonada (argmax, 5 semillas de evaluación 2001–2005, TTI B abierto, negativo = mejor): c = 0: 10,854, **−10,2 %
+frente al plan fijo** (5/5), **+4,4 % frente a Webster** (0/5), +0,8 % frente al CMA-ES; c = 1: −7,4 % frente al fijo,
++5,5 % frente a Webster. Imita bien, pero queda ~4–5 % por detrás del Webster que copia (el maestro usa los flujos del
+calentamiento, que la red solo infiere de colas y ocupación).
+
+**e2-d** (desde esos pesos, σ = 0,05 por partir de un buen punto): `train_es.py --name e2-d --population 54 --processes 14
+--generations 300 --sigma 0.05 --share-round-weights --curriculum-generations 150 --eval-every 10 --init-weights
+runs/imitation-webster/theta.npy --set predictor.use=true --set predictor.horizon_pulses=2 --set arch.center_bias_init=0.0`
+(Nice 19, 10 h; la cuota de CPU se bajó a 400 % durante la jornada). Generación 0: política central con 85,9 % de
+«0 s» y el resto repartido (ya no es 100 %), `center_mean_abs_change_s` 0,62, fitness del centro −11,07, ningún
+candidato empatado con el centro (0 % contra 9–15 % en e2-c), media −11,49 y mejor −10,53; evaluación c0 de la gen 0
+= la de la política clonada (10,854).

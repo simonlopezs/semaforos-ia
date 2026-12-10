@@ -310,6 +310,7 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A19 | Matriz de virajes | por pista, con intención; memoria rápida (~10 min) + lenta; β global + ajuste por cruce | ventana, β, fracción reactiva | sección «Matriz de virajes» |
 | A20 | Uso del escenario paralelo | entrenamiento (mérito) → después operación | horizonte 1–3 pulsos | sección «Matriz de virajes» |
 | A21 | Sesgo inicial de la opción «0 s» | +0,5 en el logit de la opción central, aprendible (e2-c usa 0,2) (un sesgo por opción en la decisora); el resto parte en 0 | 0–1 | prior suave hacia el plan fijo; reemplaza el bono fijo `keep_bonus` (e2-b colapsó por él) |
+| A22 | Arranque por imitación (DAgger-light) | maestro = plan de Webster del mundo (flujos del calentamiento); acción por verde `clip(round(objetivo − actual), −5, +5)`; 3 iteraciones con β = 1,0 → 0,75 → 0,5 (β = prob. de que el verde lo maneje el maestro en el rollout, el resto el argmax del alumno); 42 episodios por iteración en mundos aleatorizados (c ~ U(0, 1)); entropía cruzada con Adam lr 2e-3, lotes de 7 episodios desenrollados en los 20 pulsos; 60 épocas en la primera iteración y 40 en las siguientes, sobre todo lo acumulado | 2–3 iteraciones; β 1,0 → 0,5; 40–60 épocas por iteración; σ de ES 0,05 tras el arranque (e2-d) | punto de partida bueno para ES, que desde «no hacer nada» no logró salir (e2-c) |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
