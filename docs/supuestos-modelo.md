@@ -304,6 +304,8 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A12 | Reparto origen-destino | cada celda OD × lognormal(σ = 0,2), renormalizada al total | σ 0,1–0,3 | punto 13 |
 | A13 | Población de conductores | distraídos 10–20 %; impulsivos/cautelosos ±50 % de su fracción; motos ±50 %; navegadores 10–30 %; distancias entre autos ±15 % | — | punto 13 |
 | A14 | Detenciones en la orilla | probabilidad por calle y fracción de detenedores ×U(0,5; 1,5) | — | punto 13 |
+| A16 | Currículo de aleatorización | rangos que parten cerca del escenario calibrado y se ensanchan a medida que la red mejora, hasta los rangos completos | ritmo de ensanche | aprendizaje más rápido y estable |
+| A17 | Condiciones de los sensores | perfectos dentro de su alcance (sin ruido, sin caídas) | ruido ±10–20 %, accesos caídos, alcance 50–150 m | iteración 1 simple |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
