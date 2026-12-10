@@ -70,7 +70,7 @@ bajar (hay que repetirlo con c = 0,5 y predictor encendido antes de confiar).
 
 | # | Idea | Ahorro estimado / medido | Riesgo para la calidad | Esfuerzo | Recomendación |
 |---|---|---|---|---|---|
-| 1 | Episodios de 40 min (en vez de 60) en generaciones iniciales | medido: Spearman 0,97, coseno 0,96-1,0; -33 % de esas generaciones | bajo si se vuelve a 60 min al final; el backlog tardío no se ve | bajo (`env.episode_s`, curriculum de largo) | hacer ya |
+| 1 | Episodios de 40 min (en vez de 60) en generaciones iniciales | medido: Spearman 0,97, coseno 0,96-1,0; -33 % de esas generaciones | bajo si se vuelve a 60 min al final; el backlog tardío no se ve | bajo (`env.episode_s`, curriculum de largo) | medido con predictor y c = 0,5: Spearman 0,84 / 0,95 (5.3): no demostrado, no activado |
 | 2 | ES solo sobre la cabeza decisora (+ sin `critic`): congelar encoder de la imitación | dim 114 k a ~5-24 k; coseno esperado x2-4,6; permite población 54 a ~24 (-55 %) | medio: pierde capacidad de adaptar el encoder; se compensa descongelando por etapas | medio (máscara en `ESTrainer`) | hacer en e2-e |
 | 3 | Eliminación temprana tipo successive halving de la mitad media (rangos centrales pesan ~0) | estimado -25 a -30 %; medido: coseno 0,82-0,87 vs 0,70-0,82 de descarte aleatorio | medio: el coseno baja respecto a 40 min completos; mejor combinada con 1 | alto (evaluación por tramos con `clone`) | solo si 1 y 2 no bastan |
 | 4 | Población menor + sigma mayor + 2-3 episodios por candidato con CRN | -33 % por 54 a 36; ruido del gradiente sube | medio | trivial | probar solo después de 2 (con dim chica sobra población) |
@@ -108,6 +108,24 @@ ejecución y conmutador de apagado) para que LLVM autovectorizara los bucles ele
 de 14 corridas x 3). Los vectores son cortos (15 direcciones y 21 movimientos por bloque), el tiempo está en los
 accesos indexados `mf[m]` (gather/scatter, que AVX2 no acelera) y en `exp`, no en la aritmética. Código `unsafe` sin
 beneficio medible: se descartó y no está en el árbol.
+
+### 5.3 Episodios cortos en las primeras generaciones: correlación repetida y NO activado
+
+Repetido con las condiciones que faltaban: predictor encendido (`horizon_pulses = 2`), c = 0,5, theta de
+`imitation-webster` más 20 candidatos `± 0,05·eps` (10 pares antitéticos; 21 con el centro), semillas 11 y 12, TTI B
+abierto de episodios reales de `run_episode` con `episode_s` = 2400 (13 pulsos, 39 min) frente a 3600 (20 pulsos):
+
+| Semilla | Spearman 40 min vs 60 min | TTI B abierto del centro (40 / 60 min) |
+|---|---|---|
+| 11 | 0,84 | 10,34 / 11,85 |
+| 12 | 0,95 | 9,06 / 10,50 |
+
+Un primer intento con una réplica del bucle de episodio dio 0,75 y 0,85 con 30 candidatos, pero esa réplica no
+reproducía `run_episode` (TTI 16,6 contra 10,5 en el mismo theta) y se descartó; vale la medición exacta de la tabla.
+Criterio (Spearman >= 0,9 en ambas semillas): **no se cumple** (0,84 en la semilla 11), así que no se agregó
+`--short-episode-min`; sigue sin activarse y el código de prueba no está en el árbol. Con 20 candidatos el error de
+muestreo del Spearman es de ~0,05-0,1, por lo que la conclusión es «no demostrado», no «malo»; el ahorro potencial
+(-33 % de las generaciones iniciales) queda para repetir con más candidatos o semillas si se necesita.
 
 ## Referencias
 
