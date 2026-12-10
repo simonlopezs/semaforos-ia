@@ -35,6 +35,7 @@ use std::collections::{HashMap, HashSet};
 use crate::demand::{Demand, EntryQueue};
 use crate::follow::{acc_acceleration, safe_gap_behind, Follower, Obstacle};
 use crate::metrics::{Metrics, MOVING_SPEED, STOP_SPEED};
+use crate::probe::Probe;
 use crate::network::Network;
 use crate::rng::Rng;
 use crate::router::{best_next, follow, RouteChoice, Router, ERRATIC, NAVIGATOR, PLANNED};
@@ -72,6 +73,7 @@ pub const QUEUE_SPEED_MS: f64 = 1.5;
 /// Above this speed a stopped driver is moving again (distraction re-arms)
 pub const MOVING_AGAIN_MS: f64 = 2.0;
 
+#[derive(Clone)]
 pub struct Sim {
     pub net: Network,
     pub controllers: Vec<Controller>,
@@ -111,8 +113,16 @@ pub struct Sim {
     pub entry_backlog: u64,
     pub entry_wait_s: f64,
     pub rejected_demand: u64,
+    /// Demand bookkeeping: requests made, served (a vehicle entered),
+    /// unroutable (no route: dropped); requests = served + unroutable + backlog.
+    pub requests: u64,
+    pub requests_served: u64,
+    pub requests_unroutable: u64,
     /// vehicles re-planned after giving up a lane (Simulator.reroutes)
     pub lane_reroutes: u64,
+    /// Read-only counters for the turning matrix (probe.rs): they never
+    /// feed back into the simulation.
+    pub probe: Probe,
     /// (serial, slot) of the vehicles in spawn order: the update order
     order: Vec<(u64, u32)>,
     // scratch
@@ -662,7 +672,11 @@ impl Sim {
             entry_backlog: 0,
             entry_wait_s: 0.0,
             rejected_demand: 0,
+            requests: 0,
+            requests_served: 0,
+            requests_unroutable: 0,
             lane_reroutes: 0,
+            probe: Probe::new(&net),
             net,
             controllers,
             pool: Pool::default(),
@@ -975,6 +989,7 @@ impl Sim {
         let v = &mut self.pool.v[s as usize];
         v.box_movement = -1;
         let (lane, serial) = (v.lane as usize, v.serial);
+        self.probe.left[self.net.lanes.dir[lane] as usize] += 1;
         if let Some(k) = self.lanes[lane].iter().position(|&o| o == s) {
             self.lanes[lane].remove(k);
         }
@@ -1192,7 +1207,7 @@ impl Sim {
     fn update_vehicle(&mut self, i: usize, dt: f64) {
         let Sim {
             net, controllers, pool, lanes, rng, time, occ, obstacles, to_transfer, gone, in_box,
-            box_log, vehicle_steps, merge, lane_give_ups, router, metrics, lane_reroutes, ..
+            box_log, vehicle_steps, merge, lane_give_ups, router, metrics, lane_reroutes, probe, ..
         } = self;
         let net: &Network = net;
         let lanes: &Vec<Vec<u32>> = lanes;
@@ -1386,6 +1401,7 @@ impl Sim {
                 if let Some(log) = box_log.as_mut() {
                     log.push((time, target as u32, mv as u32));
                 }
+                probe.crossed(lane as u32, mv as u32);
             }
             v.distance += travel;
             v.time_alive += dt;
@@ -1525,6 +1541,7 @@ impl Sim {
         set_nav(net, v);
         self.insert_in_lane(s, lane);
         self.choose_route(s);
+        self.probe.entered(&self.net, &self.pool.v[s as usize], false);
         self.roll_kerb_stop(s);
     }
 

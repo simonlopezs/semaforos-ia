@@ -1,0 +1,248 @@
+"""
+Pulse environment for stage E2 (docs/arquitectura-red.md): the TrafficNet
+decides the greens of every node each pulse in the Rust simulator.
+
+Episode (A1, A9, A10):
+  1. world of the episode: `randomize.sample_world(seed, c)` (A11–A14), applied
+     to the EnvSpec (config + `EnvSpec.world` for A12 / motorcycles);
+  2. simulator (`RustSim`), warm-up 900 s with the fixed plan (A9);
+  3. 60 min of pulses of 180 s: observe (`ObsBuilder`) -> `TrafficNet` (memory
+     between pulses; consequences at zero until the predictor is hooked) ->
+     options -5..+5 s per green (`apply_options`, 5–60 s) -> `Core.set_plan` of
+     every node (enters when its cycle ends, A5);
+  4. fitness = -(total delay of the episode + entry wait), seconds / 3600
+     (vehicle-hours): the accumulated delay that A10 says is the same
+     objective as TTI B. TTI A / B (finished trips of the window), PTI,
+     spillback and the TTI with unfinished trips are reported too.
+
+Speed: all candidates of a generation share the world (common seeds), so the
+simulator after the warm-up is built once per process and (seed, c) and every
+candidate runs on `RustSim.clone()` of it (exact copy: same results as
+building it again).
+
+    evaluate(theta, EpisodeSpec) -> fitness        # for ESTrainer (module level)
+    run_episode(...) -> dict                        # full record
+    run_episode(plan=None, ...) -> the fixed plan, through the same loop
+
+`EpisodeSpec.payload` may carry {"params": AIParams.to_dict(), "setup": {...}};
+without it, the initial AIParams and the Aguirre setup are used.
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, replace
+
+import numpy as np
+import torch
+
+from src.ai.model import TrafficNet, apply_options, select_options, set_flat
+from src.ai.obs import ObsBuilder
+from src.ai.params import AIParams
+from src.ai.randomize import sample_world
+from src.simulation.control import apply_fixed_greens  # noqa: F401  (re-exported for callers)
+from src.simulation.parallel import EnvSpec, build_sim
+
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+
+
+@dataclass
+class Setup:
+    """The scenario (what the optimized fixed plan was tuned on)."""
+    city: str = AGUIRRE
+    traffic_level: float = 1.0
+    max_vehicles: int = 3000
+    start_hour: float = 7.5
+    static_demand: bool = True
+    chunk_s: float = 180.0       # warm-up in pulse-length chunks (turning matrix memory)
+
+    @classmethod
+    def from_dict(cls, d: dict | None) -> Setup:
+        return cls(**(d or {}))
+
+
+def base_spec(seed: int, setup: Setup | None = None, warm_plan=None) -> EnvSpec:
+    """The calibrated scenario, no warm-up (the environment does it)."""
+    s = setup or Setup()
+    kw = {}
+    if warm_plan is not None:
+        kw = {"control": "fixed", "control_options": {"greens": [list(g) for g in warm_plan]}}
+    return EnvSpec(seed=int(seed), city=s.city,
+                   config={"traffic_level": s.traffic_level, "max_vehicles": s.max_vehicles},
+                   demand="eod", demand_options={"static": True} if s.static_demand else {},
+                   start_hour=s.start_hour, randomize_signals=False, warmup_s=0.0,
+                   engine="rust", **kw)
+
+
+def world_spec(seed: int, curriculum: float, setup: Setup | None = None, params=None,
+               warm_plan=None) -> EnvSpec:
+    """EnvSpec of the episode's world. c = 0: the calibrated scenario, no hook
+    (identical to `base_spec`)."""
+    spec = base_spec(seed, setup, warm_plan)
+    if curriculum <= 0:
+        return spec
+    w = sample_world(seed, curriculum, spec.config, params)
+    spec = w.apply_to_spec(spec)
+    return replace(spec, world=w.demand_hook() if w.needs_demand_hook else None)
+
+
+# ---------------------------------------------------------------------------
+# warm worlds (one per process, seed, curriculum, warm plan)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Warm:
+    sim: object
+    builder: ObsBuilder
+    state: dict
+    greens: list
+    build_s: float
+
+
+_WARM: OrderedDict = OrderedDict()
+_WARM_MAX = 2
+
+
+def warm_world(seed: int, curriculum: float, setup: Setup, params: AIParams,
+               warm_plan=None) -> Warm:
+    key = (int(seed), round(float(curriculum), 6), json.dumps(setup.__dict__, sort_keys=True),
+           None if warm_plan is None else json.dumps(warm_plan))
+    if key in _WARM:
+        _WARM.move_to_end(key)
+        return _WARM[key]
+    t0 = time.time()
+    sim = build_sim(world_spec(seed, curriculum, setup, params.world, warm_plan))
+    builder = ObsBuilder(sim, params.obs)
+    builder.reset_matrix(sim)
+    left = params.env.warmup_s
+    while left > 1e-9:
+        n = min(setup.chunk_s, left)
+        sim.step(n)
+        builder.update_matrix(sim)
+        left -= n
+    sim.metrics.window()          # measures start after the warm-up
+    greens = [list(g) for g in sim.core.fixed_greens()]
+    w = Warm(sim, builder, builder.snapshot_state(), greens, time.time() - t0)
+    _WARM[key] = w
+    while len(_WARM) > _WARM_MAX:
+        _WARM.popitem(last=False)
+    return w
+
+
+# ---------------------------------------------------------------------------
+# the episode
+# ---------------------------------------------------------------------------
+
+_NETS: dict = {}
+
+
+def get_net(params: AIParams) -> TrafficNet:
+    key = json.dumps({"arch": params.arch.__dict__, "obs": params.obs.__dict__,
+                      "env": params.env.__dict__}, sort_keys=True, default=str)
+    if key not in _NETS:
+        if len(_NETS) > 2:
+            _NETS.clear()
+        _NETS[key] = TrafficNet(params).eval()
+    return _NETS[key]
+
+
+def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIParams | None = None,
+                setup: Setup | None = None, policy_mode: str = "argmax", policy_seed: int = 0,
+                plan=None, warm_plan=None, options=None) -> dict:
+    """One episode. `theta`: parameter vector of the TrafficNet; None = no
+    network: the greens stay as they are, or become `plan` (list of greens per
+    controller, set right after the warm-up; `warm_plan`: the plan is also
+    the one of the warm-up). `options`: a fixed option index for every green
+    instead of the network (tests)."""
+    params = params or AIParams()
+    setup = setup or Setup()
+    env = params.env
+    t0 = time.time()
+    w = warm_world(seed, curriculum, setup, params, warm_plan)
+    t_warm = time.time() - t0
+    t1 = time.time()
+    sim = w.sim.clone()
+    b = w.builder
+    b.restore_state(w.state)
+    greens = [list(g) for g in w.greens]
+    core = sim.core
+    n_pulses = int(round(env.episode_s / env.pulse_s))
+    net = None
+    if theta is not None:
+        net = get_net(params)
+        set_flat(net, theta)
+    gen = torch.Generator().manual_seed(int(policy_seed))
+    memory = None
+    mods = 0.0
+    t_net = 0.0
+
+    def push(new_greens):
+        for c, g in enumerate(new_greens):
+            if len(g) >= 2:
+                core.set_plan(c, [float(x) for x in g], env.min_green_s, env.max_green_s)
+
+    if plan is not None:
+        greens = [list(g) for g in plan]
+        push(greens)
+    center = env.max_delta_s
+    for _ in range(n_pulses):
+        if net is not None or options is not None:
+            ta = time.time()
+            obs = b.observe(sim, greens)
+            if net is not None:
+                with torch.no_grad():
+                    out = net(obs, memory)
+                memory = out.memory
+                logits = out.logits.clone()
+                logits[:, center] += env.keep_bonus
+                idx = select_options(logits, policy_mode, gen)
+            else:
+                idx = torch.full((obs.n_greens,), int(options), dtype=torch.long)
+            cur = torch.tensor(b.flat_greens(greens), dtype=torch.float32)
+            new = apply_options(cur, idx, env).numpy()
+            new = b.split_greens(new)
+            # nodes with a single stage have no plan to change
+            new = [g if len(g) >= 2 else old for g, old in zip(new, greens)]
+            mods += float(np.abs(b.flat_greens(new) - b.flat_greens(greens)).mean())
+            greens = new
+            push(greens)
+            t_net += time.time() - ta
+        sim.step(env.pulse_s)
+        b.update_matrix(sim)
+    m = sim.metrics.window()
+    tti = sim.metrics.tti(True)
+    delay_s = m["total_delay_s"] + m["entry_wait_s"]
+    return {
+        "fitness": -delay_s / 3600.0,
+        "delay_veh_h": delay_s / 3600.0, "entry_wait_veh_h": m["entry_wait_s"] / 3600.0,
+        "tti_b": m["tti_total"], "tti_a": m["tti_mean"], "pti": m["pti"],
+        "tti_b_unfinished": tti["tti_total"], "tti_a_unfinished": tti["tti_mean"],
+        "spillback_s": m["spillback_s"], "completed_trips": m["completed_trips"],
+        "mean_abs_change_s": mods / max(1, n_pulses),
+        "seed": int(seed), "curriculum": float(curriculum),
+        "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
+        "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2),
+    }
+
+
+# ---------------------------------------------------------------------------
+# for ESTrainer
+# ---------------------------------------------------------------------------
+
+def _from_spec(spec) -> tuple[AIParams, Setup]:
+    p = spec.payload or {}
+    return (AIParams.from_dict(p["params"]) if p.get("params") else AIParams(),
+            Setup.from_dict(p.get("setup")))
+
+
+def evaluate_record(theta, spec) -> dict:
+    params, setup = _from_spec(spec)
+    return run_episode(theta, seed=spec.seed, curriculum=spec.curriculum, params=params,
+                       setup=setup, policy_mode=spec.policy_mode, policy_seed=spec.policy_seed)
+
+
+def evaluate(theta, spec) -> float:
+    """evaluate(vector, EpisodeSpec) -> fitness (higher is better), picklable."""
+    torch.set_num_threads(1)
+    return float(evaluate_record(theta, spec)["fitness"])

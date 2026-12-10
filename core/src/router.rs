@@ -48,6 +48,7 @@ impl Ord for Item {
     }
 }
 
+#[derive(Clone)]
 pub struct Router {
     /// per node: edges leaving it (Router._adj)
     pub adj: Vec<Vec<Edge>>,
@@ -220,6 +221,7 @@ pub const PLANNED: u8 = 1;
 pub const ERRATIC: u8 = 2;
 
 /// RouteChoice state: travel-time estimates per dir and cost-to-go tables.
+#[derive(Clone)]
 pub struct RouteChoice {
     /// cumulative shares of navigator, planned, erratic
     pub shares: [f64; 3],

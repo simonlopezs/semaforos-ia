@@ -2,7 +2,8 @@
 //! _pre_spawn, _try_spawn and _finish_spawn, with DemandModel's choice of
 //! destination. Every spawn point keeps an entry queue: vehicles due that
 //! cannot enter yet wait (entry_wait_s) and retry every SPAWN_RETRY_S;
-//! past MAX_ENTRY_QUEUE the demand is dropped (rejected_demand).
+//! demand is never dropped: past MAX_ENTRY_QUEUE the excess waits in a
+//! virtual queue (virtual_backlog) and its wait still counts.
 
 use crate::demand::{choice, KIND_BORDER};
 use crate::sim::Sim;
@@ -50,6 +51,7 @@ impl Sim {
             let mut acc = before + n as f64;
             for _ in 0..(acc as i64 - before as i64) {
                 self.entries[sp].due.push_back(self.time);
+                self.requests += 1;
             }
             while acc >= 1.0 && self.time >= self.entries[sp].retry_at {
                 if self.pool.alive >= max_vehicles {
@@ -62,18 +64,12 @@ impl Sim {
                 }
                 acc -= 1.0;
                 let t_due = self.entries[sp].due.pop_front().unwrap_or(self.time);
-                if let Spawn::Ok(slot) = r {
-                    self.pool.v[slot as usize].requested_at = t_due;
+                if let Spawn::Skip = r {
+                    self.requests_unroutable += 1;
                 }
-            }
-            if acc > MAX_ENTRY_QUEUE + 1.0 {
-                let n = (acc - MAX_ENTRY_QUEUE - 1.0) as u64;
-                self.rejected_demand += n;
-                acc -= n as f64;
-                for _ in 0..n {
-                    if self.entries[sp].due.pop_back().is_none() {
-                        break;
-                    }
+                if let Spawn::Ok(slot) = r {
+                    self.requests_served += 1;
+                    self.pool.v[slot as usize].requested_at = t_due;
                 }
             }
             self.entries[sp].accum = acc;
@@ -292,6 +288,7 @@ impl Sim {
                 let profile = self.rc.draw_profile(&mut self.rng);
                 self.pool.v[slot as usize].route_profile = profile;
                 self.choose_route(slot);
+                self.probe.entered(&self.net, &self.pool.v[slot as usize], true);
                 Spawn::Ok(slot)
             }
             _ => Spawn::Blocked,

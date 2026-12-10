@@ -644,10 +644,9 @@ AUTONOMOUS_KEYS = [
     ("w_tti_total", "TTI B ventana"),
     ("pti", "PTI (p95 ventana)"),
     ("spillback_s", "desborde s"),
-    ("entry_wait_s", "espera de entrada veh-s"),
+    # entry_wait_s no longer compared: Python drops demand past 50 queued, Rust keeps its wait
     ("total_stops", "detenciones"),
     ("aborted_trips", "abortos"),
-    ("rejected_demand", "demanda rechazada"),
 ]
 
 
@@ -778,7 +777,10 @@ def test_autonomous_is_deterministic():
     w = runs[0][0]
     assert w["completed_trips"] > 100 and w["tti_total"] > 1.0 and w["trips_n"] > 0
     py = cross_sim_metrics_keys()
-    assert set(w) == py, (set(w) ^ py)
+    # Rust-only keys: demand is never dropped (docs/nucleo-rust.md)
+    extra = {"tti_total_open", "tti_mean_open", "virtual_backlog", "requests", "requests_served",
+             "requests_unroutable"}
+    assert set(w) - extra == py, (set(w) ^ py)
 
 
 def cross_sim_metrics_keys() -> set:

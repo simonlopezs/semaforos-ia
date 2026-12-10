@@ -65,6 +65,9 @@ def shell_sim(spec: EnvSpec) -> Simulator:
             raise ValueError("demand='eod' needs an OSM city")
         demand, _ = apply_eod_demand(city, path, **{"start_hour": spec.start_hour,
                                                     **spec.demand_options})
+        if spec.world:
+            from src.ai.randomize import apply_to_demand
+            apply_to_demand(demand, city, spec.world)
     else:
         demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
     sim = _ShellSimulator(city, SimulationConfig(**spec.config), seed=spec.seed,

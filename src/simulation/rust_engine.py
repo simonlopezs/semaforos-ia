@@ -184,6 +184,32 @@ class RustSim:
         leaving = {key: on_dir[d] for d, key in self._leaving_keys if on_dir[d]}
         return demand, leaving
 
+    # --- turning matrix and parallel scenarios (core/src/probe.rs) -------
+
+    def clone(self) -> RustSim:
+        """Exact parallel scenario: a deep copy of the core (vehicles,
+        signals, RNG, routes, metrics, probe counters) behind a new RustSim
+        sharing the static shell. Stepped the same way, both give identical
+        results. A policy (if any) is shared, not copied: use it on fixed plans."""
+        twin = object.__new__(RustSim)
+        twin.__dict__.update(self.__dict__)
+        twin.core = self.core.clone()
+        twin.metrics = _RustMetrics(twin)
+        return twin
+
+    def reseed(self, seed: int) -> None:
+        """Same present, other random draws from here on (Core.reseed)."""
+        self.core.reseed(int(seed))
+
+    def probe_counters(self) -> dict:
+        return self.core.probe_counters()
+
+    def lane_intent(self, bins=(25.0, 50.0, 100.0, 150.0)) -> dict:
+        return self.core.lane_intent(list(bins))
+
+    def dir_stats(self) -> dict:
+        return self.core.dir_stats()
+
     def _sync(self) -> None:
         """Copy the controllers' runtime state from the core to the shell."""
         plans = self.core.fixed_greens()

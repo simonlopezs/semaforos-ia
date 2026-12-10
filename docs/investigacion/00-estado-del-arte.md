@@ -109,3 +109,73 @@ cambio ayudó es el punto débil. Opciones encontradas:
 2. Techo de un **plan fijo optimizado** con CMA-ES frente al plan actual y max-pressure:
    dice cuánto se gana solo con mejores tiempos fijos.
 3. ES directo sobre los deltas por pulso con una política simple, como línea base de la red.
+
+## Mediciones previas a la arquitectura (10-12-2026)
+
+Motor Rust, Aguirre / Ruta 5, punta estática, tráfico 1,0, warm-up 900 s. Script:
+`optimize_fixed_plan.py` (`noise`, `optimize`, `validate`). Resultados en
+`results/seed-noise-aguirre-rust.json` y `results/cmaes-fixed-plan-aguirre-rust.json`.
+
+### 1. Ruido entre semillas
+
+Plan fijo actual (todos los verdes en 30 s), 20 semillas, 900 + 3.600 s.
+
+| medida | media | sd | CV |
+|---|---|---|---|
+| TTI B | 5,53 | 0,10 | 1,7 % |
+| TTI A | 5,65 | 0,16 | 2,9 % |
+| PTI | 9,27 | 0,52 | 5,7 % |
+| demora/viaje (s) | 248,5 | 6,0 | 2,4 % |
+| demora total (veh-h) | 1.171 | 25 | 2,1 % |
+| desborde (s) | 44.949 | 2.872 | 6,4 % |
+| espera de entrada (veh-h) | 185 | 18,9 | 10,2 % |
+
+Semillas por plan para detectar una diferencia de TTI B con 95 % de confianza (bilateral) y
+potencia 80 % (95 %), aproximación normal:
+
+| diferencia | sin parear | pareado (semillas comunes) |
+|---|---|---|
+| 2 % (0,11) | 13 (24) | 9 (16) |
+| 5 % (0,28) | 3 (5) | 3 (4) |
+
+El pareo ayuda poco: con 10 semillas comunes, fixed vs webster, la sd de la diferencia de TTI B es
+0,109 contra 0,135 sin parear (−19 %; correlación entre planes 0,35; en demora/viaje ≈ 0). Las
+trayectorias divergen rápido aunque la semilla sea la misma. Regla: **10 semillas** para
+diferencias de ~2–3 %, **5** para 5 % o más; mismas semillas para todos los planes de todas formas.
+
+### 2. Techo de un plan fijo optimizado (CMA-ES)
+
+104 verdes (52 nodos × 2 etapas) en [5, 60] s, plan fijo todo el episodio, objetivo TTI B medio sobre
+3 semillas nuevas por generación, 900 + 1.800 s, población 17, sigma0 0,15, desde el plan actual.
+79 generaciones (135 min de pared, 4 procesos las primeras 43 y 8 el resto). La mejora sobre el plan
+actual (mismas semillas) llegó a ~−15 % hacia la generación 20 y se quedó entre −12 y −15 %
+(sigma 0,15 → 0,087): meseta, no convergencia total.
+
+Validación: 10 semillas nuevas (1001–1010), 900 + 3.600 s, % contra el plan fijo actual con
+semillas comunes (± error estándar de la diferencia pareada).
+
+| tráfico | plan | TTI B | demora/viaje | desborde | espera entrada | viajes |
+|---|---|---|---|---|---|---|
+| ×0,8 | actual | 4,94 | 234,9 s | 38.097 | 73 h | 7.721 |
+| | **CMA-ES** | 4,47 (−9,4 ± 1,3 %) | 140,7 (−40 %) | 14.630 (−62 %) | 87 h (+23 %) | 6.088 (−21 %) |
+| | webster | 4,90 (−0,8 %) | 224,4 (−4 %) | 49.423 (+30 %) | 75 h (+5 %) | 7.867 (+2 %) |
+| | max_pressure | 5,18 (+4,9 %) | 215,4 (−8 %) | 58.706 (+55 %) | 92 h (+30 %) | 6.962 (−10 %) |
+| ×1,0 | actual | 5,58 | 252,6 s | 44.633 | 186 h | 8.215 |
+| | **CMA-ES** | 4,84 (−13,3 ± 0,8 %) | 160,6 (−36 %) | 22.258 (−50 %) | 127 h (−31 %) | 6.983 (−15 %) |
+| | webster | 5,47 (−1,8 %) | 243,0 (−4 %) | 54.019 (+22 %) | 175 h (−5 %) | 8.553 (+4 %) |
+| | max_pressure | 5,79 (+3,8 %) | 242,4 (−4 %) | 64.035 (+44 %) | 156 h (−16 %) | 7.457 (−9 %) |
+| ×1,2 | actual | 5,88 | 251,5 s | 50.478 | 272 h | 8.426 |
+| | **CMA-ES** | 5,24 (−10,8 ± 0,9 %) | 173,1 (−31 %) | 30.027 (−41 %) | 194 h (−29 %) | 7.563 (−10 %) |
+| | webster | 5,85 (−0,6 %) | 247,6 (−2 %) | 60.927 (+21 %) | 270 h (0 %) | 8.810 (+5 %) |
+| | max_pressure | 6,31 (+7,3 %) | 253,5 (+1 %) | 69.889 (+39 %) | 255 h (−5 %) | 7.408 (−12 %) |
+
+El plan optimizado sigue ganando con demanda ×0,8 y ×1,2 (−9 a −13 % de TTI B), aunque se optimizó solo
+con ×1,0. **Cuidado al leerlo:** completa menos viajes (−10 a −21 %) y entran menos vehículos al
+modelo (viajes totales 9.706 contra 11.081 en ×1,0). La demora por viaje y el TTI B bajan en parte
+porque se sirve menos demanda; hay que entender por qué (qué pasa con los viajes abortados y con los
+que no entran) antes de usar este plan como techo de referencia o de entrenar contra TTI B.
+El ciclo del plan óptimo: media 75 s (rango 24–120 s; el plan actual 72 s); 17 de 52 nodos con
+verdes muy desiguales (|g0 − g1| ≥ 30 s) y 22 de 104 verdes pegados a un límite (5 o 60 s). Los
+nodos que más cambian están en el extremo este (x ≈ 660–990 m: p. ej. 60/5, 5/60, 48/60) y en el
+extremo oeste (x ≈ −230 a −320, y ≈ −880: 5/50, 5/46). Verdes por nodo en el JSON, claves
+`k:x,y` (orden por posición; los ids de nodo cambian en cada construcción).

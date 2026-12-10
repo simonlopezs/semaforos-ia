@@ -108,6 +108,8 @@ def cached_run_many(specs: list[EnvSpec], seconds: float, **kw) -> list[dict]:
         d = asdict(spec)
         if d["engine"] == "python":
             del d["engine"]  # keys from before the engine field stay valid
+        if d.get("world") is None:
+            del d["world"]   # same for the world field (no randomization)
         key = json.dumps([d, seconds], sort_keys=True)
         return CACHE / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 

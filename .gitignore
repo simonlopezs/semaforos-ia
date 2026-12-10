@@ -41,3 +41,6 @@ data/eod/*
 !data/eod/README.md
 results/cache/
 core/target/
+runs/
+results/cache-fixedmetric/
+results/cmaes-state.pkl

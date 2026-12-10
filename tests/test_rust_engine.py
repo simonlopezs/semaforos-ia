@@ -23,6 +23,10 @@ BASE = EnvSpec(seed=3, city=AGUIRRE, config={"traffic_level": 1.0, "max_vehicles
                randomize_signals=False, warmup_s=60.0, engine="rust")
 
 
+# window() keys only the Rust core has (demand is never dropped)
+RUST_ONLY_KEYS = {"tti_total_open", "tti_mean_open", "virtual_backlog", "requests", "requests_served", "requests_unroutable"}
+
+
 @pytest.fixture(scope="module")
 def python_window_keys():
     sim = build_sim(EnvSpec(city=AGUIRRE, config={"traffic_level": 0.0}))
@@ -47,7 +51,8 @@ def test_each_control_runs(control, python_window_keys):
         spec = replace(BASE, control=control)
     sim, w = _run(spec)
     assert sim.time == pytest.approx(180.0, abs=0.05)
-    assert set(w) == python_window_keys
+    assert set(w) - python_window_keys <= RUST_ONLY_KEYS   # demand bookkeeping
+    assert python_window_keys <= set(w)
     assert w["completed_trips"] > 50
     assert w["tti_total"] >= 1.0
     switches = sum(c.switches for c in sim.city.signal_controllers.values())
@@ -204,3 +209,131 @@ def test_pulse_webster_runs_and_changes_plan():
     assert all(5.0 <= x <= 60.0 for row in g for x in row)
     assert all(c.mode.name == "FIXED" for c in sim.city.signal_controllers.values())
     assert sim.metrics.window()["completed_trips"] > 0
+
+
+# --- turning matrix and parallel scenarios (core/src/probe.rs) -------------
+
+def _snapshot(sim):
+    st = sim.core.state()
+    return (sim.core.time, sim.core.snapshot(), st["serial"], st["pos"], st["speed"],
+            sim.probe_counters(), sim.dir_stats())
+
+
+def test_clone_is_deterministic_and_independent():
+    sim = build_sim(BASE)
+    t0, n0 = sim.time, sim.core.n_vehicles
+    a, b = sim.clone(), sim.clone()
+    assert a.core is not sim.core and a.city is sim.city
+    a.core.set_plan(0, [35.0, 25.0])
+    b.core.set_plan(0, [35.0, 25.0])
+    advance(a, 120.0)
+    advance(b, 120.0)
+    assert _snapshot(a) == _snapshot(b)
+    # the original did not move
+    assert sim.time == t0 and sim.core.n_vehicles == n0
+    # stepping the original reproduces the clones (same RNG state copied)
+    sim.core.set_plan(0, [35.0, 25.0])
+    advance(sim, 120.0)
+    assert _snapshot(sim) == _snapshot(a)
+
+
+def test_reseed_changes_only_the_future():
+    sim = build_sim(BASE)
+    a, b = sim.clone(), sim.clone()
+    b.reseed(12345)
+    assert b.core.state() == a.core.state()
+    advance(a, 120.0)
+    advance(b, 120.0)
+    assert a.core.total_delay_s != b.core.total_delay_s
+
+
+def test_measurements_are_read_only():
+    sim = build_sim(BASE)
+    quiet, busy = sim.clone(), sim.clone()
+    advance(quiet, 60.0)
+    for _ in range(12):
+        busy.lane_intent()
+        busy.dir_stats()
+        busy.probe_counters()
+        busy.core.signal_plans()
+        advance(busy, 5.0)
+    assert _snapshot(quiet) == _snapshot(busy)
+
+
+def test_probe_counts_are_consistent():
+    import numpy as np
+    from src.simulation.fast_export import export_network
+    sim = build_sim(BASE)
+    advance(sim, 120.0)
+    p = sim.probe_counters()
+    e = export_network(sim._shell)
+    mv_from = np.array(e["movements"]["from_dir"])
+    crossed = np.array(p["crossed"])
+    # every box entry counted once per movement and once per lane of origin
+    assert crossed.sum() == sum(p["crossed_lane_n"]) > 0
+    by_mv = np.zeros_like(crossed)
+    np.add.at(by_mv, np.array(p["crossed_lane_mv"]), np.array(p["crossed_lane_n"]))
+    assert (by_mv == crossed).all()
+    lane_dir = np.array(e["lanes"]["dir"])
+    assert (lane_dir[np.array(p["crossed_lane_lane"])] == mv_from[np.array(p["crossed_lane_mv"])]).all()
+    # per approach it is metrics' arrivals count
+    arrivals = np.array(sim.core.approach_stats()["arrivals"])
+    assert (np.bincount(mv_from, crossed, minlength=len(arrivals)) == arrivals).all()
+    # chosen at entry ≤ entered + spawned, per approach
+    chosen = np.bincount(mv_from, np.array(p["chosen"]), minlength=len(arrivals))
+    assert (chosen <= np.array(p["entered"]) + np.array(p["spawned"])).all()
+    # the queue snapshot and the dir totals see the same vehicles
+    li, ds = sim.lane_intent(), sim.dir_stats()
+    n_dirs = np.array(ds["n_stopped"]) + np.array(ds["n_moving"])
+    assert sum(li["vehicles"]) == n_dirs.sum() <= sim.core.n_vehicles
+    occ = np.array(ds["occ_stopped_m"]) + np.array(ds["occ_moving_m"])
+    assert abs(sum(li["metres"]) - occ.sum()) < 1e-6 * max(1.0, occ.sum())
+    assert (np.array(ds["queue_m"]) <= np.array(ds["length"]) + 1e-9).all()
+    assert all(m >= -1 for m in li["movement"])
+
+
+# --- demand is never dropped (docs/nucleo-rust.md) ---------------------------
+
+def _plan_spec(seed, greens, traffic):
+    return replace(BASE, seed=seed, warmup_s=300.0, config={"traffic_level": traffic, "max_vehicles": 3000},
+                   control="fixed", control_options={"greens": greens})
+
+
+def test_blocking_entries_does_not_look_good():
+    """Starving the access of three busy entries (minimum green for their
+    stage) used to improve TTI B by serving less demand; the waiting of the
+    requests that never got in now counts, so it gets worse."""
+    base = [[30.0, 30.0]] * 52
+    plug = [list(g) for g in base]
+    plug[49], plug[46], plug[2] = [57.0, 3.0], [3.0, 57.0], [3.0, 57.0]
+    specs = [_plan_spec(s, p, 1.0) for s in (1, 2) for p in (base, plug)]
+    r = run_many(specs, 600.0, processes=4)
+    for k in (0, 2):
+        ok, blocked = r[k], r[k + 1]
+        assert blocked["tti_total_open"] > ok["tti_total_open"]
+        assert blocked["completed_trips"] < ok["completed_trips"]
+        assert blocked["virtual_backlog"] > 0
+
+
+def test_demand_is_conserved_and_never_rejected():
+    sim = build_sim(_plan_spec(1, [[30.0, 30.0]] * 52, 1.5))
+    advance(sim, 600.0)
+    m = sim.core.snapshot()
+    assert sim.core.rejected_demand == 0
+    assert m["virtual_backlog"] > 0                       # the cap of 50 was exceeded
+    # requests = served + unroutable + waiting (physical + virtual)
+    assert m["requests"] == m["requests_served"] + m["requests_unroutable"] + m["entry_backlog"]
+    # vehicles that entered = trips done + aborted + in the network
+    # (the pre-spawned ones did not come through a request)
+    prespawned = sim.core.total_spawned - m["requests_served"]
+    assert prespawned + m["requests_served"] == m["completed_trips"] + m["aborted_trips"] + m["vehicles"]
+    # the pending wait of the virtual requests is in the unfinished TTI
+    assert sim.core.entry_wait_pending_s > 0
+
+
+def test_no_overflow_is_unchanged():
+    """Below the cap nothing differs: virtual backlog 0, wait unchanged."""
+    sim = build_sim(_plan_spec(1, [[30.0, 30.0]] * 52, 0.3))
+    advance(sim, 300.0)
+    m = sim.core.snapshot()
+    assert m["virtual_backlog"] == 0 and sim.core.rejected_demand == 0

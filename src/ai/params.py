@@ -92,6 +92,11 @@ class EnvParams:
     warmup_s: float = _f(900.0, "A9")
     episode_s: float = _f(3600.0, "A9")
     objective: str = _f("tti_total", "A10")   # tti_total (≡ total delay) | tti_mean
+    # Not in the living list: a fixed logit bonus on the "no change" option, so
+    # that a network with all weights at zero reproduces the fixed plan (the
+    # start of E2) and the first perturbations move only the greens whose
+    # learned preference is stronger than this.
+    keep_bonus: float = 0.1
 
     @property
     def n_options(self) -> int:

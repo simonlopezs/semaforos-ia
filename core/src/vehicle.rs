@@ -310,7 +310,7 @@ impl Vehicle {
 }
 
 /// Slot storage with reuse.
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 pub struct Pool {
     pub v: Vec<Vehicle>,
     free: Vec<u32>,

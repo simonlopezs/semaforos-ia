@@ -409,3 +409,24 @@ Regla de transición:
   más un ciclo).
 
 Tests: `tests/test_rust_engine.py` (`test_set_plan_*`, `test_pulse_webster_*`).
+
+## Demanda nunca descartada (10-12-2026)
+
+Antes, cuando la cola de entrada de un punto superaba `MAX_ENTRY_QUEUE = 50`, la demanda sobrante se
+descartaba (`rejected_demand`) y su espera dejaba de contar en `entry_wait_s` y en el TTI: un plan que
+tapaba entradas «mejoraba» TTI B y demora sirviendo menos demanda (el plan CMA-ES salía −13 % de TTI B
+con −15 % de viajes). Ahora, en Rust, nada se descarta: cada solicitud conserva su hora (`due`) y el
+exceso sobre 50 espera en una cola virtual sin tope, por lo que `entry_wait_s` (backlog × dt) y el TTI
+con viajes no terminados (`entry_wait_pending_s`) incluyen todas las solicitudes. `rejected_demand`
+queda siempre en 0. Sin desborde (< 50 en cola) los resultados son idénticos bit a bit (comprobado).
+
+- Claves nuevas en `snapshot()`/`window()` (no acumulativas, solo Rust): `virtual_backlog` (solicitudes
+  esperando más allá de la cola física), `requests`, `requests_served`, `requests_unroutable`;
+  `tti_total_open` / `tti_mean_open` (TTI B y A de los viajes que terminaron en la ventana **más** los no terminados y las solicitudes en espera, virtuales incluidas: `tti_total` de la ventana solo ve los que terminaron y un plan puede mejorarlo dejando viajes sin terminar; usar `_open` como objetivo); conservación: `requests = requests_served + requests_unroutable + entry_backlog`.
+- El destino sigue sorteándose al entrar el auto (no al solicitar), para no mover el flujo del RNG; en
+  el TTI las solicitudes pendientes suman su espera al tiempo real sin tiempo óptimo (como antes), lo
+  que es conservador: penaliza de más, nunca premia.
+- Python (`simulator.py`, congelado) sigue descartando; las comparaciones Python↔Rust ya no incluyen
+  `rejected_demand`.
+- Las validaciones anteriores a esto (p. ej. `results/cmaes-fixed-plan-aguirre-rust.json`, `results/cache/`)
+  usan la métrica antigua; la nueva está en `results/cmaes-validation-fixedmetric.json`.

@@ -84,6 +84,11 @@ class EnvSpec:
     # "python": the reference simulator; "rust": the compiled core
     # (rust_engine.RustSim, CPython workers only; docs/nucleo-rust.md).
     engine: str = "python"
+    # Per-episode world randomization of the demand (A12 OD cells, A13
+    # motorcycle share): `ai.randomize.WorldSample.demand_hook()`. None = the
+    # calibrated demand, results unchanged. The SimulationConfig part of the
+    # world (A11, A13, A14) goes in `config` (WorldSample.apply_to_spec).
+    world: dict[str, Any] | None = None
 
 
 def build_sim(spec: EnvSpec) -> Simulator:
@@ -104,6 +109,9 @@ def build_sim(spec: EnvSpec) -> Simulator:
             raise ValueError("demand='eod' needs an OSM city")
         opts = {"start_hour": spec.start_hour, **spec.demand_options}
         demand, _ = apply_eod_demand(city, path, **opts)
+        if spec.world:
+            from src.ai.randomize import apply_to_demand
+            apply_to_demand(demand, city, spec.world)
     else:
         demand = DemandModel(profile=dict(PROFILES[spec.profile]), start_hour=spec.start_hour)
     sim = Simulator(

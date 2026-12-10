@@ -7,6 +7,7 @@ pub mod demand;
 pub mod follow;
 pub mod metrics;
 pub mod network;
+pub mod probe;
 pub mod rng;
 pub mod router;
 pub mod signal;
@@ -801,6 +802,95 @@ impl Core {
             p[(v.route_profile as usize).min(2)] += 1;
         }
         (c, p)
+    }
+
+    // --- turning matrix and parallel scenarios (core/src/probe.rs) ---
+
+    /// Deep copy: vehicles, signals, RNG state, routes, route-choice
+    /// estimates, entry queues, metrics and probe counters. The copy and
+    /// the original, stepped the same way, give identical results.
+    #[pyo3(name = "clone")]
+    fn clone_core(&self) -> Core {
+        Core { sim: self.sim.clone() }
+    }
+
+    fn __copy__(&self) -> Core {
+        Core { sim: self.sim.clone() }
+    }
+
+    fn __deepcopy__(&self, _memo: &Bound<'_, PyAny>) -> Core {
+        Core { sim: self.sim.clone() }
+    }
+
+    /// Restart the RNG from `seed` (same state otherwise): a future with
+    /// the same present and other random draws (arrivals, drivers, stops).
+    fn reseed(&mut self, seed: u64) {
+        self.sim.rng = rng::Rng::new(seed);
+    }
+
+    /// Cumulative probe counters: crossed (per movement), crossed by lane
+    /// of origin as (lane, movement, count) lists, chosen (per movement:
+    /// next movement on entering its dir), entered / spawned / left (per dir).
+    fn probe_counters<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let p = &self.sim.probe;
+        let d = PyDict::new(py);
+        d.set_item("crossed", p.crossed_mv.clone())?;
+        d.set_item("crossed_lane_lane", p.crossed_lane.keys().map(|k| k.0).collect::<Vec<_>>())?;
+        d.set_item("crossed_lane_mv", p.crossed_lane.keys().map(|k| k.1).collect::<Vec<_>>())?;
+        d.set_item("crossed_lane_n", p.crossed_lane.values().copied().collect::<Vec<_>>())?;
+        d.set_item("chosen", p.chosen_mv.clone())?;
+        d.set_item("entered", p.entered.clone())?;
+        d.set_item("spawned", p.spawned.clone())?;
+        d.set_item("left", p.left.clone())?;
+        Ok(d)
+    }
+
+    /// Queue intention by lane (lanes ending at a node): rows of lane,
+    /// movement (the vehicle's real next movement, -1 none), distance bin
+    /// (`bins` = ascending upper edges in m from the stop line; len(bins)
+    /// = beyond the last), stopped (< 1.5 m/s), vehicles, metres (length +
+    /// gap behind the leader, at most the wanted gap; 0 for a filtering
+    /// motorcycle).
+    #[pyo3(signature = (bins = vec![25.0, 50.0, 100.0, 150.0]))]
+    fn lane_intent<'py>(&self, py: Python<'py>, bins: Vec<f64>) -> PyResult<Bound<'py, PyDict>> {
+        let r = self.sim.lane_intent(&bins);
+        let d = PyDict::new(py);
+        d.set_item("lane", r.lane)?;
+        d.set_item("movement", r.movement)?;
+        d.set_item("bin", r.bin)?;
+        d.set_item("stopped", r.stopped)?;
+        d.set_item("vehicles", r.vehicles)?;
+        d.set_item("metres", r.metres)?;
+        Ok(d)
+    }
+
+    /// Per dir: length, lanes, storage_m, occ_stopped_m, occ_moving_m,
+    /// n_stopped, n_moving, queue_m (longest queue from the line),
+    /// tail_to_upstream_m (from that tail to the upstream box), entry_free_m
+    /// (smallest room behind the last vehicle of a lane).
+    fn dir_stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let s = self.sim.dir_stats();
+        let d = PyDict::new(py);
+        d.set_item("length", s.length)?;
+        d.set_item("lanes", s.lanes)?;
+        d.set_item("storage_m", s.storage_m)?;
+        d.set_item("occ_stopped_m", s.occ_stopped_m)?;
+        d.set_item("occ_moving_m", s.occ_moving_m)?;
+        d.set_item("n_stopped", s.n_stopped)?;
+        d.set_item("n_moving", s.n_moving)?;
+        d.set_item("queue_m", s.queue_m)?;
+        d.set_item("tail_to_upstream_m", s.tail_to_upstream_m)?;
+        d.set_item("entry_free_m", s.entry_free_m)?;
+        Ok(d)
+    }
+
+    /// Per controller: (fixed greens, pending plan or None, yellow, all red).
+    fn signal_plans(&self) -> Vec<(Vec<f64>, Option<Vec<f64>>, f64, f64)> {
+        self.sim
+            .controllers
+            .iter()
+            .map(|c| (c.fixed_green.clone(), c.pending_plan.clone(), c.yellow, c.all_red))
+            .collect()
     }
 }
 

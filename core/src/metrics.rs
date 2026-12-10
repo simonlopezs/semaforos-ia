@@ -138,6 +138,13 @@ impl Sim {
         m.since_sample = 0.0;
     }
 
+    /// Requests waiting beyond the physical entry queue (MAX_ENTRY_QUEUE):
+    /// virtual, but their wait counts like any other.
+    pub fn virtual_backlog(&self) -> u64 {
+        let cap = crate::spawn::MAX_ENTRY_QUEUE as usize;
+        self.entries.iter().map(|q| q.due.len().saturating_sub(cap) as u64).sum()
+    }
+
     /// Simulator.entry_wait_pending_s
     pub fn entry_wait_pending_s(&self) -> f64 {
         self.entries.iter().flat_map(|q| q.due.iter()).map(|t| self.time - t).sum()
@@ -149,22 +156,35 @@ impl Sim {
         let m = &self.metrics;
         let (mut real, mut opt, mut rsum, mut n) = (m.trips_real_s, m.trips_opt_s, m.trips_ratio_sum, m.trips_n);
         if unfinished {
-            for v in self.pool.v.iter().filter(|v| v.alive) {
-                if v.total_distance <= 0.0 || v.optimal_time <= 0.0 {
-                    continue;
-                }
-                let o = v.optimal_time * (v.distance / v.total_distance).min(1.0);
-                let r = self.time - v.requested_at;
-                real += r;
-                opt += o;
-                if o > 1.0 {
-                    rsum += r / o;
-                    n += 1;
-                }
-            }
-            real += self.entry_wait_pending_s();
+            let (r, o, rs, k) = self.unfinished_sums();
+            real += r;
+            opt += o;
+            rsum += rs;
+            n += k;
         }
         (if opt > 0.0 { real / opt } else { 0.0 }, if n > 0 { rsum / n as f64 } else { 0.0 })
+    }
+
+    /// (real, optimal, Σ ratio, n) of the vehicles under way and the
+    /// requests still waiting to enter (their wait is real time, virtual
+    /// ones included).
+    fn unfinished_sums(&self) -> (f64, f64, f64, u64) {
+        let (mut real, mut opt, mut rsum, mut n) = (0.0, 0.0, 0.0, 0u64);
+        for v in self.pool.v.iter().filter(|v| v.alive) {
+            if v.total_distance <= 0.0 || v.optimal_time <= 0.0 {
+                continue;
+            }
+            let o = v.optimal_time * (v.distance / v.total_distance).min(1.0);
+            let r = self.time - v.requested_at;
+            real += r;
+            opt += o;
+            if o > 1.0 {
+                rsum += r / o;
+                n += 1;
+            }
+        }
+        real += self.entry_wait_pending_s();
+        (real, opt, rsum, n)
     }
 
     /// TrafficMetrics.snapshot(): (key, value) in Python's order.
@@ -182,6 +202,10 @@ impl Sim {
             ("avg_delay_per_trip_s", if trips > 0.0 { m.completed_delay_s / trips } else { 0.0 }),
             ("entry_wait_s", self.entry_wait_s),
             ("entry_backlog", self.entry_backlog as f64),
+            ("virtual_backlog", self.virtual_backlog() as f64),
+            ("requests", self.requests as f64),
+            ("requests_served", self.requests_served as f64),
+            ("requests_unroutable", self.requests_unroutable as f64),
             ("spillback_s", m.ap_spillback.iter().sum()),
             ("queued_vehicles", queued as f64),
             ("trips_real_s", m.trips_real_s),
@@ -211,6 +235,12 @@ impl Sim {
         let (real, opt, rsum, n) = (get("trips_real_s"), get("trips_opt_s"), get("trips_ratio_sum"), get("trips_n"));
         out.push(("tti_total", if opt > 0.0 { real / opt } else { 0.0 }));
         out.push(("tti_mean", if n > 0.0 { rsum / n } else { 0.0 }));
+        // the same with what has not ended (under way + waiting to enter):
+        // a plan cannot look good by leaving trips unfinished
+        let (ur, uo, us, un) = self.unfinished_sums();
+        let (real, opt) = (real + ur, opt + uo);
+        out.push(("tti_total_open", if opt > 0.0 { real / opt } else { 0.0 }));
+        out.push(("tti_mean_open", if n + un as f64 > 0.0 { (rsum + us) / (n + un as f64) } else { 0.0 }));
         let mut r = std::mem::take(&mut self.metrics.window_ratios);
         r.sort_by(|a, b| a.total_cmp(b));
         let pti = if r.is_empty() { 0.0 } else { r[(r.len() - 1).min((0.95 * r.len() as f64) as usize)] };

@@ -62,7 +62,7 @@ Rust ni el simulador. Tests: `tests/test_ai_model.py`, `test_ai_es.py`,
 | `params.py` | **Todos los números** de la red, el entrenamiento y la aleatorización con su valor inicial (`AIParams`: `obs`, `env`, `arch`, `predictor`, `es`, `world`). Cada campo de la lista viva lleva su referencia A#; `refs()` las lista. `AIParams.from_dict` cambia solo lo que se indica y se guarda con cada checkpoint. |
 | `graph.py` | `GraphObs`: movimientos (features, cruce, calle de entrada y de salida, **proporción de la matriz de virajes**), cruces, calles dirigidas (−1 = borde del mapa), verdes (etapas) y qué movimientos sirve cada verde. Columnas = nombres de `params.obs` (A8) con su escala (metros, s → ~1). `batch_graphs` (unión disjunta de varios grafos), `permute_graph`, `synthetic_graph` (cruces de cualquier número de brazos y etapas). |
 | `model.py` | `TrafficNet(params)(obs, memory=None, consequences=None) → NetOutput(logits [G, 11], value [n_grafos], memory [N, H], node_emb)`. `select_options` (argmax o muestreo), `apply_options` (verde + delta recortado a 5–60 s, A3), `get_flat` / `set_flat` (vector de parámetros para ES). |
-| `predictor.py` | Interfaz `Predictor.predict(obs, cambio_de_verdes) → obs del próximo pulso`; `PredictorEnsemble` (copias, media y dispersión); `PersistencePredictor` (provisional: filas quietas, cada segundo de verde extra despacha `discharge_m_per_green_s` metros); `consequence_features` → tensor [G, 11, k] de la mirada de un paso (cambio de metros detenidos del cruce, cambio de ocupación máxima, incertidumbre entre copias). |
+| `predictor.py` | Interfaz `Predictor.predict(obs, cambio_de_verdes) → obs del próximo pulso`; `PredictorEnsemble` (copias, media y dispersión). **`GreyBoxEnsemble`** (la predictora real, 10-12-2026): física de `src/simulation/mini_physics.py` (capacidad de cada movimiento por aceptación de brecha y caja ocupada con las reglas de prioridad del núcleo, colas con espacio por link transmission model, tiempo de viaje por calle calibrado) + 5 copias por horizonte de `ResidualMLP` que corrigen el residuo de metros detenidos y en marcha por calle y dan la probabilidad de desborde. `bind` por pulso, `predict_dirs` (1–3 pulsos), `consequence_tensor` (mirada de un paso de todos los verdes × 11 opciones en una unión de sub-redes: 0,5 s por pulso en Aguirre). En prueba, error de ocupación por calle 6,5 / 6,8 / 7,0 m a 1 / 2 / 3 pulsos, contra 8,7 / 9,0 / 9,3 de la persistencia; efecto local de ±5 s con r = 0,65–0,74 (doc 06, sección 7). Modelos en `build/predictor/residual.pt` (`predictor_study.py`). `PersistencePredictor` queda para tests y juguetes. `consequence_features` → tensor [G, 11, k] (cambio de metros detenidos del cruce, cambio de ocupación máxima, incertidumbre entre copias); usa `consequence_tensor` si la predictora lo tiene. |
 | `es.py` | `ESTrainer(evaluate, theta0, params, out_dir)`: OpenAI-ES con muestreo antitético, rangos centrados, Adam o SGD, decaimiento de pesos, **semillas comunes por generación**, evaluación en hasta `es.processes` procesos (default 2, `spawn`, 1 hilo de torch cada uno), `log.jsonl`, `checkpoint.pkl` + `theta.npy`, `ESTrainer.resume(out_dir, evaluate)`. `evaluate(vector, EpisodeSpec) → fitness` es inyectable; `EpisodeSpec` lleva semilla, currículo, modo de política (argmax / muestreo) y semilla de la política. |
 | `randomize.py` | `sample_world(seed, c, base_config) → WorldSample`: A11–A14 sorteados juntos, rango escalado por el currículo c (c = 0 → escenario calibrado exacto; mismos números uniformes a cualquier c). `apply_to_spec(EnvSpec)` / `apply_to_config`. `curriculum_at(generación)` (A16: lineal o fijo). `perturb_od`, `scale_vehicle_mix`, `apply_to_demand(demand, city, world)`. |
 | `toy.py` | Problemas de juguete: cuadrática y `GreenToy` (red sintética de 3 cruces con filas que crecen con la demanda y bajan con el verde; la `TrafficNet` decide −5..+5 por pulso). |
@@ -122,7 +122,7 @@ generación o fijo; A16 pide ensanchar «a medida que la red mejora», falta def
 señal) y qué cuenta como «distancias» en A13 (hoy distancia detenido y separación en
 marcha con el mismo factor).
 
-### Qué falta para conectarlo al simulador
+### Qué falta para conectarlo al simulador (estado: puntos 1, 2 y 4 hechos, ver «Entrenamiento E2»)
 
 1. **Observación desde Rust → `GraphObs`.** Un constructor que arme el grafo de un
    recorte (cruces, calles dirigidas, movimientos, etapas y qué movimientos sirve cada
@@ -139,12 +139,93 @@ marcha con el mismo factor).
    Envuelto como `evaluate(vector, EpisodeSpec)` a nivel de módulo, para los procesos
    del entrenador. Los verdes de la red se mapean a `fixed_green` de cada controlador
    en el orden de `signalised_ids`.
-3. **Predictora física.** Reemplazar `PersistencePredictor` por el mini simulador
-   (filas en metros + matriz de virajes + verdes) con su residuo aprendido y el
-   conjunto de copias, según lo que mida
-   `docs/investigacion/06-matriz-virajes-mini-simulador.md`. `consequence_features`
-   hoy hace G × 11 predicciones de a una; con la física real conviene vectorizarlas.
-4. **Rendimiento.** Con 88 verdes y 11 opciones, la mirada de un paso son ~970
-   predicciones por pulso: medir su costo frente al pulso de Rust (~16 s por episodio de
-   75 min, ≈ 0,6 s por pulso de 180 s) antes de activarla en ES. Sin ella (`consequence_k = 0` o ceros) la red ya
-   funciona.
+3. **Predictora física.** Hecha: `GreyBoxEnsemble` (ver la tabla y doc 06, sección 7). Falta
+   probarla con el `GraphObs` real de `src/ai/obs.py`: verdes = (controlador, etapa) en orden, y
+   aristas → calles con `GreyBoxEnsemble(..., edge_dir=ObsBuilder.edge_dir)` (probado solo en una
+   corrida de humo: formas y valores finitos). Su demora de red a 2–3 pulsos no le gana a la persistencia: el
+   crítico debe salir del simulador real.
+4. **Rendimiento.** Medido con `GreyBoxEnsemble` en Aguirre: 104 verdes × 11 opciones =
+   1.144 escenarios en 0,5 s por pulso (unión de sub-redes de 1 salto + corrección), del orden
+   del pulso de Rust (≈ 0,6–1,1 s). Sin ella (`consequence_k = 0` o ceros) la red ya funciona.
+
+## Entrenamiento E2 (11-12-2026)
+
+Conexión de la red al simulador Rust y primer entrenamiento con estrategias
+evolutivas, en Aguirre / Ruta 5 (demanda estática de punta, 52 cruces con
+semáforo, 104 verdes, 479 nodos, 913 calles dirigidas, 2.071 movimientos).
+
+| Archivo | Qué hace |
+|---|---|
+| `src/ai/obs.py` | `ObsBuilder(sim, params.obs)`: arma el `GraphObs` desde la exportación (cruces, calles con pistas, movimientos, etapas = verdes y qué movimientos sirve cada una) y lo llena cada pulso desde el núcleo: `lane_intent` + `turning.estimate_stock` (metros detenidos y en marcha por movimiento; el carril compartido se reparte por la matriz por pista, nunca se lee el próximo movimiento real), `dir_stats` (ocupación, cola → cruce anterior), verdes vigentes, y `mov_turn` = matriz de virajes por acceso (`TurningMatrix`, memoria rápida + lenta, alimentada con `probe_counters` cada pulso y durante el calentamiento). Todas las columnas de `params.obs` están disponibles; un nombre nuevo sin proveedor queda en 0. |
+| `src/ai/env.py` | `run_episode` / `evaluate(theta, EpisodeSpec) -> fitness` (nivel de módulo). Mundo sorteado (`sample_world`, currículo c) → simulador → calentamiento 900 s con el plan fijo → 20 pulsos de 180 s: observar → `TrafficNet` (memoria entre pulsos, consecuencias en cero) → `apply_options` (−5..+5, 5–60 s) → `Core.set_plan` en todos los cruces. Fitness = −(demora total + espera de entrada, veh-h), el mismo objetivo que TTI B (A10). Registra TTI A/B, PTI, desborde. Velocidad: todos los candidatos de una generación comparten mundo, así que cada proceso construye y calienta el simulador una vez por (semilla, c) y cada candidato corre sobre `RustSim.clone()` (resultado idéntico a reconstruir). |
+| `src/simulation/parallel.py`, `fast_core.py` | `EnvSpec.world` (el `demand_hook()` de `randomize`): A12 y fracción de motos se aplican con `apply_to_demand` justo después de `apply_eod_demand`. Con `world=None` nada cambia (probado; la clave de caché de `compare_controls` tampoco). |
+| `train_es.py` | Entrenador: config de `AIParams` con overrides (`--population`, `--set arch.hidden=32`, …), `runs/<nombre>/`, reanudable, checkpoint cada generación, evaluación periódica. |
+| `tests/test_ai_env.py` | 7 pruebas (~1 min, con `PYTHONPATH=build/core-dev` mientras el núcleo nuevo no esté en el venv). |
+
+Detalle de diseño:
+
+- `EnvParams.keep_bonus = 0,1`: bono fijo de logit a la opción «0 s». Con todos los
+  pesos en cero la decisora elige «0 s» en cada verde, es decir **reproduce el plan
+  fijo exactamente** (probado: misma demora que el plan fijo); sin el bono, el
+  argmax de ceros sería la opción 0 = −5 s. Con la red inicial (propagada con la
+  semilla) la política arranca también en el plan fijo, y una perturbación de σ = 0,02
+  mueve ≈ 18 % de los verdes, así que hay señal desde la primera generación.
+- Evaluación de la política media (argmax) cada 10 generaciones en las semillas fijas
+  2001–2005 (no usadas en entrenamiento: CMA-ES usó ≥ 5000, ruido 1..N, validación
+  1001–1010; las del ES son aleatorias en 0..2³¹), en c = 0 (escenario calibrado) y
+  c = 1 (mundo sorteado completo), contra: plan fijo actual, plan fijo de CMA-ES puesto
+  tras el calentamiento (`cma`: mismo punto de partida que la red) y puesto desde el
+  calentamiento como lo corrió el optimizador (`cma_warm`). Pares por semilla; se
+  reporta la diferencia de demora en % (negativo = la red gana), su error estándar y
+  victorias. Las vías fijas se guardan en `baselines.json` (se recalculan si cambia el
+  plan de CMA-ES).
+- Los ids de los cruces son UUID distintos por proceso: el plan de CMA-ES se mapea por
+  orden (`node_ids` del JSON = orden por posición), no por id.
+
+### Costo medido y configuración lanzada
+
+Un episodio completo (calentar + 60 min en pulsos), un proceso, máquina cargada (carga
+≈ 37 en 16 núcleos, `nice 19`): ≈ 30–50 s de pared en el simulador + ≈ 2 s de red y
+observación (≈ 0,03 s la observación y ≈ 0,03 s la red por pulso); construir y
+calentar el mundo ≈ 5 s, una vez por proceso y generación.
+
+Lanzado como unidad de usuario (`semaforos-es`, `Nice=19`, `CPUQuota=1200%`):
+
+```
+systemd-run --user --unit=semaforos-es --property=Nice=19 --property=OOMScoreAdjust=0 \
+  --property=CPUQuota=1200% \
+  --setenv=PYTHONPATH=/home/simo/Projects/semaforos-ia/build/core-dev:/home/simo/Projects/semaforos-ia \
+  --setenv=OMP_NUM_THREADS=1 --working-directory=/home/simo/Projects/semaforos-ia \
+  .venv/bin/python -u train_es.py --name e2-a --population 46 --processes 12 \
+  --generations 300 --share-round-weights --curriculum-generations 150 \
+  --eval-every 10 --keep-bonus 0.1
+```
+
+(`PYTHONPATH=…/build/core-dev` solo hace falta mientras el núcleo nuevo no esté en el venv.)
+
+- Población 46 (23 pares antitéticos) + 1 evaluación del centro = 47 episodios por
+  generación = 4 tandas en 12 procesos (46 daba el mismo número de tandas que 34, y más
+  señal). Un episodio por candidato, semillas comunes por generación.
+- Red con `share_round_weights=True` (114.266 parámetros en vez de 190.298), σ = 0,02,
+  lr = 0,01 (Adam), decaimiento 0,005, rangos centrados; 1 hilo de torch por proceso.
+- Currículo A16 lineal por generación: c = 0 en la generación 0, c = 1 en la 150;
+  300 generaciones previstas; con la máquina cargada una generación tarda ≈ 3–3,5 min (4 tandas de ≈ 45 s), así que en ≈ 10 h caben ≈ 180–200: se detiene a mano cuando convenga (checkpoint por generación).
+
+Cómo ver el avance:
+
+```
+systemctl --user status semaforos-es
+journalctl --user -u semaforos-es -f              # una línea por generación y por evaluación
+tail -n 3 runs/e2-a/log.jsonl                     # fitness de la población, centro, c, segundos
+tail -n 1 runs/e2-a/eval.jsonl | python -m json.tool   # última evaluación en semillas fijas
+systemctl --user stop semaforos-es                # detener (el checkpoint es de la última generación)
+# reanudar: mismo comando con --resume (usa la config del checkpoint)
+```
+
+Lo que queda: la predictora real (hoy las consecuencias entran en cero), decidir la
+señal del currículo por desempeño, y comparar con el CMA-ES validado en 10 semillas
+nuevas cuando termine la corrida.
+
+Primer punto de evaluación (generación 0, red inicial = plan fijo exacto, semillas
+2001–2005): demora 1.355 veh-h, TTI B 5,59 en c = 0; el plan fijo de CMA-ES puesto tras
+el calentamiento rinde ≈ 24–31 % menos demora. Ese es el listón de E2.
