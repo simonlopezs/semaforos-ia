@@ -136,6 +136,7 @@ class PredictorParams:
     use: bool = False                 # hook GreyBoxEnsemble to the decider (False: consequences = 0)
     ensemble: int = 3                 # doc: 3–5 copies; spread = uncertainty
     horizon_pulses: int = _f(1, "A20")  # doc: 1–3
+    every_pulses: int = _f(1, "A23")    # run the look-ahead every k pulses (1 = every pulse); in between the decider reuses the last consequences
     discharge_m_per_green_s: float = 0.0  # placeholder physics: metres of queue served per extra green s
     noise: float = 0.0                # spread between placeholder copies (relative)
     consequence_features: list = _f(["d_stopped_m_node", "d_occupancy_max", "uncertainty"])

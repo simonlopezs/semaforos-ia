@@ -14,3 +14,4 @@ pygame-ce>=2.5.0
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch>=2.15
 numpy>=2.0
+numba>=0.60  # opcional: SEMAFOROS_NUMBA=1 acelera la mini-física del predictor

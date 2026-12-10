@@ -158,3 +158,20 @@ def test_predictor_hooked_to_the_decider():
     b = E.run_episode(theta, seed=SEED, curriculum=0.0, params=on)
     assert a["cons_s"] == 0.0 and b["cons_s"] > 0.0
     assert np.isfinite(b["fitness"])
+
+
+def test_predictor_every_pulses_default_identical_and_k2_runs():
+    """every_pulses=1 is the old behaviour (bit-identical); k=2 runs and reuses the last consequences."""
+    kw = {"env": {"warmup_s": 360.0, "episode_s": 360.0}, "arch": {"share_round_weights": True}}
+    pr = {"use": True, "horizon_pulses": 2}
+    base = AIParams.from_dict({**kw, "predictor": pr})
+    k1 = AIParams.from_dict({**kw, "predictor": {**pr, "every_pulses": 1}})
+    k2 = AIParams.from_dict({**kw, "predictor": {**pr, "every_pulses": 2}})
+    assert base.predictor.every_pulses == 1
+    torch.manual_seed(1)
+    theta = get_flat(TrafficNet(base)).numpy().astype(np.float64)
+    a = E.run_episode(theta, seed=SEED, curriculum=0.0, params=base)
+    b = E.run_episode(theta, seed=SEED, curriculum=0.0, params=k1)
+    c = E.run_episode(theta, seed=SEED, curriculum=0.0, params=k2)
+    assert a["fitness"] == b["fitness"] and a["opt_hist"] == b["opt_hist"]
+    assert np.isfinite(c["fitness"]) and 0.0 < c["cons_s"] < a["cons_s"]

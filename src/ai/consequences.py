@@ -142,11 +142,17 @@ class ConsequenceProvider:
         self.params = params
         self.builder = builder
         self.prev: dict | None = None
+        self._pulse = 0                    # pulses seen in this episode
+        self._last: torch.Tensor | None = None
         torch.set_num_threads(1)
 
     def tensor(self, sim) -> torch.Tensor:
         """[G, n_options, k]; call once per pulse, before the decision."""
         pp = self.params.predictor
+        k = max(1, int(getattr(pp, "every_pulses", 1)))
+        n, self._pulse = self._pulse, self._pulse + 1
+        if k > 1 and n % k and self._last is not None:
+            return self._last              # skipped pulse (A22): reuse the last consequences
         snap = snapshot(sim)
         if self.prev is not None:
             self.rates.update(counter_delta(self.prev["counters"], snap["counters"]),
@@ -156,7 +162,8 @@ class ConsequenceProvider:
         self.gb.bind(snap, self.prev, tm.lane_share(), tm.dir_share(), self.rates.src(),
                      self.rates.sink(), horizon=h)
         self.prev = snap
-        return consequence_features(self.gb, None, self.params)
+        self._last = consequence_features(self.gb, None, self.params)
+        return self._last
 
 
 if __name__ == "__main__":
