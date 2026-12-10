@@ -297,7 +297,7 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A5 | Momento de aplicar el cambio | al terminar el ciclo en curso | — | no cortar un verde |
 | A6 | Plan de partida | plan fijo actual | fijo / Webster | la red corrige alrededor de él |
 | A7 | Alcance de los sensores | se define al final | 50–150 m | aplicación real, después del modelo estudiado |
-| A8 | Qué ve la red | se define con la arquitectura (sin restricción de sensores reales por ahora); incluye los verdes vigentes | — | diseño de la red |
+| A8 | Qué ve la red | **Base: la geometría de las filas** (premisa de Simón): por calle (arista del grafo) largo, pistas, capacidad de almacenamiento en metros, metros ocupados por detenidos y por vehículos en marcha (largos reales + espacios; motos que filtran no ocupan fila), fracción llena y su tendencia, distancia de la cola de la fila al cruce anterior; por nodo los verdes vigentes. Sin conteos crudos ni identificadores: magnitudes físicas, iguales en cualquier ciudad. El resto se define con la arquitectura. | — | diseño de la red; generalidad |
 | A9 | Episodio | 15 min de calentamiento con plan fijo + 60 min controlados | — | igual que la comparación de controles |
 | A10 | Objetivo de entrenamiento | demora acumulada (≡ TTI B) | TTI A | punto 10; ambos se reportan, más PTI |
 | A11 | Demanda total por episodio | ×U(0,8; 1,2) sobre la punta EOD | ±10 a ±30 % | punto 13 |
@@ -306,6 +306,7 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A14 | Detenciones en la orilla | probabilidad por calle y fracción de detenedores ×U(0,5; 1,5) | — | punto 13 |
 | A16 | Currículo de aleatorización | rangos que parten cerca del escenario calibrado y se ensanchan a medida que la red mejora, hasta los rangos completos | ritmo de ensanche | aprendizaje más rápido y estable |
 | A17 | Condiciones de los sensores | se define al final | ruido ±10–20 %, accesos caídos, alcance 50–150 m | aplicación real, después del modelo estudiado |
+| A18 | Generalidad | requisito de diseño: la misma red debe funcionar en cualquier ciudad (pesos compartidos por cruce/calle, nada atado a La Serena); se entrena con recortes de La Serena y Coquimbo y se prueba en un recorte nunca visto | otras ciudades chilenas, de otros países, grillas sintéticas | Simón, 09-12-2026 |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
 
 **Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
