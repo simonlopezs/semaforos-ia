@@ -375,3 +375,16 @@ ventana que Python; las políticas cambian el resultado; determinismo por
 control; forma de `movement_demand`; `VecSim` con control externo y
 observación por grupos en 2 procesos; `observe` por acceso; `run_many` con
 2 workers igual al cálculo local; PyPy → CPython con aviso.
+
+## Criterio de validación y mantenimiento (decidido 09-12-2026)
+
+- **Rust queda validado para entrenar** cuando, en la comparación de 4 controles × 5
+  semillas (Aguirre, punta estática, warm-up 900 s, 3.600 s), cada medida (demora por
+  viaje, TTI A y B, PTI, desborde, espera de entrada, viajes) de cada control cae dentro
+  de la dispersión entre semillas de Python o a ±10 %, y el orden de los controles es
+  el mismo.
+- **Si una medida se sale**, Python es la referencia: se busca la causa en Rust y se
+  corrige hasta cumplir.
+- **Desde ahí, Rust manda**: los cambios de supuestos se hacen solo en Rust. Python
+  queda congelado como referencia de la iteración 1, con los tests cortos de
+  `tests/test_rust_core.py`.
