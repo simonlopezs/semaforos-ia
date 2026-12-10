@@ -237,3 +237,15 @@ pesan. Lo descartado queda anotado para iteraciones siguientes.
   detención, sin ocupar lugar en la cola; nadie las sigue mientras filtran.
 - La red de seguridad contra solapamientos actúa bajo 0,2 m (antes 1 m), por
   debajo de la distancia mínima en taco (0,3 m).
+
+## Contrato del entorno (antes de la arquitectura, 09-12-2026)
+
+Interfaz entre el simulador y cualquier controlador (la red o los de referencia). No
+dice cómo piensa la red por dentro.
+
+| Punto | Decisión |
+|---|---|
+| Sensores | **Realistas**: solo lo que mediría una cámara o espira en cada acceso: autos detenidos y en movimiento hasta ~100 m, ocupación, estado del semáforo y tiempo en la fase. Nada de rutas ni destinos de los vehículos. Lo aprendido debe poder instalarse en un cruce real. |
+| Acción del nivel de cruce | **Por conversar** (Simón: «esto tenemos que conversarlo bien»). |
+| Episodios | **1 h de punta con 15 min previos** de calentamiento con plan fijo, igual que la comparación de controles (~16 s por episodio en Rust). |
+| Límites duros | **Verde mínimo 5 s, máximo 60 s**; amarillo y todo rojo como en el plan actual. |
