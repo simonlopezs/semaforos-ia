@@ -3,17 +3,22 @@
 //! Python builds the network and exports it with
 //! src/simulation/fast_export.export_network; `Core(export, seed)` runs it.
 
+pub mod demand;
 pub mod follow;
+pub mod metrics;
 pub mod network;
 pub mod rng;
+pub mod router;
 pub mod signal;
 pub mod sim;
+pub mod spawn;
 pub mod vehicle;
 
 use pyo3::exceptions::{PyIndexError, PyKeyError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
+use demand::{Demand, HourTable};
 use network::*;
 use signal::{Controller, Interval, Mode};
 use sim::Sim;
@@ -71,7 +76,74 @@ fn parse_behaviour(cfg: &Bound<'_, PyDict>) -> PyResult<Behaviour> {
     })
 }
 
-fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f64)> {
+fn parse_route(cfg: &Bound<'_, PyDict>) -> PyResult<RouteCfg> {
+    let x = |k: &str| -> PyResult<f64> { item(cfg, k)?.extract() };
+    let shares: std::collections::HashMap<String, f64> = item(cfg, "route_profile_shares")?.extract()?;
+    let g = |k: &str| shares.get(k).copied().unwrap_or(0.0);
+    Ok(RouteCfg {
+        shares: [g("navigator"), g("planned"), g("erratic")],
+        window_s: x("route_info_window_s")?,
+        refresh_s: x("route_refresh_s")?,
+        min_gain_frac: x("route_min_gain_frac")?,
+        min_gain_s: x("route_min_gain_s")?,
+        sigma: x("route_erratic_sigma")?,
+    })
+}
+
+/// fast_export.export_demand's group (None: no autonomous demand).
+fn parse_demand(e: &Bound<'_, PyDict>, n_spawns: usize) -> PyResult<Option<Demand>> {
+    let Some(d) = e.get_item("demand")? else { return Ok(None) };
+    if d.is_none() {
+        return Ok(None);
+    }
+    let d = d.cast_into::<PyDict>()?;
+    let x = |k: &str| -> PyResult<f64> { item(&d, k)?.extract() };
+    let frozen: Option<f64> = item(&d, "frozen_hour")?.extract()?;
+    let ph = f64s(&d, "profile_h")?;
+    let pm = f64s(&d, "profile_m")?;
+    let mut tables: Vec<Option<HourTable>> = vec![None; 24];
+    let tl = item(&d, "tables")?.cast_into::<PyList>()?;
+    for t in tl.iter() {
+        let t = t.cast_into::<PyDict>()?;
+        let h: usize = item(&t, "hour")?.extract()?;
+        let ptr = u32s(&t, "ptr")?;
+        let w = f64s(&t, "w")?;
+        if ptr.len() != n_spawns + 1 || h >= 24 {
+            return Err(PyValueError::new_err("demand.tables: one row per spawn point"));
+        }
+        let row_rate = (0..n_spawns).map(|k| w[ptr[k] as usize..ptr[k + 1] as usize].iter().sum()).collect();
+        tables[h] = Some(HourTable { ptr, idx: u32s(&t, "idx")?, w, row_rate });
+    }
+    let dem = Demand {
+        start_hour: x("start_hour")?,
+        frozen_hour: frozen,
+        profile: ph.into_iter().zip(pm).collect(),
+        tables,
+        has_table: item(&d, "table")?.extract()?,
+        traffic_level: x("traffic_level")?,
+        max_vehicles: item(&d, "max_vehicles")?.extract()?,
+        sp_x: f64s(&d, "sp_x")?,
+        sp_y: f64s(&d, "sp_y")?,
+        sp_border_dir: i32s(&d, "sp_border_dir")?.into_iter().map(|v| v as i8).collect(),
+        sp_exit_share: f64s(&d, "sp_exit_share")?,
+        sp_hourly: f64s(&d, "sp_hourly")?,
+        sp_target_ptr: u32s(&d, "sp_target_ptr")?,
+        sp_target_idx: u32s(&d, "sp_target_idx")?,
+        sp_odw_ptr: u32s(&d, "sp_odw_ptr")?,
+        sp_odw_idx: u32s(&d, "sp_odw_idx")?,
+        sp_odw_w: f64s(&d, "sp_odw_w")?,
+        dp_x: f64s(&d, "dp_x")?,
+        dp_y: f64s(&d, "dp_y")?,
+    };
+    if dem.sp_x.len() != n_spawns || dem.sp_hourly.len() != 24 * n_spawns || dem.sp_target_ptr.len() != n_spawns + 1
+        || dem.sp_odw_ptr.len() != n_spawns + 1
+    {
+        return Err(PyValueError::new_err("demand: per-spawn arrays of the wrong length"));
+    }
+    Ok(Some(dem))
+}
+
+fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f64, Option<Demand>)> {
     let n = group(e, "nodes")?;
     let nodes = Nodes {
         x: f64s(&n, "x")?,
@@ -213,6 +285,7 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
         weather_mu: item(&cfg, "weather_mu")?.extract()?,
         distraction_prob: item(&cfg, "distraction_prob")?.extract()?,
         behaviour: parse_behaviour(&cfg)?,
+        route: parse_route(&cfg)?,
         ..Default::default()
     };
     net.check().map_err(PyValueError::new_err)?;
@@ -259,7 +332,8 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
             }
         })
         .collect();
-    Ok((net, controllers, time))
+    let demand = parse_demand(e, net.spawns.active.len())?;
+    Ok((net, controllers, time, demand))
 }
 
 /// One simulation in Rust.
@@ -272,11 +346,123 @@ pub struct Core {
 impl Core {
     /// `export`: fast_export.export_network(sim). The controllers start in
     /// the state they had in the exported simulator (offset already applied).
+    /// With a "demand" group (export_network(sim, demand=True)) the core
+    /// runs on its own: arrivals, destinations, routes and route choice
+    /// (call `prespawn()` first, like Simulator.__init__).
     #[new]
     #[pyo3(signature = (export, seed = 0))]
     fn new(export: &Bound<'_, PyDict>, seed: u64) -> PyResult<Self> {
-        let (net, controllers, time) = parse_network(export)?;
-        Ok(Core { sim: Sim::new(net, controllers, seed, time) })
+        let (net, controllers, time, demand) = parse_network(export)?;
+        let mut sim = Sim::new(net, controllers, seed, time);
+        sim.demand = demand;
+        Ok(Core { sim })
+    }
+
+    /// Simulator._pre_spawn: max_vehicles × traffic_level × 0.3 vehicles
+    /// at random entry points. Returns the vehicles spawned so far.
+    fn prespawn(&mut self) -> PyResult<u64> {
+        if self.sim.demand.is_none() {
+            return Err(PyValueError::new_err("no demand: export_network(sim, demand=True)"));
+        }
+        Ok(self.sim.prespawn())
+    }
+
+    /// TrafficMetrics.window(): same keys as the Python window.
+    fn window<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let d = PyDict::new(py);
+        for (k, v) in self.sim.window() {
+            set_measure(&d, k, v)?;
+        }
+        Ok(d)
+    }
+
+    /// TrafficMetrics.snapshot()
+    fn snapshot<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let d = PyDict::new(py);
+        for (k, v) in self.sim.snapshot() {
+            set_measure(&d, k, v)?;
+        }
+        Ok(d)
+    }
+
+    /// TrafficMetrics.tti(unfinished): {"tti_total", "tti_mean"} since t=0.
+    #[pyo3(signature = (unfinished = true))]
+    fn tti<'py>(&self, py: Python<'py>, unfinished: bool) -> PyResult<Bound<'py, PyDict>> {
+        let (total, mean) = self.sim.tti(unfinished);
+        let d = PyDict::new(py);
+        d.set_item("tti_total", total)?;
+        d.set_item("tti_mean", mean)?;
+        Ok(d)
+    }
+
+    /// TrafficMetrics.queues(), per dir (2*street + backward; zeros for
+    /// dirs not ending at a node): vehicles, length_m, approaching, spillback.
+    fn queues<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let q = self.sim.queues();
+        let d = PyDict::new(py);
+        d.set_item("vehicles", q.iter().map(|x| x.vehicles).collect::<Vec<_>>())?;
+        d.set_item("length_m", q.iter().map(|x| x.length_m).collect::<Vec<_>>())?;
+        d.set_item("approaching", q.iter().map(|x| x.approaching).collect::<Vec<_>>())?;
+        d.set_item("spillback", q.iter().map(|x| x.spillback).collect::<Vec<_>>())?;
+        Ok(d)
+    }
+
+    /// Cumulative per-approach measures (metrics.approaches), per dir:
+    /// delay_s, stops, arrivals, arrivals_by_turn (4 per dir: through,
+    /// right, left, u-turn), spillback_s.
+    fn approach_stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let m = &self.sim.metrics;
+        let d = PyDict::new(py);
+        d.set_item("delay_s", m.ap_delay.clone())?;
+        d.set_item("stops", m.ap_stops.clone())?;
+        d.set_item("arrivals", m.ap_arrivals.clone())?;
+        d.set_item("arrivals_by_turn", m.ap_arrivals_turn.clone())?;
+        d.set_item("spillback_s", m.ap_spillback.clone())?;
+        Ok(d)
+    }
+
+    /// control.movement_demand in arrays: per movement, vehicles within
+    /// `range_m` of the stop line that will make it, not yet in the box
+    /// (queued: slower than 1.5 m/s; moving) and the distance of the
+    /// nearest (range_m if none); per dir, vehicles driving on it.
+    /// Python keeps only signalised nodes (movements.ctrl >= 0, and dirs
+    /// whose entry node is signalised for `leaving`).
+    #[pyo3(signature = (range_m = 150.0))]
+    fn movement_demand<'py>(&self, py: Python<'py>, range_m: f64) -> PyResult<Bound<'py, PyDict>> {
+        let sim = &self.sim;
+        let net = &sim.net;
+        let nm = net.movements.node.len();
+        let (mut queued, mut moving, mut nearest) = (vec![0u32; nm], vec![0u32; nm], vec![range_m; nm]);
+        let mut on_dir = vec![0u32; net.dirs.street.len()];
+        for v in sim.pool.v.iter().filter(|v| v.alive) {
+            let lane = v.lane as usize;
+            let d = net.lanes.dir[lane] as usize;
+            on_dir[d] += 1;
+            if v.box_movement >= 0 || v.next_movement < 0 {
+                continue;
+            }
+            let node = net.dirs.exit_node[d];
+            if node < 0 {
+                continue;
+            }
+            let dist = net.dir_length(d) - net.nodes.stop_line[node as usize] - v.pos;
+            if dist > range_m {
+                continue;
+            }
+            let m = v.next_movement as usize;
+            if v.speed < metrics::QUEUE_SPEED {
+                queued[m] += 1;
+            } else {
+                moving[m] += 1;
+            }
+            nearest[m] = nearest[m].min(dist.max(0.0));
+        }
+        let d = PyDict::new(py);
+        d.set_item("queued", queued)?;
+        d.set_item("moving", moving)?;
+        d.set_item("nearest_m", nearest)?;
+        d.set_item("on_dir", on_dir)?;
+        Ok(d)
     }
 
     /// Advance `seconds` in fixed steps of config.dt (at least one).
@@ -355,6 +541,13 @@ impl Core {
         d.set_item("acc", v.acc)?;
         d.set_item("length", v.length)?;
         d.set_item("route_index", v.ri)?;
+        d.set_item("route_nodes", v.n_nodes)?;
+        d.set_item("route_profile", v.route_profile)?;
+        d.set_item("optimal_time", v.optimal_time)?;
+        d.set_item("total_distance", v.total_distance)?;
+        d.set_item("requested_at", v.requested_at)?;
+        d.set_item("delay_s", v.delay_s)?;
+        d.set_item("stops", v.stops)?;
         d.set_item("route", v.route.iter().map(|&x| x / 2).collect::<Vec<u32>>())?;
         d.set_item("next_movement", v.next_movement)?;
         d.set_item("box_movement", v.box_movement)?;
@@ -502,10 +695,85 @@ impl Core {
         self.sim.lane_changes
     }
     /// Vehicles stuck LANE_GIVE_UP_S in a lane not allowing their turn
-    /// (Python re-plans them; the router comes in stage 4).
+    /// (then re-planned: lane_reroutes).
     #[getter]
     fn lane_give_ups(&self) -> u64 {
         self.sim.lane_give_ups
+    }
+    /// Re-plans after giving up a lane (Simulator.reroutes).
+    #[getter]
+    fn lane_reroutes(&self) -> u64 {
+        self.sim.lane_reroutes
+    }
+    /// Route changes on the way (RouteChoice.reroutes).
+    #[getter]
+    fn reroutes(&self) -> u64 {
+        self.sim.rc.reroutes
+    }
+    /// Stage changes over all controllers (Σ SignalController.switches).
+    #[getter]
+    fn switches(&self) -> u64 {
+        self.sim.controllers.iter().map(|c| c.switches).sum()
+    }
+    #[getter]
+    fn total_spawned(&self) -> u64 {
+        self.sim.total_spawned
+    }
+    #[getter]
+    fn rejected_demand(&self) -> u64 {
+        self.sim.rejected_demand
+    }
+    #[getter]
+    fn entry_backlog(&self) -> u64 {
+        self.sim.entry_backlog
+    }
+    #[getter]
+    fn entry_wait_s(&self) -> f64 {
+        self.sim.entry_wait_s
+    }
+    #[getter]
+    fn entry_wait_pending_s(&self) -> f64 {
+        self.sim.entry_wait_pending_s()
+    }
+    #[getter]
+    fn completed_trips(&self) -> u64 {
+        self.sim.metrics.completed_trips
+    }
+    #[getter]
+    fn completed_delay_s(&self) -> f64 {
+        self.sim.metrics.completed_delay_s
+    }
+    #[getter]
+    fn total_delay_s(&self) -> f64 {
+        self.sim.metrics.total_delay_s
+    }
+    #[getter]
+    fn total_stops(&self) -> u64 {
+        self.sim.metrics.total_stops
+    }
+    /// Simulated hour of day (DemandModel.hour_at), None without demand.
+    #[getter]
+    fn clock_hour(&self) -> Option<f64> {
+        self.sim.demand.as_ref().map(|d| d.hour_at(self.sim.time))
+    }
+    /// Per vehicle class (motorcycle, car, van, bus, truck) and route
+    /// profile (navigator, planned, erratic): alive vehicles.
+    fn census(&self) -> (Vec<u64>, Vec<u64>) {
+        let (mut c, mut p) = (vec![0u64; 5], vec![0u64; 3]);
+        for v in self.sim.pool.v.iter().filter(|v| v.alive) {
+            c[(v.vclass as usize).min(4)] += 1;
+            p[(v.route_profile as usize).min(2)] += 1;
+        }
+        (c, p)
+    }
+}
+
+/// Counts as int, like Python's window (completed_trips, total_stops…).
+fn set_measure(d: &Bound<'_, PyDict>, k: &str, v: f64) -> PyResult<()> {
+    match k {
+        "vehicles" | "completed_trips" | "aborted_trips" | "total_stops" | "entry_backlog"
+        | "queued_vehicles" | "trips_n" => d.set_item(k, v.round() as i64),
+        _ => d.set_item(k, v),
     }
 }
 

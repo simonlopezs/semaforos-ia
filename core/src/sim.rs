@@ -1,9 +1,11 @@
-//! The simulation step: port of Simulator.tick without spawning and route
-//! choice (stage 4). Vehicles come in through `inject` / `inject_route`
-//! and follow a fixed route (a list of dirs) to its end.
+//! The simulation step: port of Simulator.tick. Vehicles come in from the
+//! demand model (spawn.rs, when the export has a "demand" group) or
+//! through `inject` / `inject_route`, and follow a route (a list of dirs)
+//! that navigators and erratic drivers may change at each street they
+//! enter (router.rs), to its end.
 //!
 //! Per tick, like Simulator.tick / _update_vehicles:
-//!   1. controllers step;
+//!   1. controllers step; arrivals and entry queues (_spawn_vehicles);
 //!   2. box occupancy (_box_occupancy): who is inside each intersection
 //!      box, clearing those whose rear left it;
 //!   3. lanes sorted by position (Simulator._lanes: filtering motorcycles
@@ -17,7 +19,8 @@
 //!   5. arrivals leave; vehicles past the end of their street move to the
 //!      next street of their route (_transfer_vehicle), in spawn order, and
 //!      roll a kerb stop on it (_roll_kerb_stop);
-//!   6. timeouts and vehicles off the map are removed (_despawn_vehicles).
+//!   6. timeouts and vehicles off the map are removed (_despawn_vehicles);
+//!   7. spillback sampled about every second (metrics.rs).
 //!
 //! Update order: spawn order, as Python (City.vehicles insertion order).
 //! It matters: a queue's leader that just crossed into the exit street is
@@ -29,9 +32,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::demand::{Demand, EntryQueue};
 use crate::follow::{acc_acceleration, safe_gap_behind, Follower, Obstacle};
+use crate::metrics::{Metrics, MOVING_SPEED, STOP_SPEED};
 use crate::network::Network;
 use crate::rng::Rng;
+use crate::router::{best_next, follow, RouteChoice, Router, ERRATIC, NAVIGATOR, PLANNED};
 use crate::signal::{Controller, Light};
 use crate::vehicle::{Pool, StopCause, Vehicle, YellowDecision};
 
@@ -94,6 +100,19 @@ pub struct Sim {
     /// that needs the router (stage 4): see View::reroute_for_lane.
     pub lane_give_ups: u64,
     pub box_log: Option<Vec<(f64, u32, u32)>>, // (time, node, movement) on entering a box
+    // --- stage 4: demand, routes, route choice, metrics ---
+    pub router: Router,
+    pub rc: RouteChoice,
+    /// None: vehicles only come in through inject / inject_route
+    pub demand: Option<Demand>,
+    pub entries: Vec<EntryQueue>,
+    pub metrics: Metrics,
+    pub total_spawned: u64,
+    pub entry_backlog: u64,
+    pub entry_wait_s: f64,
+    pub rejected_demand: u64,
+    /// vehicles re-planned after giving up a lane (Simulator.reroutes)
+    pub lane_reroutes: u64,
     /// (serial, slot) of the vehicles in spawn order: the update order
     order: Vec<(u64, u32)>,
     // scratch
@@ -123,6 +142,8 @@ struct Dec {
     yield_wait: f64,
     lane_stuck_s: f64,
     gave_up: bool,
+    /// stuck past LANE_GIVE_UP_S: re-plan (Simulator._reroute_for_lane)
+    try_reroute: bool,
     stop_cause: StopCause,
 }
 
@@ -521,20 +542,19 @@ impl<'a> View<'a> {
         }
 
         // --- 3c. lane that doesn't allow the turn: stop at the line ---
-        let mut wrong_lane = mv >= 0
+        let wrong_lane = mv >= 0
             && !in_box_here
             && dtl > -0.1
             && net.lanes.turn_mask[lane] & (1 << net.movements.turn[mv as usize]) == 0;
+        let wrong_lane = wrong_lane;
         let mut lane_stuck_s = 0.0;
         let mut gave_up = false;
+        let mut try_reroute = false;
         if wrong_lane && v.speed < 0.5 && dtl < 5.0 {
             lane_stuck_s = v.lane_stuck_s + dt;
             if lane_stuck_s > LANE_GIVE_UP_S {
                 gave_up = v.lane_stuck_s <= LANE_GIVE_UP_S;
-                if self.reroute_for_lane(i) {
-                    lane_stuck_s = 0.0;
-                    wrong_lane = false;
-                }
+                try_reroute = true;
             }
         }
 
@@ -560,26 +580,89 @@ impl<'a> View<'a> {
             yield_wait,
             lane_stuck_s,
             gave_up,
+            try_reroute,
             stop_cause,
         }
     }
+}
 
-    /// Simulator._reroute_for_lane: give up the turn the vehicle cannot get
-    /// into the lane for, take the best movement its lane allows and
-    /// re-plan from there. Needs the router (stage 4): until then it never
-    /// succeeds, and the vehicle keeps waiting at the line for a mandatory
-    /// lane change (its merge request makes courteous drivers open a gap).
-    /// Stage 4 hook: returns the new route tail to splice after `route[ri]`.
-    fn reroute_for_lane(&self, _i: usize) -> bool {
-        false
+/// Simulator._reroute_for_lane: give up the turn the vehicle cannot get
+/// into the lane for, take the best movement its lane allows and re-plan
+/// from there (shortest in metres), like a driver going round the block.
+/// True if it found a new route (already spliced into `v.route`).
+fn reroute_for_lane(net: &Network, router: &mut Router, v: &mut Vehicle) -> bool {
+    let k = v.ri as usize;
+    let n_nodes = v.n_nodes as usize;
+    if !v.has_route || k >= n_nodes {
+        return false; // the node ahead is not on the route (final street)
     }
+    let here = v.route[k] as usize;
+    let iid = net.dirs.exit_node[here];
+    if iid < 0 {
+        return false;
+    }
+    let dest_node = net.dirs.exit_node[v.route[n_nodes - 1] as usize] as u32;
+    let mask = net.lanes.turn_mask[v.lane as usize];
+    let (a, b) = (net.nodes.mov_ptr[iid as usize] as usize, net.nodes.mov_ptr[iid as usize + 1] as usize);
+    let mut best: Option<(f64, Vec<u32>)> = None;
+    for &m in &net.nodes.mov_idx[a..b] {
+        let m = m as usize;
+        if net.movements.from_dir[m] as usize != here || mask & (1 << net.movements.turn[m]) == 0 {
+            continue;
+        }
+        let to = net.movements.to_dir[m] as usize;
+        let far = net.dirs.exit_node[to];
+        if far < 0 {
+            continue;
+        }
+        let Some(nodes) = router.find_route(far as u32, dest_node, None) else { continue };
+        let (_, t) = router.path_metrics(net, &nodes);
+        let s = net.dirs.street[to] as usize;
+        let cost = t + net.streets.length[s] / net.streets.vmax[s].max(1.0);
+        if best.as_ref().map_or(true, |(c, _)| cost < *c) {
+            best = Some((cost, nodes));
+        }
+    }
+    let Some((_, nodes)) = best else { return false };
+    let mut tail = Vec::with_capacity(nodes.len() + 1);
+    let Some(first) = router.street_between(iid as u32, nodes[0]) else { return false };
+    tail.push(first);
+    if !router.dirs_of(&nodes, &mut tail) {
+        return false;
+    }
+    let has_dest = v.route.len() > n_nodes;
+    let dest_dir = *v.route.last().unwrap();
+    v.route.truncate(k + 1);
+    v.route.extend_from_slice(&tail);
+    v.n_nodes = (k + 1 + nodes.len()) as u32;
+    if has_dest {
+        v.route.push(dest_dir);
+    }
+    set_nav(net, v);
+    true
 }
 
 impl Sim {
     pub fn new(net: Network, controllers: Vec<Controller>, seed: u64, time: f64) -> Sim {
         let n = net.n_lanes();
         let n_nodes = net.nodes.x.len();
+        let router = Router::new(&net);
+        let r = &net.route;
+        let rc = RouteChoice::new(&router, r.shares, r.window_s, r.refresh_s, r.min_gain_frac,
+                                  r.min_gain_s, r.sigma);
+        let metrics = Metrics::new(net.dirs.street.len());
+        let n_spawns = net.spawns.active.len();
         Sim {
+            router,
+            rc,
+            demand: None,
+            entries: vec![EntryQueue::default(); n_spawns],
+            metrics,
+            total_spawned: 0,
+            entry_backlog: 0,
+            entry_wait_s: 0.0,
+            rejected_demand: 0,
+            lane_reroutes: 0,
             net,
             controllers,
             pool: Pool::default(),
@@ -645,6 +728,7 @@ impl Sim {
         }
         veh.route = vec![self.net.lanes.dir[lane]];
         veh.ri = 0;
+        veh.n_nodes = 1;
         veh.has_route = false;
         set_nav(&self.net, &mut veh);
         veh.requested_at = self.time;
@@ -702,6 +786,9 @@ impl Sim {
             let dl = *route.last().unwrap() as usize;
             let fwd = self.net.dirs.forward[dl];
             veh.dest_pos = (if fwd { p } else { 1.0 - p }) * self.net.dir_length(dl);
+        }
+        if veh.n_nodes == 0 {
+            veh.n_nodes = (route.len() - dest_progress.is_some() as usize) as u32;
         }
         veh.route = route;
         veh.ri = 0;
@@ -814,6 +901,9 @@ impl Sim {
         for c in self.controllers.iter_mut() {
             c.step(dt);
         }
+        if self.demand.is_some() {
+            self.spawn_vehicles(dt);
+        }
         self.box_occupancy();
         // Simulator._lanes: front first (ties: spawn order, as Python's
         // stable sort over City.vehicles)
@@ -849,9 +939,7 @@ impl Sim {
         // arrivals leave
         let gone = std::mem::take(&mut self.gone);
         for &s in &gone {
-            let v = &self.pool.v[s as usize];
-            self.arrivals += 1;
-            self.trip_time_sum += v.time_alive;
+            self.record_trip(s);
             self.remove(s);
         }
         self.gone = gone;
@@ -866,6 +954,20 @@ impl Sim {
         tt.clear();
         self.to_transfer = tt;
         self.despawn();
+        self.metrics_on_step(dt);
+    }
+
+    /// Simulator._record_trip: a routed vehicle arrived.
+    fn record_trip(&mut self, s: u32) {
+        let v = &self.pool.v[s as usize];
+        self.arrivals += 1;
+        self.trip_time_sum += v.time_alive;
+        if v.optimal_time > 0.0 && v.time_alive > 0.1 {
+            let m = &mut self.metrics;
+            m.completed_trips += 1;
+            m.completed_delay_s += v.delay_s;
+            m.trip_timed(self.time, v.requested_at, v.optimal_time);
+        }
     }
 
     /// Take a vehicle out of the simulation.
@@ -1090,7 +1192,7 @@ impl Sim {
     fn update_vehicle(&mut self, i: usize, dt: f64) {
         let Sim {
             net, controllers, pool, lanes, rng, time, occ, obstacles, to_transfer, gone, in_box,
-            box_log, vehicle_steps, merge, lane_give_ups, ..
+            box_log, vehicle_steps, merge, lane_give_ups, router, metrics, lane_reroutes, ..
         } = self;
         let net: &Network = net;
         let lanes: &Vec<Vec<u32>> = lanes;
@@ -1169,10 +1271,18 @@ impl Sim {
                 }
             }
             // --- 2–3. signal, full exit, right of way, lane ---
-            let dec = View { net, controllers, pool: &pool.v, lanes, occ, time }
+            let mut dec = View { net, controllers, pool: &pool.v, lanes, occ, time }
                 .decide(rng, i, lane, target, dist_to_end, dtl, dt);
             if dec.gave_up {
                 *lane_give_ups += 1;
+            }
+            if dec.try_reroute && reroute_for_lane(net, router, &mut pool.v[i]) {
+                *lane_reroutes += 1;
+                dec.lane_stuck_s = 0.0;
+                dec.wrong_lane = false;
+                if dec.stop_cause == StopCause::Lane {
+                    dec.stop_cause = StopCause::None;
+                }
             }
 
             let v = &mut pool.v[i];
@@ -1271,12 +1381,29 @@ impl Sim {
             if mv >= 0 && box_node(net, v) != target && l_len - v.pos < stop_margin {
                 v.box_movement = mv;
                 in_box.push(i as u32);
+                metrics.ap_arrivals[dir] += 1;
+                metrics.ap_arrivals_turn[4 * dir + net.movements.turn[mv as usize] as usize] += 1;
                 if let Some(log) = box_log.as_mut() {
                     log.push((time, target as u32, mv as u32));
                 }
             }
             v.distance += travel;
             v.time_alive += dt;
+            // metrics.on_vehicle: delay against the limit, stops
+            let lost = if vmax > 0.0 { dt * (1.0 - v.speed / vmax).max(0.0) } else { 0.0 };
+            v.delay_s += lost;
+            metrics.total_delay_s += lost;
+            metrics.ap_delay[dir] += lost;
+            if v.speed < STOP_SPEED {
+                if v.stop_armed {
+                    v.stop_armed = false;
+                    v.stops += 1;
+                    metrics.total_stops += 1;
+                    metrics.ap_stops[dir] += 1;
+                }
+            } else if v.speed > MOVING_SPEED {
+                v.stop_armed = true;
+            }
             if v.speed < 0.1 {
                 v.time_waiting += dt;
             }
@@ -1338,8 +1465,7 @@ impl Sim {
             // route done (border exit, or the end of the destination
             // street), or no route at all: leave
             if v.has_route {
-                self.arrivals += 1;
-                self.trip_time_sum += v.time_alive;
+                self.record_trip(s);
             } else {
                 self.exits += 1;
             }
@@ -1377,8 +1503,17 @@ impl Sim {
             (d.speed_compliance, d.speed_excess_factor)
         };
         let dsf = if self.rng.random() < sc { 1.0 } else { sx };
+        // RouteChoice.on_leave_street: report the time on the street it left
+        {
+            let v = &self.pool.v[s as usize];
+            if !v.street_partial {
+                let took = self.time - v.street_entered_at;
+                self.rc.report(&self.router, self.net.lanes.dir[old_lane] as usize, took, self.time);
+            }
+        }
         let net = &self.net;
         let v = &mut self.pool.v[s as usize];
+        v.street_partial = false;
         v.ri += 1;
         v.lane = lane as u32;
         v.pos = front;
@@ -1389,7 +1524,94 @@ impl Sim {
         v.street_entered_at = self.time;
         set_nav(net, v);
         self.insert_in_lane(s, lane);
+        self.choose_route(s);
         self.roll_kerb_stop(s);
+    }
+
+    /// RouteChoice._maybe_refresh: the navigators' view of travel times,
+    /// at most every refresh_s: estimates, raised to the time the oldest
+    /// vehicle on each street has already spent there.
+    fn maybe_refresh(&mut self) {
+        let now = self.time;
+        if now < self.rc.next_refresh {
+            return;
+        }
+        self.rc.next_refresh = now + self.rc.refresh_s;
+        let mut live = self.rc.est.clone();
+        for v in self.pool.v.iter().filter(|v| v.alive && !v.street_partial) {
+            let d = self.net.lanes.dir[v.lane as usize] as usize;
+            let spent = now - v.street_entered_at;
+            if spent > live[d] {
+                live[d] = spent;
+            }
+        }
+        self.rc.set_live(live);
+    }
+
+    /// RouteChoice.on_enter_street: vehicle `s` just entered route[ri];
+    /// navigators and erratic drivers may change where to go after it.
+    pub fn choose_route(&mut self, s: u32) {
+        let v = &self.pool.v[s as usize];
+        let profile = v.route_profile;
+        if !v.has_route || profile == PLANNED {
+            return;
+        }
+        let k = v.ri as usize;
+        let n_nodes = v.n_nodes as usize;
+        if k + 1 >= n_nodes {
+            return; // the node ahead is the last one (or on the final street)
+        }
+        let net = &self.net;
+        let node = net.dirs.exit_node[v.route[k] as usize] as u32;
+        let target = net.dirs.exit_node[v.route[n_nodes - 1] as usize] as u32;
+        let came_by = net.dirs.street[v.route[k] as usize];
+        let planned_next = net.dirs.exit_node[v.route[k + 1] as usize] as u32;
+        let live = profile == NAVIGATOR;
+        if live {
+            self.maybe_refresh();
+        }
+        self.rc.ensure_ctg(&self.router, target, live);
+        let v = &self.pool.v[s as usize];
+        let ctg = self.rc.ctg(target, live);
+        let w: &[f64] = if live { &self.rc.live } else { &self.router.ff };
+        let next = if live {
+            let Some((nb, best)) = best_next(&self.router, node, came_by, ctg, w, None) else { return };
+            if nb == planned_next {
+                return;
+            }
+            let current: f64 = v.route[k + 1..n_nodes].iter().map(|&d| w[d as usize]).sum();
+            let gain = current - best;
+            if gain <= self.rc.min_gain_s || gain <= self.rc.min_gain_frac * current {
+                return;
+            }
+            nb
+        } else {
+            debug_assert_eq!(profile, ERRATIC);
+            let noise = Some((&mut self.rng, self.rc.sigma));
+            let Some((nb, _)) = best_next(&self.router, node, came_by, ctg, w, noise) else { return };
+            if nb == planned_next {
+                return;
+            }
+            nb
+        };
+        let Some(path) = follow(&self.router, next, target, ctg, w) else { return };
+        let mut tail = Vec::with_capacity(path.len() + 1);
+        let Some(first) = self.router.street_between(node, next) else { return };
+        tail.push(first);
+        if !self.router.dirs_of(&path, &mut tail) {
+            return;
+        }
+        let v = &mut self.pool.v[s as usize];
+        let has_dest = v.route.len() > n_nodes;
+        let dest_dir = *v.route.last().unwrap();
+        v.route.truncate(k + 1);
+        v.route.extend_from_slice(&tail);
+        v.n_nodes = (k + 1 + path.len()) as u32;
+        if has_dest {
+            v.route.push(dest_dir);
+        }
+        set_nav(&self.net, v);
+        self.rc.reroutes += 1;
     }
 
     /// Simulator._roll_kerb_stop: will `s` stop somewhere along the street
@@ -1444,6 +1666,8 @@ impl Sim {
         }
         self.aborted += out.len() as u64;
         for s in out {
+            let v = &self.pool.v[s as usize];
+            self.metrics.trip_timed(self.time, v.requested_at, v.optimal_time);
             self.remove(s);
         }
     }

@@ -181,6 +181,26 @@ pub struct Network {
     pub weather_mu: f64,
     pub distraction_prob: f64,
     pub behaviour: Behaviour,
+    pub route: RouteCfg,
+}
+
+/// Route choice knobs (SimulationConfig.route_*), route_choice.py.
+#[derive(Debug, Clone)]
+pub struct RouteCfg {
+    /// navigator, planned, erratic (not normalised)
+    pub shares: [f64; 3],
+    pub window_s: f64,
+    pub refresh_s: f64,
+    pub min_gain_frac: f64,
+    pub min_gain_s: f64,
+    pub sigma: f64,
+}
+
+impl Default for RouteCfg {
+    fn default() -> Self {
+        RouteCfg { shares: [0.2, 0.7, 0.1], window_s: 180.0, refresh_s: 30.0, min_gain_frac: 0.10,
+                   min_gain_s: 30.0, sigma: 0.3 }
+    }
 }
 
 /// Stage 3 knobs from SimulationConfig (fast_export config group): kerb

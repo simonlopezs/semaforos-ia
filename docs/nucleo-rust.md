@@ -171,8 +171,136 @@ prioritaria.
 Los valores de Python del flujo de saturación (1.800 s, semilla 1) quedan
 fijos en el test porque recalcularlos cuesta ~2,5 min cada uno.
 
-Etapa 4: el router en Rust (A*/Dijkstra sobre dirs con tablas de costo por
-perfil) se enchufa en tres puntos: elección de ruta al aparecer, en cada
-traspaso (`move_to`, donde Python llama `route_choice.on_enter_street`) y
-`reroute_for_lane`. La ruta ya es una lista de dirs con `ri`, así que
-re-planificar es reemplazar la cola `route[ri+1..]` y llamar `set_nav`.
+## Etapa 4: Rust autónomo (hecha)
+
+El núcleo corre un episodio completo sin Python en el paso: demanda, rutas,
+elección de ruta y métricas. Python arma la ciudad, la demanda EOD y los
+planes de semáforos igual que para el simulador Python y los exporta una
+vez; Rust solo sortea.
+
+- **API**: `fast_core.build_core(EnvSpec)` es el `build_sim` del núcleo
+  (pre-carga, calentamiento, control externo si se pide, primer
+  `window()`); `fast_core.core_from_sim(sim, seed)` arma el núcleo sobre un
+  `Simulator` ya construido (red, semáforos en su estado actual y demanda;
+  los vehículos de Python no se copian: el núcleo hace su propia
+  pre-carga). `export_network(sim, demand=True)` agrega el grupo `demand`
+  (`fast_export.export_demand`); sin él el núcleo no genera vehículos y
+  sigue sirviendo para el replay de las etapas 2–3.
+  `Core.step`, `window()` (mismas claves que `TrafficMetrics.window()`),
+  `snapshot()`, `tti(unfinished)`, `request_stage`, `set_external`,
+  `signals()`, y para la etapa 5 `queues()` (por sentido: vehículos, metros,
+  acercándose, desborde), `approach_stats()` (demora, detenciones,
+  llegadas por giro, desborde acumulados por acceso), `movement_demand()`
+  (por movimiento: en cola / en movimiento / el más cercano dentro de
+  `range_m`; por sentido: vehículos en él: lo que necesitan max_pressure,
+  actuado y las observaciones por grupo), `census()`, `switches`.
+- **Demanda** (`core/src/demand.rs`, `spawn.rs`): llegadas Bernoulli por
+  punto de entrada con la tabla OD horaria (mezcla lineal entre horas) o el
+  perfil horario, `frozen_hour` (escenario estático: se exportan solo las
+  dos horas que mezcla), `traffic_level`, multiplicadores locales por hora;
+  elección de destino por la tabla (sin la salida por el mismo borde) o,
+  sin fila, por `exit_share` / destinos permitidos / pesos OD. Cola de
+  entrada por punto con `requested_at` (la hora en que el viaje se debía),
+  `SPAWN_RETRY_S`, `MAX_ENTRY_QUEUE`, `rejected_demand`, `entry_wait_s`,
+  `entry_backlog`, `max_vehicles`; `_try_spawn` completo (tipo de
+  vehículo por la mezcla del punto, sentido y posición en la calle, ruta a
+  la salida de borde o al mejor extremo de la calle destino evitando el
+  retorno en U, tiempo óptimo y distancia con el tramo inicial) y
+  `_pre_spawn` (`Core.prespawn()`).
+- **Rutas** (`core/src/router.rs`): A* con el mismo grafo y el mismo
+  orden de adyacencia que `Router` (costo de flujo libre en la salida, en
+  metros en `_reroute_for_lane`), `street_between` = la primera arista.
+  `route_choice.py` completo: perfiles navegador / apegado / errático con
+  las proporciones de config; promedio exponencial por sentido
+  (`route_info_window_s`) al dejar cada calle recorrida entera; vista viva
+  refrescada cada `route_refresh_s` (al menos lo que lleva el vehículo más
+  antiguo en cada calle) y tablas costo-a-destino por Dijkstra inverso,
+  en caché hasta el siguiente refresco; umbral mixto (`route_min_gain_s` y
+  `route_min_gain_frac`); ruido lognormal del errático. Se decide al
+  aparecer y en cada traspaso (`move_to`), y el gancho de la etapa 3 quedó
+  conectado: `_reroute_for_lane` re-planifica tras 15 s atascado
+  (`Core.lane_reroutes`).
+- **Métricas** (`core/src/metrics.rs`): demora contra el límite, detenciones
+  con rearme a 2 m/s, llegadas a la caja por giro, colas por pista con la
+  misma regla de unión, desborde muestreado cada ~1 s (con la misma suma
+  de 0,1 s que Python: cada 11 pasos), viajes, abortos con
+  `on_trip_timed`, TTI A (`tti_mean`) y B (`tti_total`), con
+  `unfinished=True` (vehículos en curso y espera de los que no han
+  entrado), PTI (percentil 95 de la ventana) y `window()`. El tiempo real
+  corre desde `requested_at`.
+
+Validación (`tests/test_rust_core.py`): Aguirre con el `EnvSpec` de
+`compare_controls.py` (EOD estática de punta, tráfico 1,0, 3.000 vehículos
+máximo, plan fijo), 300 s de calentamiento + 600 s medidos, 3 semillas por
+motor (`core/autonomous.py`). Python tarda ~6 min por semilla, así que sus
+números quedan fijos en el test; Rust corre en vivo (~2 s por semilla).
+
+| Medida (ventana de 600 s) | Python media [min – max] | Rust media [min – max] |
+|---|---|---|
+| vehículos creados | 1.903 [1.847 – 1.948] | 1.975 [1.952 – 2.005] |
+| viajes completados | 1.163 [1.144 – 1.179] | 1.251 [1.124 – 1.402] |
+| demora por viaje completado (s) | 136,7 [130,1 – 142,9] | 141,7 [125,7 – 159,7] |
+| TTI A (`tti_mean`, con viajes en curso, desde t=0) | 6,38 [5,39 – 8,22] | 5,36 [4,97 – 5,72] |
+| TTI B (`tti_total`, con viajes en curso, desde t=0) | 4,09 [3,95 – 4,37] | 3,97 [3,60 – 4,28] |
+| TTI A de la ventana | 3,23 [3,02 – 3,50] | 3,09 [3,00 – 3,14] |
+| TTI B de la ventana | 3,00 [2,91 – 3,10] | 3,02 [3,01 – 3,02] |
+| PTI (p95 de la ventana) | 7,38 [7,09 – 7,80] | 6,80 [6,07 – 7,25] |
+| desborde (s) | 8.372 [7.360 – 9.293] | 6.726 [5.223 – 7.856] |
+| espera de entrada (veh-s) | 48.247 [33.834 – 72.128] | 40.581 [33.660 – 47.241] |
+| detenciones | 6.384 [5.908 – 6.877] | 7.349 [6.750 – 7.729] |
+| abortos | 53 [38 – 69] | 51 [33 – 70] |
+| demanda rechazada | 372 [317 – 449] | 344 [319 – 373] |
+
+Todo dentro de la dispersión de Python o ±20 %. Lo más alejado: desborde
+−20 % y detenciones +15 % (Rust detiene un poco más y desborda un poco
+menos; ya en la etapa 3, con las mismas entradas, Rust hacía ~10 % menos
+cambios de pista). TTI A con viajes en curso es muy ruidoso en Python
+(5,4–8,2): pesa viajes con tiempo óptimo recorrido apenas sobre 1 s. La
+pre-carga coincide: Python 149 vehículos, Rust 144 (semilla 1).
+
+Ruta elegida (test sintético: el camino recto a la salida queda en rojo
+para siempre y hay un desvío de 1.100 m contra 600 m): con navegadores
+Python re-planifica 30–33 veces en 400 s y completa 15–16 viajes; Rust
+35–37 y 11–14; con conductores apegados nadie toma el desvío ni llega en
+ningún motor. Determinismo: misma semilla, misma ventana exacta.
+
+Benchmark (`core/autonomous.py bench 3600 300`, Aguirre autónomo en
+punta, semilla 1, máquina cargada con otras corridas):
+
+| | pared | × tiempo real | veh-paso/s |
+|---|---|---|---|
+| Rust, 1 h simulada (11.671 vehículos creados, ~1.450 vivos al final) | 15,8 s | **228×** | 3,1 M |
+| Rust, primeros 300 s | 0,48 s | 632× | 3,3 M |
+| Python, primeros 300 s | 78 s | 3,8× | 19.100 |
+
+En los mismos 300 s, **165×** más rápido; por veh-paso, **171×**. La hora
+completa en Python tardaría ~40 min a esa velocidad por veh-paso (la red se
+carga: 48 M veh-paso en la hora, ~1.400 vehículos vivos contra 700 a los
+300 s). Armar el núcleo (ciudad, demanda EOD, exportación,
+pre-carga) toma 0,2 s.
+
+Simplificado / pendiente:
+
+- La pre-carga y la demanda son las de Python, no los vehículos: un
+  `core_from_sim` sobre un simulador que ya corrió arranca vacío y hace su
+  propia pre-carga.
+- Políticas de control (`actuated`, `max_pressure`) y observación por
+  grupos siguen en Python (`build_core` las rechaza): son la etapa 5.
+- `DemandModel` sin tabla OD (perfil horario, red de grilla) está portado
+  pero solo validado con la tabla EOD estática y el test sintético.
+
+Para la etapa 5:
+
+- `EnvSpec(engine="rust")`: `parallel.build_sim` delega en
+  `fast_core.build_core`, y el worker usa un adaptador con la forma de
+  `Simulator` que necesitan `worker.py` / `control.py`: `signalised_ids`
+  (el orden de los controladores exportados ya es ese), `request_stage(k)`,
+  `metrics.window()` / `snapshot()`, `observe()` (rumbo por acceso
+  exportable una vez; colas y llegadas de `queues()` / `approach_stats()`)
+  y `stage_lane_flows` (llegadas por acceso).
+- Políticas: `movement_demand()` ya da lo que leen max_pressure y el
+  actuado; conviene portarlas a Rust (actúan cada 1–5 s) o, para empezar,
+  correrlas en Python sobre esos arreglos cruzando la frontera cada
+  `period` segundos.
+- Validación de controles: comparar `compare_controls.py` en los dos
+  motores (5 semillas) antes de entrenar sobre Rust.

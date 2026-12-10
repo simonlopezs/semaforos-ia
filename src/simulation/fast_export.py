@@ -38,6 +38,7 @@ from __future__ import annotations
 from src.simulation.config import DEFAULT_DRIVER_TYPES
 from src.simulation.enums import VehicleType
 from src.simulation.models.signal_controller import ControlMode, Interval
+from src.simulation.models.spawn_point import SpawnKind
 from src.simulation.models.vehicle import VEHICLE_SPECS, Vehicle
 from src.simulation.movements import build_movement, movements_conflict
 from src.simulation.physics import _PAVEMENT_FRICTION_MULT, _WEATHER_FRICTION
@@ -71,7 +72,8 @@ def _csr(rows: list[list]) -> tuple[list[int], list]:
     return ptr, idx
 
 
-def export_network(sim: Simulator) -> dict:
+def export_network(sim: Simulator, demand: bool = False) -> dict:
+    """`demand`: include export_demand(sim) (the core then spawns on its own)."""
     city = sim.city
     street_ids = list(city.streets)
     node_ids = list(city.intersections)
@@ -318,6 +320,7 @@ def export_network(sim: Simulator) -> dict:
 
     return {
         "version": 1,
+        "demand": export_demand(sim) if demand else None,
         "config": config,
         "nodes": nodes,
         "streets": streets,
@@ -338,6 +341,78 @@ def export_network(sim: Simulator) -> dict:
             "spawns": list(city.spawn_points),
             "despawns": list(city.despawn_points),
         },
+    }
+
+
+def export_demand(sim: Simulator) -> dict:
+    """
+    The demand model as the Rust core runs it every step (demand.rs):
+    per spawn point (export order) its position, how a border entry is
+    placed (Simulator._try_spawn: 0 forward from 1 % of the street, 1
+    backward, -1 a random direction), exit share, hourly multipliers and
+    explicit destinations / OD weights (despawn indices); per despawn point
+    its position; the hourly OD table (veh/h) of the hours the run can
+    reach (with frozen_hour, only the two it blends).
+    """
+    city, dm, cfg = sim.city, sim.demand, sim.config
+    sp_ids = list(city.spawn_points)
+    dp_ix = {d: i for i, d in enumerate(city.despawn_points)}
+    out = {k: [] for k in ("sp_x", "sp_y", "sp_border_dir", "sp_exit_share", "sp_hourly",
+                           "sp_target_idx", "sp_odw_idx", "sp_odw_w", "dp_x", "dp_y")}
+    tgt_rows, odw_rows = [], []
+    for sid in sp_ids:
+        sp = city.spawn_points[sid]
+        out["sp_x"].append(sp.position.x)
+        out["sp_y"].append(sp.position.y)
+        bd = -1
+        st = city.streets.get(sp.street_id)
+        if sp.kind == SpawnKind.CITY_BORDER and st is not None:
+            a = city.intersections.get(st.start_intersection_id)
+            b = city.intersections.get(st.end_intersection_id)
+            if a and sp.position.distance_to(a.position) < 5:
+                bd = 0
+            elif b and sp.position.distance_to(b.position) < 5:
+                bd = 1
+        out["sp_border_dir"].append(bd)
+        out["sp_exit_share"].append(dm.exit_share.get(sp.kind, 0.5))
+        out["sp_hourly"].extend(float(sp.hourly_multipliers.get(h, 1.0)) for h in range(24))
+        tgt_rows.append([dp_ix[d] for d in sp.target_despawn_ids if d in dp_ix])
+        w = dm.od_weights.get(sid) or {}
+        odw_rows.append([(dp_ix[d], x) for d, x in w.items() if d in dp_ix])
+    out["sp_target_ptr"], out["sp_target_idx"] = _csr(tgt_rows)
+    out["sp_odw_ptr"], pairs = _csr(odw_rows)
+    out["sp_odw_idx"] = [d for d, _ in pairs]
+    out["sp_odw_w"] = [x for _, x in pairs]
+    for dp in city.despawn_points.values():
+        out["dp_x"].append(dp.position.x)
+        out["dp_y"].append(dp.position.y)
+    if dm.od_by_hour and dm.frozen_hour is not None:
+        h0, h1, _ = dm._hour_blend(0.0)
+        hours = sorted({h0, h1} & set(dm.od_by_hour))
+    else:
+        hours = sorted(dm.od_by_hour)
+    tables = []
+    for h in hours:
+        rows = dm.od_by_hour[h]
+        ptr, idx, w = [0], [], []
+        for sid in sp_ids:
+            for d, x in (rows.get(sid) or {}).items():
+                if d in dp_ix:
+                    idx.append(dp_ix[d])
+                    w.append(float(x))
+            ptr.append(len(idx))
+        tables.append({"hour": int(h), "ptr": ptr, "idx": idx, "w": w})
+    pts = sorted(dm.profile.items())
+    return {
+        "table": bool(dm.od_by_hour),
+        "tables": tables,
+        "start_hour": float(dm.start_hour),
+        "frozen_hour": None if dm.frozen_hour is None else float(dm.frozen_hour),
+        "profile_h": [float(h) for h, _ in pts],
+        "profile_m": [float(m) for _, m in pts],
+        "traffic_level": float(cfg.traffic_level),
+        "max_vehicles": int(cfg.max_vehicles),
+        **out,
     }
 
 

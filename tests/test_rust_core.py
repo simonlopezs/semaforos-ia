@@ -1,6 +1,8 @@
 """Núcleo Rust (docs/nucleo-rust.md), comparado con el simulador Python.
 Etapa 1: exportador, semáforos y seguimiento en una calle. Etapa 2: cruces
-(semáforo, salida llena, ceda el paso, caja) con rutas fijas."""
+(semáforo, salida llena, ceda el paso, caja) con rutas fijas. Etapa 3:
+cambios de pista, motos, detenciones, distracción. Etapa 4: el núcleo solo
+(demanda, rutas, elección de ruta, métricas)."""
 import json
 import random
 
@@ -604,3 +606,185 @@ def test_aguirre_full_config_vs_python():
     # Python re-plans vehicles stuck in a lane (_reroute_for_lane); Rust
     # counts them until the router arrives (stage 4): as rare in both
     assert rs["lane_give_ups"] <= 3 * py["lane_reroutes"] + 10
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: the core on its own (demand, routes, route choice, metrics)
+# ---------------------------------------------------------------------------
+
+# Python on compare_controls.py's EnvSpec for Aguirre (EOD demand of the
+# static peak hour, traffic 1.0, max 3000 vehicles, fixed plan), 300 s of
+# warm-up + 600 s measured, seeds 1–3 (core/autonomous.py python SEED):
+# ~6 min each, too slow to rerun here. Regenerate with
+#   nice -n 19 .venv/bin/python core/autonomous.py python SEED 300 600
+PY_AUTONOMOUS = [
+    {"seed": 1, "created": 1847, "completed_trips": 1144, "delay_per_trip": 137.0783,
+     "avg_delay_per_trip_s": 113.9055, "total_delay_s": 476908.4931, "total_stops": 5908,
+     "tti_mean": 8.2153, "tti_total": 4.3713, "w_tti_mean": 3.5046, "w_tti_total": 3.096,
+     "pti": 7.8046, "spillback_s": 9292.8, "entry_wait_s": 72127.8, "aborted_trips": 38,
+     "rejected_demand": 449, "vehicles_end": 1366},
+    {"seed": 2, "created": 1914, "completed_trips": 1167, "delay_per_trip": 142.8831,
+     "avg_delay_per_trip_s": 116.0477, "total_delay_s": 474647.484, "total_stops": 6877,
+     "tti_mean": 5.3883, "tti_total": 3.9503, "w_tti_mean": 3.1724, "w_tti_total": 3.0084,
+     "pti": 7.0932, "spillback_s": 8462.3, "entry_wait_s": 38780.1, "aborted_trips": 52,
+     "rejected_demand": 350, "vehicles_end": 1388},
+    {"seed": 3, "created": 1948, "completed_trips": 1179, "delay_per_trip": 130.1017,
+     "avg_delay_per_trip_s": 110.234, "total_delay_s": 475005.1441, "total_stops": 6368,
+     "tti_mean": 5.5244, "tti_total": 3.9563, "w_tti_mean": 3.0232, "w_tti_total": 2.9057, "pti":
+     7.2307, "spillback_s": 7360.1, "entry_wait_s": 33834.2, "aborted_trips": 69,
+     "rejected_demand": 317, "vehicles_end": 1410},
+]
+AUTONOMOUS_KEYS = [
+    ("created", "vehículos creados"),
+    ("completed_trips", "viajes completados"),
+    ("delay_per_trip", "demora por viaje s"),
+    ("tti_mean", "TTI A (tti_mean, con en curso)"),
+    ("tti_total", "TTI B (tti_total, con en curso)"),
+    ("w_tti_mean", "TTI A ventana"),
+    ("w_tti_total", "TTI B ventana"),
+    ("pti", "PTI (p95 ventana)"),
+    ("spillback_s", "desborde s"),
+    ("entry_wait_s", "espera de entrada veh-s"),
+    ("total_stops", "detenciones"),
+    ("aborted_trips", "abortos"),
+    ("rejected_demand", "demanda rechazada"),
+]
+
+
+def test_aguirre_autonomous_vs_python():
+    """
+    The Rust core alone (its own arrivals, destinations, routes, route
+    choice and metrics) on Aguirre at the static peak, 3 seeds, against
+    Python's 3 seeds of the same EnvSpec: every measure's Rust mean lies
+    within Python's spread between seeds or ±20 % of its mean.
+    """
+    import statistics
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+    from autonomous import rust_run
+    rs = [rust_run(seed, 300.0, 600.0) for seed in (1, 2, 3)]
+    rows, bad = [], []
+    for key, label in AUTONOMOUS_KEYS:
+        py = [r[key] for r in PY_AUTONOMOUS]
+        ru = [r[key] for r in rs]
+        pm, rm = statistics.mean(py), statistics.mean(ru)
+        ok = min(py) <= rm <= max(py) or abs(rm - pm) <= 0.2 * abs(pm)
+        rows.append(f"{label:34s} {pm:10.2f} [{min(py):9.2f} – {max(py):9.2f}]   "
+                    f"{rm:10.2f} [{min(ru):9.2f} – {max(ru):9.2f}] {'ok' if ok else 'FUERA'}")
+        if not ok:
+            bad.append(key)
+    print(f"{'medida':34s} {'Python media [min – max]':>36s}   {'Rust media [min – max]':>34s}")
+    print("\n".join(rows))
+    print("Rust wall s per run:", [round(r["wall_s"], 2) for r in rs])
+    assert not bad, bad
+
+
+def _detour_network() -> dict:
+    """W → J → A → D → E straight on (600 m between J and D), or the
+    detour J → P → Q → D (1,100 m); one-way streets, a signal at A."""
+    pts = {"W": (-300.0, 0.0), "J": (0.0, 0.0), "A": (300.0, 0.0), "D": (600.0, 0.0),
+           "E": (900.0, 0.0), "P": (0.0, 250.0), "Q": (600.0, 250.0)}
+    nodes = [{"key": k, "x": x, "y": y, "border": k in "WE", "signal": k == "A",
+              "roundabout": False, "priority": []} for k, (x, y) in pts.items()]
+    streets = [{"key": f"s{a}{b}", "from": a, "to": b, "points": [list(pts[a]), list(pts[b])],
+                "oneway": True, "lanes": 1, "speed_kmh": 50, "class": "primary", "rank": 5,
+                "name": f"s{a}{b}", "roundabout": False, "osm_way": i}
+               for i, (a, b) in enumerate(["WJ", "JA", "AD", "DE", "JP", "PQ", "QD"])]
+    return {"name": "detour", "origin_latlon": [0.0, 0.0], "bbox": [0, 0, 0, 0],
+            "intersections": nodes, "streets": streets,
+            "signals": [{"node": "A", "stages": [["sJA"], ["sAD"]], "complex": "A",
+                         "headings": {"sJA": 0.0, "sAD": 180.0}}],
+            "entries": [{"node": "W", "street": "sWJ", "rank": 5}],
+            "exits": [{"node": "E", "street": "sDE"}]}
+
+
+def _detour_run(shares: dict, seed: int, seconds: float = 400.0):
+    from src.simulation.demand import DemandModel
+    from src.simulation.fast_core import _ShellSimulator, core_from_sim
+    from src.simulation.models.spawn_point import SpawnKind
+    cfg = SimulationConfig(traffic_level=1.0, max_vehicles=500, route_profile_shares=shares,
+                           stopper_prob_per_street=0.0, friction_prob_per_street=0.0)
+
+    def engine(cls):
+        city = _tmp_city(_detour_network(), entry_rate={5: 8.0})
+        exit_id = next(iter(city.despawn_points))
+        demand = DemandModel(od_weights={sp: {exit_id: 1.0} for sp in city.spawn_points},
+                             exit_share={SpawnKind.CITY_BORDER: 1.0})
+        # J → A blocked: red at A from t = 5 s on
+        next(iter(city.signal_controllers.values())).fixed_green = [5.0, 3000.0]
+        return cls(city, cfg, seed=seed, randomize_signals=False, demand=demand)
+
+    py = engine(Simulator)
+    shell = engine(_ShellSimulator)
+    core = core_from_sim(shell, seed=seed)
+    city = shell.city
+    py.step(seconds)
+    core.step(seconds)
+    e = export_network(shell)
+    s_ix = id_maps(e)["streets"]
+    name = {s_ix[st.id]: st.name for st in city.streets.values()}
+    lane_street = e["lanes"]["street"]
+    on_rs = {n: 0 for n in name.values()}
+    for lane in core.state()["lane"]:
+        on_rs[name[lane_street[lane]]] += 1
+    on_py = {n: 0 for n in name.values()}
+    for v in py.city.vehicles.values():
+        on_py[py.city.streets[v.current_street_id].name] += 1
+    return py, core, on_py, on_rs
+
+
+def test_navigators_avoid_a_blocked_street():
+    """
+    The straight way to the exit is blocked (a red that never ends): the
+    queue on it raises the navigators' live estimate, and once the detour
+    saves more than route_min_gain_s / _frac they take it; vehicles reach
+    the exit. Drivers who keep their planned route all wait in the queue.
+    Same in Python and Rust.
+    """
+    detour = ("sJP", "sPQ", "sQD")
+    for seed in (1, 2):
+        py, core, on_py, on_rs = _detour_run({"navigator": 1.0}, seed)
+        print("navigators", seed, "python", py.route_choice.reroutes, py.completed_trips, on_py,
+              "| rust", core.reroutes, core.completed_trips, on_rs)
+        assert core.reroutes > 10 and py.route_choice.reroutes > 10
+        assert core.completed_trips > 5 and py.completed_trips > 5
+        assert sum(on_rs[s] for s in detour) > 0
+        assert 0.5 < core.completed_trips / py.completed_trips < 2.0
+        assert on_rs["sAD"] == 0   # nobody got through the red
+        py, core, on_py, on_rs = _detour_run({"planned": 1.0}, seed)
+        print("planned   ", seed, "python", py.completed_trips, on_py, "| rust",
+              core.completed_trips, on_rs)
+        assert core.reroutes == 0 and core.completed_trips == 0 and py.completed_trips == 0
+        assert sum(on_rs[s] for s in detour) == 0
+        assert on_rs["sJA"] > 30
+
+
+def test_autonomous_is_deterministic():
+    """Same spec and seed → the very same window; another seed → another.
+    The window has the keys of Python's TrafficMetrics.window()."""
+    from src.simulation.fast_core import build_core
+    base = EnvSpec(seed=5, city=AGUIRRE, config={"traffic_level": 1.0, "max_vehicles": 3000},
+                   demand="eod", demand_options={"static": True}, start_hour=7.5,
+                   randomize_signals=False, warmup_s=60.0)
+    runs = []
+    for seed in (5, 5, 6):
+        spec = EnvSpec(**{**base.__dict__, "seed": seed})
+        core = build_core(spec)
+        core.step(240.0)
+        runs.append((core.window(), core.tti(True), core.census(), core.reroutes))
+    assert runs[0] == runs[1]
+    assert runs[0][0] != runs[2][0]
+    w = runs[0][0]
+    assert w["completed_trips"] > 100 and w["tti_total"] > 1.0 and w["trips_n"] > 0
+    py = cross_sim_metrics_keys()
+    assert set(w) == py, (set(w) ^ py)
+
+
+def cross_sim_metrics_keys() -> set:
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        sim = cross_sim(Path(d))
+    sim.step(1.0)
+    return set(sim.metrics.window())

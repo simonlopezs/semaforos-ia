@@ -194,6 +194,14 @@ pub struct Vehicle {
     pub stops: u32,
     pub requested_at: f64,
     pub street_entered_at: f64,
+    // --- stage 4: metrics and route choice ---
+    pub stop_armed: bool,     // moving again: the next standstill is a stop
+    pub street_partial: bool, // spawned mid-street: no full traversal to report
+    /// Route.total_distance (m): the trip's length, for the TTI of trips under way
+    pub total_distance: f64,
+    /// Route nodes (Route.intersection_ids): route[k] ends at node k for
+    /// k < n_nodes; route[n_nodes], if any, is the destination street
+    pub n_nodes: u32,
 }
 
 impl Vehicle {
@@ -231,7 +239,7 @@ impl Vehicle {
             gone: false,
             lane_k: 0,
             dest_despawn: -1,
-            route_profile: 0,
+            route_profile: crate::router::PLANNED,
             yield_wait: 0.0,
             lane_change_cooldown: 0.0,
             lane_stuck_s: 0.0,
@@ -251,6 +259,10 @@ impl Vehicle {
             stops: 0,
             requested_at: 0.0,
             street_entered_at: 0.0,
+            stop_armed: false,
+            street_partial: true,
+            total_distance: 0.0,
+            n_nodes: 0,
         }
     }
 
