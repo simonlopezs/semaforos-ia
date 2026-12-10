@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import os
 import numpy as np
 
 from src.simulation.turning import BIN_MID, SAT_FLOW_LANE, Topology, estimate_stock
@@ -43,6 +44,9 @@ GAP_ACCEPT_FACTOR = 0.75 + 0.5 * 0.6          # × base at the mean gap_acceptan
 
 def signed_turn(a, b):
     return (np.asarray(b) - np.asarray(a) + 180.0) % 360.0 - 180.0
+
+
+_USE_NUMBA = os.environ.get("SEMAFOROS_NUMBA") == "1"   # opt-in numba kernel (mini_physics_nb.py)
 
 
 def _seg_sum(values: np.ndarray, index: np.ndarray, n: int) -> np.ndarray:
@@ -393,6 +397,9 @@ class PhysSim:
         """g: [steps, n_mv] effective green. Reports every `report_every`
         steps: per dir stopped / moving metres and their sum, max queue ratio
         (spillback), exits, vehicle-seconds queued and moving."""
+        if _USE_NUMBA and not record:
+            from src.simulation.mini_physics_nb import run_nb
+            return run_nb(self, st, g, report_every, boundary)
         n, p = self.net, self.p
         dt = p.dt
         nm, nd = n.n_mv, n.n_dirs
