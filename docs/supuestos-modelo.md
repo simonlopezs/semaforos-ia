@@ -305,3 +305,9 @@ cambie un valor, se cambia aquí y en la configuración del código.
 | A13 | Población de conductores | distraídos 10–20 %; impulsivos/cautelosos ±50 % de su fracción; motos ±50 %; navegadores 10–30 %; distancias entre autos ±15 % | — | punto 13 |
 | A14 | Detenciones en la orilla | probabilidad por calle y fracción de detenedores ×U(0,5; 1,5) | — | punto 13 |
 | A15 | Validación de Rust | dispersión de Python o ±10 % | — | cumplido 09-12-2026 |
+
+**Cómo se varían (Simón, 09-12-2026):** los parámetros del mundo (A11–A14 y cualquier
+otra perilla de la población, la demanda o las detenciones) se sortean **todos juntos
+en cada episodio, en el rango más amplio razonable**, para que la red no se ajuste a
+una configuración y extraiga los patrones de fondo del tráfico. Los rangos de la tabla
+son el punto de partida y se pueden ensanchar.
