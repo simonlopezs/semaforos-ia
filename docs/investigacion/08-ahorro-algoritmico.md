@@ -89,6 +89,26 @@ nodo, no TTI; cribar con él cuesta lo que evita); importance mixing (sección 2
 4. Barrido corto 36x1,5 sigma vs 54x1 con la dimensión reducida de 2, 10 generaciones cada uno.
 5. Prototipar CMA-ES (`cma`, sep-CMA) sobre los 5 k de scorer+embeddings, presupuesto de 500 episodios, contra ES igual de grande.
 
+## 5. Aplicado el 10-dic-2026
+
+### 5.1 `panic = "abort"` en el perfil release (hecho)
+
+`core/Cargo.toml` lleva `panic = "abort"`; no se usa `target-cpu=native`. Un panic de Rust ahora aborta el proceso de
+Python (antes era `PanicException`). Verificación con theta fijo (copia de e2-d), c = 0,5, predictor encendido,
+semillas 11 y 12: todas las métricas del episodio (fitness -11,998686 y -10,193564, histograma de opciones, viajes,
+spillback) idénticas al bit contra el build anterior. `cargo test --release` y `pytest tests/test_rust_*.py` (47) pasan.
+Tiempo de la unión del look-ahead (microbenchmark, mínimo de 14 corridas, 3 repeticiones, máquina con load ~20):
+0,49 s a 0,46 s (-6 %); a nivel de episodio la dispersión (±15 %) tapa la diferencia.
+
+### 5.2 AVX2 en `phys_run` (probado y revertido)
+
+Se compiló `run_block` dos veces (base x86-64 y `#[target_feature(enable = "avx2")]` con detección en tiempo de
+ejecución y conmutador de apagado) para que LLVM autovectorizara los bucles elementales. Resultado idéntico al bit
+(mismo hash de los informes), pero sin ganancia: unión del look-ahead 0,457 s con AVX2 contra 0,463 s sin él (mínimo
+de 14 corridas x 3). Los vectores son cortos (15 direcciones y 21 movimientos por bloque), el tiempo está en los
+accesos indexados `mf[m]` (gather/scatter, que AVX2 no acelera) y en `exp`, no en la aritmética. Código `unsafe` sin
+beneficio medible: se descartó y no está en el árbol.
+
 ## Referencias
 
 Salimans et al. 2017, *Evolution Strategies as a Scalable Alternative to RL* (OpenAI-ES, rangos centrados, muestreo
