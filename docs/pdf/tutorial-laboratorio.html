@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mini-tutorial del laboratorio de semáforos con IA</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 22mm 20mm; @bottom-center { content: "Mini-tutorial del laboratorio  ·  página " counter(page); font-family: "Noto Sans", sans-serif; font-size: 9pt; color: #222; } }
+  @page :first { @bottom-center { content: ""; } }
+  :root {
+    --ink: #1d1d1f; --ink2: #2b2b2b; --rule: #c9c9c9; --soft: #f4f4f2;
+    --blue: #2370cd; --blueL: #e4eefb;
+    --orange: #d9641f; --orangeL: #fdeee3;
+    --green: #00916f; --greenL: #dff4ee;
+    --grey: #6b6b6b; --greyL: #ededed;
+    --purple: #7a5bb5; --purpleL: #efe9f8;
+    --yellowL: #fff6d6; --yellow: #b58900;
+  }
+  html { font-family: "Noto Sans", "Liberation Sans", sans-serif; color: var(--ink); font-size: 11pt; line-height: 1.36; }
+  body { margin: 0; }
+  h1 { font-size: 25pt; line-height: 1.15; margin: 0 0 8px; font-weight: 700; }
+  .sub { color: var(--ink2); font-size: 11pt; margin-bottom: 14px; }
+  h2 { font-size: 15pt; margin: 14px 0 5px; padding-bottom: 3px; border-bottom: 2px solid var(--blue); break-after: avoid; color: #14325c; }
+  h2.new { break-before: page; margin-top: 0; }
+  h3 { font-size: 11.8pt; margin: 9px 0 2px; break-after: avoid; color: #14325c; }
+  p { margin: 3px 0 5px; text-align: left; }
+  ul, ol { margin: 3px 0 7px 20px; padding: 0; } li { margin: 2px 0; }
+  .box { border-left: 4px solid var(--blue); background: var(--blueL); padding: 4px 10px; margin: 6px 0; border-radius: 0 4px 4px 0; break-inside: avoid; }
+  .box.ana { border-color: var(--yellow); background: var(--yellowL); }
+  .box.num { border-color: var(--green); background: var(--greenL); }
+  .box.warn { border-color: var(--orange); background: var(--orangeL); }
+  .box p { margin: 2px 0 3px; }
+  .box .t { font-weight: 700; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  .ana .t { color: #8a6a00; } .num .t { color: #006a52; } .warn .t { color: #a34a10; } .box:not(.ana):not(.num):not(.warn) .t { color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 6px 0 9px; break-inside: avoid; }
+  th { text-align: left; font-weight: 600; border-bottom: 1.4px solid var(--ink); padding: 3px 5px; background: var(--soft); }
+  td { border-bottom: 0.6px solid var(--rule); padding: 3px 5px; vertical-align: top; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  tr.hl td { background: #fff3c4; font-weight: 600; }
+  figure { margin: 6px 0 7px; break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: var(--ink2); margin-top: 3px; }
+  figcaption b { color: var(--ink); }
+  svg text { font-family: "Noto Sans", "Liberation Sans", sans-serif; }
+  code { font-family: "Noto Sans Mono", "Liberation Mono", monospace; font-size: 9.5pt; background: var(--greyL); padding: 0 3px; border-radius: 2px; }
+  .cover { padding-top: 22mm; text-align: left; }
+  .cover .kicker { color: var(--blue); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 9.5pt; margin-bottom: 8px; }
+  .toc { margin-top: 12mm; font-size: 11pt; }
+  .toc div { margin: 4px 0; display: flex; }
+  .toc b { color: #14325c; width: 2em; }
+  .toc span.l { flex: 1; border-bottom: 1px dotted #444; margin: 0 6px 4px; }
+  .gl { columns: 2; column-gap: 9mm; font-size: 9.5pt; line-height: 1.3; }
+  .gl p { margin: 0 0 4px; break-inside: avoid; text-align: left; }
+  .gl b { color: #14325c; }
+  .gl h3 { column-span: all; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="kicker">Proyecto semáforos con IA</div>
+  <h1>Mini-tutorial del laboratorio</h1>
+  <div class="sub">Qué hacemos, cómo lo medimos y cómo leer los números. Sin jerga que no se explique antes.</div>
+  <p>Este documento está escrito para quien dirige el proyecto y quiere entender de verdad lo que dicen los informes técnicos, sin tener que traducirlos. No supone que sepas nada de redes neuronales ni de estadística: cada palabra rara se explica la primera vez que aparece, y al final hay un glosario alfabético para consultar.</p>
+  <p>Cada concepto sigue el mismo orden: <b>qué es</b>, <b>por qué lo usamos</b> y <b>cómo aparece en nuestras pruebas</b>, con un ejemplo de nuestros propios números. Las cajas amarillas son analogías cotidianas, las verdes son números reales del proyecto y las naranjas son advertencias.</p>
+  <div class="toc">
+    <div><b>1</b><span>El problema en una página</span><span class="l"></span><span>2</span></div>
+    <div><b>2</b><span>El laboratorio</span><span class="l"></span><span>3</span></div>
+    <div><b>3</b><span>Cómo medimos</span><span class="l"></span><span>4</span></div>
+    <div><b>4</b><span>Los rivales (baselines)</span><span class="l"></span><span>5</span></div>
+    <div><b>5</b><span>Estadística del laboratorio</span><span class="l"></span><span>6</span></div>
+    <div><b>6</b><span>La red por dentro</span><span class="l"></span><span>8</span></div>
+    <div><b>7</b><span>Cómo aprende</span><span class="l"></span><span>10</span></div>
+    <div><b>8</b><span>Cómo leer nuestras tablas y gráficos</span><span class="l"></span><span>12</span></div>
+    <div><b>9</b><span>Ahorro de cómputo, en simple</span><span class="l"></span><span>13</span></div>
+    <div><b>10</b><span>Glosario alfabético</span><span class="l"></span><span>14</span></div>
+    <div><b>11</b><span>Dónde estamos hoy</span><span class="l"></span><span>15</span></div>
+  </div>
+  <p style="margin-top:14mm;color:var(--ink2);font-size:9pt">Fuentes: <code>docs/arquitectura-red.md</code>, <code>docs/supuestos-modelo.md</code>, <code>docs/nucleo-rust.md</code>, <code>docs/investigacion/00, 06, 07, 08 y 09</code> y <code>results/validation-e2-head-long.json</code>. Todas las cifras salen de esos archivos; las que son inventadas para ilustrar se avisan como «ejemplo».</p>
+</div>
+
+<h2 style="break-before:page;margin-top:0">1. El problema en una página</h2>
+
+<p>Queremos que los semáforos de una zona de La Serena se pongan de acuerdo entre ellos para que los autos pierdan menos tiempo esperando. La zona que usamos de prueba se llama <b>Aguirre / Ruta 5</b>: un recorte de unos 2 × 2 km con <b>52 cruces con semáforo</b>.</p>
+
+<h3>Verdes, etapas y ciclo</h3>
+<p>Un cruce típico tiene dos <b>etapas</b>: en la etapa A tienen verde unas calles, y en la B, las otras. Cada etapa tiene un <b>verde</b> (cuántos segundos dura la luz verde). El <b>ciclo</b> es lo que tarda el semáforo en dar una vuelta completa: verde A + amarillo + todo rojo + verde B + amarillo + todo rojo. Hoy todos los verdes son de 30 s y el ciclo ronda los 72 s. Con 52 cruces de 2 etapas hay <b>104 verdes</b> que se pueden ajustar.</p>
+
+<figure>
+<svg viewBox="0 0 700 150" width="100%"><defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#d6e6fa"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2370cd" stroke-width="2"/></pattern></defs>
+  <!-- mini mapa -->
+  <g stroke="#9aa3ad" stroke-width="5" stroke-linecap="round">
+    <line x1="20" y1="35" x2="250" y2="35"/><line x1="20" y1="75" x2="250" y2="75"/><line x1="20" y1="115" x2="250" y2="115"/>
+    <line x1="55" y1="15" x2="55" y2="135"/><line x1="135" y1="15" x2="135" y2="135"/><line x1="215" y1="15" x2="215" y2="135"/>
+  </g>
+  <g fill="#fff" stroke="#2370cd" stroke-width="2.5">
+    <circle cx="55" cy="35" r="7"/><circle cx="135" cy="35" r="7"/><circle cx="215" cy="35" r="7"/>
+    <circle cx="55" cy="75" r="7"/><circle cx="135" cy="75" r="7" fill="#2370cd"/><circle cx="215" cy="75" r="7"/>
+    <circle cx="55" cy="115" r="7"/><circle cx="135" cy="115" r="7"/><circle cx="215" cy="115" r="7"/>
+  </g>
+  <text x="135" y="146" font-size="12" text-anchor="middle" fill="#222">cada círculo = un cruce con semáforo</text>
+  <!-- flecha -->
+  <path d="M265 75 L305 75" stroke="#222" stroke-width="2" fill="none"/><path d="M305 75 l-7 -4 v8 z" fill="#222"/>
+  <!-- ciclo de un cruce -->
+  <text x="330" y="22" font-size="12.5" font-weight="700" fill="#14325c">Un cruce (el azul) visto en el tiempo</text>
+  <rect x="330" y="35" width="120" height="26" fill="#d4f0e6" stroke="#222"/><text x="390" y="52" font-size="12" fill="#111" text-anchor="middle">verde A: 30 s</text>
+  <rect x="450" y="35" width="14" height="26" fill="#f2e08a" stroke="#222" stroke-width=".6"/><rect x="464" y="35" width="10" height="26" fill="#999" stroke="#222" stroke-width=".6"/>
+  <rect x="474" y="35" width="120" height="26" fill="url(#hat)" stroke="#222"/><text x="534" y="52" font-size="12" font-weight="700" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle">verde B: 30 s</text>
+  <rect x="594" y="35" width="14" height="26" fill="#f2e08a" stroke="#222" stroke-width=".6"/><rect x="608" y="35" width="10" height="26" fill="#999" stroke="#222" stroke-width=".6"/>
+  <text x="474" y="78" font-size="11" fill="#222" text-anchor="middle">amarillo + todo rojo</text>
+  <path d="M330 90 H618" stroke="#222" stroke-width="1"/><path d="M330 86 v8 M618 86 v8" stroke="#222"/>
+  <text x="474" y="104" font-size="12" fill="#222" text-anchor="middle">un ciclo ≈ 72 s</text>
+  <text x="330" y="128" font-size="12" fill="#14325c">Cada 180 s la central dice, por cada verde: «+3 s», «−2 s», «0»…</text>
+  <text x="330" y="143" font-size="12" fill="#14325c">y el cambio entra recién al terminar el ciclo en curso.</text>
+</svg>
+<figcaption><b>Figura 1.</b> La zona es una malla de calles con cruces semaforizados. El control mueve la duración de cada verde, no la secuencia de las luces.</figcaption>
+</figure>
+
+<h3>El pulso y la acción</h3>
+<p>Una central mira toda la red cada <b>180 s</b>. Ese intervalo se llama <b>pulso</b>. En cada pulso decide, para cada uno de los 104 verdes, un cambio entero entre <b>−5 y +5 segundos</b>: eso son <b>11 opciones</b> por verde (−5, −4, … 0 … +4, +5). Esa decisión se llama <b>acción</b>. Los verdes siempre quedan entre 5 s y 60 s, y el amarillo y el todo rojo no se tocan: ninguna acción puede dejar un semáforo inseguro.</p>
+
+<figure>
+<svg viewBox="0 0 700 62" width="100%">
+  <g font-size="13" text-anchor="middle">
+    <g id="chips"></g>
+  </g>
+  <g>
+    <rect x="30" y="12" width="48" height="30" rx="5" fill="#fdeee3" stroke="#d9641f"/><text x="54" y="32" font-size="13" text-anchor="middle">−5</text>
+    <rect x="88" y="12" width="48" height="30" rx="5" fill="#fdeee3" stroke="#d9641f"/><text x="112" y="32" font-size="13" text-anchor="middle">−4</text>
+    <rect x="146" y="12" width="48" height="30" rx="5" fill="#fdeee3" stroke="#d9641f"/><text x="170" y="32" font-size="13" text-anchor="middle">−3</text>
+    <rect x="204" y="12" width="48" height="30" rx="5" fill="#fdeee3" stroke="#d9641f"/><text x="228" y="32" font-size="13" text-anchor="middle">−2</text>
+    <rect x="262" y="12" width="48" height="30" rx="5" fill="#fdeee3" stroke="#d9641f"/><text x="286" y="32" font-size="13" text-anchor="middle">−1</text>
+    <rect x="320" y="12" width="60" height="30" rx="5" fill="#dff4ee" stroke="#00916f" stroke-width="2"/><text x="350" y="32" font-size="13" font-weight="700" text-anchor="middle">0 (igual)</text>
+    <rect x="390" y="12" width="48" height="30" rx="5" fill="#e4eefb" stroke="#2370cd"/><text x="414" y="32" font-size="13" text-anchor="middle">+1</text>
+    <rect x="448" y="12" width="48" height="30" rx="5" fill="#e4eefb" stroke="#2370cd"/><text x="472" y="32" font-size="13" text-anchor="middle">+2</text>
+    <rect x="506" y="12" width="48" height="30" rx="5" fill="#e4eefb" stroke="#2370cd"/><text x="530" y="32" font-size="13" text-anchor="middle">+3</text>
+    <rect x="564" y="12" width="48" height="30" rx="5" fill="#e4eefb" stroke="#2370cd"/><text x="588" y="32" font-size="13" text-anchor="middle">+4</text>
+    <rect x="622" y="12" width="48" height="30" rx="5" fill="#e4eefb" stroke="#2370cd"/><text x="646" y="32" font-size="13" text-anchor="middle">+5</text>
+  </g>
+  <text x="350" y="58" font-size="11.5" fill="#222" text-anchor="middle">las 11 opciones (segundos de cambio) que tiene cada verde en cada pulso</text>
+</svg>
+<figcaption><b>Figura 2.</b> Las 11 opciones. La red elige una por cada verde, a la vez en los 104 verdes.</figcaption>
+</figure>
+
+<div class="box num"><div class="t">En nuestros números</div>
+<p>Con 11 opciones para cada uno de 104 verdes hay 11<sup>104</sup> combinaciones posibles en cada pulso: un número de 109 cifras. Imposible probarlas todas; por eso hace falta una red que aprenda a elegir bien.</p></div>
+
+<h3>¿Por qué cambios suaves?</h3>
+<ul>
+<li><b>Seguridad y costumbre.</b> El conductor se acostumbra al ritmo de su semáforo. Un verde que de pronto se acorta mucho puede provocar frenadas bruscas y choques.</li>
+<li><b>Ruido.</b> Si el sistema mide mal un pulso, un cambio chico hace poco daño; uno grande haría mucho.</li>
+<li><b>Rutas.</b> Los conductores con navegador cambian de ruta si ven un cambio grande; muchos a la vez descontrolan todo.</li>
+</ul>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Es como ajustar el fuego de una olla: subes o bajas la perilla un poquito cada vez y observas, en vez de pasar de fuego mínimo a máximo de golpe. Con 52 cocinas a la vez, un error grande se nota en toda la cocina.</p></div>
+
+<h2>2. El laboratorio</h2>
+
+<p>No podemos probar una red torpe en la calle. Por eso todo ocurre en un <b>simulador</b>: un programa que reproduce el tráfico de la zona en el computador.</p>
+
+<h3>Simulador «micro»</h3>
+<p><b>Qué es.</b> «Micro» (microscópico) significa que cada auto es un individuo: tiene un largo, un tipo de conductor (normal, impulsivo o cauteloso), una ruta y un destino, y decide en cada cruce. También hay motos que se cuelan entre pistas, buses que se detienen en la orilla, conductores distraídos con el celular al arrancar. Lo contrario sería un simulador «macro», que solo mueve flujos de «litros de tráfico» por tuberías.</p>
+<p><b>Por qué.</b> Los atascos nacen de detalles individuales (alguien que arranca tarde, un bus que tapa la pista), y justo eso queremos que la red aprenda a manejar.</p>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Es un videojuego tipo SimCity, pero en vez de dibujar «una mancha de tráfico» simula cada auto, uno por uno.</p></div>
+
+<h3>¿Por qué Rust?</h3>
+<p><b>Rust</b> es un lenguaje de programación «compilado»: el código se traduce de antemano a instrucciones del procesador, en vez de interpretarse línea por línea como Python. La versión del simulador escrita en Python corría unas 4 veces más rápido que el tiempo real; la meta era 50 a 100 veces. Entrenar una red exige simular miles de horas de tráfico, y eso solo es viable con un motor rápido. El simulador de Python se quedó como referencia para verificar que Rust da los mismos resultados.</p>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Python es un auto de calle muy cómodo para manejar y modificar; Rust es el auto de carrera, mucho más rápido en la pista pero más trabajoso de preparar. Python sigue siendo el que usamos para la red neuronal; Rust corre el tráfico.</p></div>
+
+<h3>Episodio</h3>
+<p><b>Qué es.</b> Un <b>episodio</b> es una corrida completa de prueba: se crea el mundo, se «calienta», y se deja a un control (la red, Webster, el plan fijo…) manejar los semáforos durante una hora simulada. Al final se mide cuánto tiempo perdieron los autos.</p>
+<p>El calentamiento son <b>15 minutos con el plan fijo</b>, para que la ciudad esté llena de autos como en una hora punta real. Luego vienen <b>60 minutos controlados</b> = 20 pulsos de 180 s.</p>
+
+<figure>
+<svg viewBox="0 0 700 100" width="100%">
+  <rect x="20" y="30" width="110" height="30" fill="#b9bec5"/>
+  <text x="75" y="43" font-size="12" text-anchor="middle" fill="#111">15 min</text><text x="75" y="57" font-size="12" text-anchor="middle" fill="#111">calentamiento</text>
+  <g stroke="#fff" stroke-width="1.5">
+    <rect x="130" y="30" width="27" height="30" fill="#2370cd"/><rect x="157" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="184" y="30" width="27" height="30" fill="#2370cd"/><rect x="211" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="238" y="30" width="27" height="30" fill="#2370cd"/><rect x="265" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="292" y="30" width="27" height="30" fill="#2370cd"/><rect x="319" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="346" y="30" width="27" height="30" fill="#2370cd"/><rect x="373" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="400" y="30" width="27" height="30" fill="#2370cd"/><rect x="427" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="454" y="30" width="27" height="30" fill="#2370cd"/><rect x="481" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="508" y="30" width="27" height="30" fill="#2370cd"/><rect x="535" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="562" y="30" width="27" height="30" fill="#2370cd"/><rect x="589" y="30" width="27" height="30" fill="#4d8fdc"/>
+    <rect x="616" y="30" width="27" height="30" fill="#2370cd"/><rect x="643" y="30" width="27" height="30" fill="#4d8fdc"/>
+  </g>
+  <text x="400" y="22" font-size="12" text-anchor="middle" fill="#14325c">60 min controlados = 20 pulsos de 180 s (la red decide al inicio de cada uno)</text>
+  <text x="75" y="22" font-size="12" text-anchor="middle" fill="#222">plan fijo</text>
+  <text x="130" y="80" font-size="12" text-anchor="middle" fill="#222">0</text>
+  <text x="130" y="92" font-size="11" text-anchor="middle" fill="#222">(min 15)</text>
+  <text x="670" y="80" font-size="12" text-anchor="middle" fill="#222">fin</text>
+  <text x="670" y="92" font-size="11" text-anchor="middle" fill="#222">(min 75)</text>
+  <text x="20" y="80" font-size="12" text-anchor="start" fill="#222">inicio</text>
+</svg>
+<figcaption><b>Figura 3.</b> Un episodio: 75 minutos simulados en total. Solo los últimos 60 cuentan para la nota.</figcaption>
+</figure>
+
+<div class="box ana"><div class="t">Analogía</div>
+<p>Un partido de fútbol de prueba: los primeros minutos se «calienta» el estadio, y la nota del técnico se calcula solo con el partido propiamente tal. Cada episodio es un partido distinto contra un rival distinto.</p></div>
+
+<h3>Escenario o «mundo», y demanda</h3>
+<p>Un <b>escenario</b> (o <b>mundo</b>) es el conjunto de todas las condiciones de una corrida: cuántos autos quieren entrar, de dónde a dónde van, qué porcentaje son motos, cuántos conductores se distraen, cuántos buses se detienen en la orilla. La <b>demanda</b> es la cantidad total de viajes pedidos. La usamos en tres niveles: <b>×0,8</b> (un día más liviano, 80 % de la punta normal), <b>×1,0</b> (la hora punta calibrada con encuestas) y <b>×1,2</b> (un día pesado, 120 %).</p>
+
+<h3>Aleatorización del mundo y currículo</h3>
+<p><b>Qué es.</b> En cada episodio se sortean <b>todas las perillas del mundo juntas</b>: la demanda entre ×0,8 y ×1,2, el reparto de orígenes y destinos, la fracción de motos (±50 %), de conductores distraídos (10–20 %), de impulsivos y cautelosos, las distancias entre autos (±15 %) y las detenciones en la orilla (×0,5 a ×1,5).</p>
+<p><b>Por qué.</b> Si la red entrenara siempre con el mismo mundo, memorizaría ese mundo. Al cambiarlo todo el tiempo, se ve obligada a aprender lo que se repite siempre: «una cola larga en una calle corta es mala noticia», «si el vecino se desborda, hay que darle verde». Es como el deportista que entrena en canchas distintas.</p>
+<p><b>Currículo.</b> Empezar con todo al máximo sería abrumador. El <b>currículo</b> es una perilla <b>c</b> que va de 0 a 1:</p>
+<ul>
+<li><b>c = 0</b>: el escenario calibrado exacto, sin sorteo.</li>
+<li><b>c = 0,5</b>: los rangos a la mitad de su ancho.</li>
+<li><b>c = 1</b>: los rangos completos.</li>
+</ul>
+<p>En el entrenamiento E2, c sube de 0 a 1 entre la generación 0 y la 150, como un curso que parte fácil y se va poniendo difícil. En las pruebas finales usamos c = 0, 0,5 y 1, más la demanda ×0,8 y ×1,2 (con c = 0), o sea <b>cinco escenarios</b>.</p>
+
+<h2>3. Cómo medimos</h2>
+
+<h3>TTI: índice de tiempo de viaje</h3>
+<p><b>Qué es.</b> Para cada viaje se compara el tiempo real con el <b>tiempo óptimo</b>: lo que tardaría por la ruta más rápida si no hubiera ningún otro auto ni semáforo en contra. <b>TTI = tiempo real ÷ tiempo óptimo</b>. Un TTI de 1 es un viaje sin pérdidas; un TTI de 3, un viaje que tarda el triple de lo ideal.</p>
+<p><b>Por qué.</b> Es una nota que se puede comparar entre viajes cortos y largos y entre ciudades. La red intenta <b>bajarlo</b>.</p>
+
+<h3>TTI A y TTI B</h3>
+<p>Hay dos formas de promediar, y las reportamos siempre las dos:</p>
+<ul>
+<li><b>TTI A</b>: promedio simple. Cada viaje vale lo mismo, sea corto o largo.</li>
+<li><b>TTI B</b>: suma de todos los tiempos reales ÷ suma de todos los tiempos óptimos. Los viajes largos pesan más; equivale a minimizar la demora total de la ciudad. <b>Es el que usa la red para aprender.</b></li>
+</ul>
+<div class="box ana"><div class="t">Ejemplo inventado, para ver la diferencia</div>
+<p>Viaje corto: ideal 2 min, real 6 min (TTI 3). Viaje largo: ideal 20 min, real 40 min (TTI 2). <b>A</b> = (3 + 2) ÷ 2 = <b>2,5</b>. <b>B</b> = (6 + 40) ÷ (2 + 20) = <b>2,09</b>. En B pesa más el viaje largo, que fue el menos castigado.</p></div>
+
+<h3>TTI B «abierto»: la trampa de la demanda descartada</h3>
+<p><b>La trampa.</b> Al principio el simulador solo dejaba esperar a 50 autos por punto de entrada; los demás se <b>descartaban</b>, y su espera dejaba de contar en la nota. Entonces un plan que bloqueaba las entradas dejaba entrar menos autos, los que entraban viajaban mejor, y la nota <b>mejoraba</b> sirviendo menos demanda. Un plan malo parecía bueno.</p>
+<div class="box warn"><div class="t">Caso real</div>
+<p>El primer plan que encontró el optimizador CMA-ES (ver sección 4) parecía mejorar el TTI B en 13 %, pero completaba 15 % menos viajes. Al corregir la medición, ese mismo plan resultó <b>+46,2 ± 2,7 % peor</b> que el plan actual: era el peor de todos. Se había aprovechado del agujero de la regla.</p></div>
+<p><b>La solución.</b> Ahora la demanda nunca se descarta. Lo que no cabe en la cola física espera en una <b>cola virtual</b> que sigue contando. El <b>TTI B abierto</b> incluye los viajes terminados, los viajes que no alcanzaron a terminar y las solicitudes que aún no lograron entrar. Tapar entradas ya no sirve de nada: un plan solo gana si de verdad atiende mejor a la gente.</p>
+<div class="box num"><div class="t">En nuestros números</div>
+<p>Por incluir la espera, los valores absolutos son altos: el plan fijo marca un TTI B abierto de <b>11,25</b> en el escenario base. No significa que todos tarden 11 veces lo ideal; significa que, contando también a los que esperan fuera, esa es la «nota». Lo que importa es la <b>comparación entre controles</b> en las mismas condiciones.</p></div>
+
+<h3>Spillback (desborde) y backlog virtual</h3>
+<p>El <b>spillback</b> (en nuestras tablas, «desborde») ocurre cuando la cola de una calle crece tanto que llega hasta el cruce anterior y lo bloquea. Es como la fila del supermercado que se enrosca hasta tapar el pasillo de al lado. En las tablas se suma en <b>segundos de red</b>: cuántos segundos hubo calles desbordadas, sumados. Menos es mejor, pero ojo: un control que sirve más autos puede desbordarse más, y no es necesariamente malo.</p>
+<p>El <b>backlog virtual</b> es el número de solicitudes de viaje que esperan en la cola virtual (más allá de las 50 que caben físicamente). Es una medida de «cuánta gente quedó afuera sin poder entrar». En el escenario base: plan fijo 3.028, Webster 2.418.</p>
+
+<h2>4. Los rivales (baselines)</h2>
+
+<p>Un <b>baseline</b> (vara) es un control contra el que se compara la red. Una nota aislada no dice nada: «TTI 9,93» no significa nada si no sabemos cuánto sacan los demás. Usamos cuatro rivales.</p>
+
+<table>
+<tr><th style="width:17%">Rival</th><th>Qué hace</th><th style="width:14%" class="n">TTI B abierto (c = 0)</th><th style="width:14%" class="n">vs plan fijo</th></tr>
+<tr><td><b>Plan fijo actual</b></td><td>Los verdes que hay hoy (todos en 30 s), iguales a toda hora. Es el punto de partida y la referencia de «no hacer nada».</td><td class="n">11,25</td><td class="n">—</td></tr>
+<tr><td><b>Webster</b></td><td>Fórmula clásica (F. V. Webster, 1958): reparte el verde en proporción al flujo de autos de cada etapa. Es un plan fijo calculado una vez. <b>Ventaja injusta</b>: aquí se le dan los flujos exactos que mide el simulador, algo que la red tiene que adivinar mirando colas.</td><td class="n">9,83</td><td class="n">−12,7 %</td></tr>
+<tr><td><b>CMA-ES</b></td><td>Un optimizador que busca <i>el mejor plan fijo</i> por prueba y error: genera muchos planes, mide, y se acerca a los mejores. Corrió 79 generaciones sobre los 104 verdes. Su techo: sigue siendo un plan fijo.</td><td class="n">10,49</td><td class="n">−6,7 %</td></tr>
+<tr><td><b>Max-pressure</b></td><td>Control reactivo clásico: en cada momento da verde a la etapa con más «presión», es decir, más autos esperando aquí menos los que ya hay esperando en la calle de destino. No usa predicción ni aprendizaje.</td><td class="n">9,70</td><td class="n">−13,6 %</td></tr>
+</table>
+
+<div class="box ana"><div class="t">Analogía</div>
+<p>Un maratón con cuatro corredores de referencia. El plan fijo es quien camina; Webster es un corredor muy bueno que sale con ventaja (conoce el recorrido de memoria); CMA-ES es un entrenador que ensayó mucho una sola estrategia; max-pressure es un corredor que reacciona a lo que ve en cada esquina.</p></div>
+
+<div class="box num"><div class="t">En nuestros números</div>
+<p>Webster es hoy el <b>techo práctico</b>: el punto al que llegó la red y que todavía no supera. Que la red iguale a un rival que tiene información privilegiada ya es un buen resultado. Superarlo, que es lo que busca la etapa E3, requiere hacer algo que un plan calculado una vez no puede hacer: reaccionar a lo que pasa en cada pulso.</p></div>
+
+<h2>5. Estadística del laboratorio</h2>
+
+<p>Un simulador con azar da un resultado distinto cada vez. Para no engañarnos, hay que saber qué diferencias son reales y cuáles son pura suerte.</p>
+
+<h3>Semilla y semillas comunes</h3>
+<p><b>Semilla.</b> Es el número inicial del «generador de azar» del simulador, la tirada de dados. Misma semilla = exactamente el mismo tráfico aleatorio (los mismos autos que salen en los mismos instantes). Otra semilla = otro día simulado.</p>
+<p><b>Semillas comunes.</b> Al comparar dos controles, los probamos en <b>las mismas semillas</b>, o sea en exactamente los mismos días simulados. Así la comparación es entre pares: «en el día 3001 la red sacó 9,9 y Webster 9,8».</p>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Es como comparar a dos pilotos en la misma pista, con el mismo clima y el mismo día. Si cada uno corriera en una pista distinta, no sabríamos si ganó por ser mejor o por tener un circuito más fácil.</p></div>
+
+<figure>
+<svg viewBox="0 0 700 150" width="100%">
+  <g font-size="12.5" fill="#111">
+    <text x="20" y="22" font-weight="700">Semilla (día simulado)</text>
+    <text x="250" y="22" text-anchor="middle">3001</text><text x="380" y="22" text-anchor="middle">3002</text><text x="510" y="22" text-anchor="middle">3003</text><text x="640" y="22" text-anchor="middle">… 3010</text>
+    <text x="20" y="58">Plan fijo</text><text x="20" y="92">Webster</text><text x="20" y="126">Red (e2-head-long)</text>
+  </g>
+  <g fill="#fff" stroke="#222" stroke-width="1.5">
+    <rect x="215" y="38" width="70" height="28"/><rect x="345" y="38" width="70" height="28"/><rect x="475" y="38" width="70" height="28"/><rect x="605" y="38" width="70" height="28"/>
+    <rect x="215" y="72" width="70" height="28"/><rect x="345" y="72" width="70" height="28"/><rect x="475" y="72" width="70" height="28"/><rect x="605" y="72" width="70" height="28"/>
+    <rect x="215" y="106" width="70" height="28"/><rect x="345" y="106" width="70" height="28"/><rect x="475" y="106" width="70" height="28"/><rect x="605" y="106" width="70" height="28"/>
+  </g>
+  <text x="250" y="57" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="250" y="91" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="250" y="125" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="380" y="57" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="380" y="91" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="380" y="125" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="510" y="57" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="510" y="91" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="510" y="125" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="640" y="57" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="640" y="91" font-size="12" text-anchor="middle" fill="#111">nota</text><text x="640" y="125" font-size="12" text-anchor="middle" fill="#111">nota</text><g stroke="#222" stroke-width="1" stroke-dasharray="4 3"><line x1="250" y1="28" x2="250" y2="36"/><line x1="380" y1="28" x2="380" y2="36"/><line x1="510" y1="28" x2="510" y2="36"/><line x1="640" y1="28" x2="640" y2="36"/></g>
+</svg>
+<figcaption><b>Figura 4.</b> Cada columna es el mismo día simulado. Los tres controles viven exactamente el mismo tráfico, y se comparan fila contra fila dentro de cada columna.</figcaption>
+</figure>
+
+<h3>Ruido, CV y error estándar</h3>
+<p><b>Ruido</b> es la variación entre semillas aun con el mismo control. Lo medimos con el plan fijo en 20 semillas: el TTI B cerrado salió de 5,53 con una desviación de 0,10. El <b>CV</b> (coeficiente de variación) es esa desviación como porcentaje del promedio: <b>1,7 %</b>. Dicho simple: un mismo plan, en días distintos, se mueve un 1,7 % solo por azar. Cualquier mejora menor que eso no se distingue del ruido.</p>
+<p>El <b>error estándar</b> (<b>se</b>, por «standard error») dice qué tan incierto es un <i>promedio</i>. Es la desviación dividida por la raíz del número de semillas: con 10 semillas el promedio es √10 ≈ 3,2 veces más estable que una sola. Cuando escribimos <b>−11,7 ± 1,3</b>, el «±» es el se: el valor verdadero probablemente está entre −13 y −10,4.</p>
+<p><b>Regla práctica.</b> Si la diferencia es mayor que unas 2 veces su se, la tomamos como real. Si es menor, es un <b>empate</b>.</p>
+
+<h3>¿Cuántas semillas?</h3>
+<p>Para detectar con confianza una diferencia de <b>2–3 %</b> hacen falta unas <b>10 semillas</b>; para una de <b>5 % o más</b> bastan <b>5</b>. Por eso las validaciones finales usan 10, y las evaluaciones rápidas durante el entrenamiento usan 5 (y por eso son menos fiables).</p>
+
+<h3>«Gana X/5» o «X/10»</h3>
+<p>Es el número de semillas en que el control ganó la comparación contra el rival, de las 5 o 10 que se probaron. «10/10 vs fijo» significa: en todos los días simulados le ganó al plan fijo. «4/10 vs Webster» significa: le ganó en 4 días y perdió en 6. Alrededor de 5/10 es lo que se espera de dos controles equivalentes, como al lanzar una moneda.</p>
+
+<h3>Semillas de entrenamiento vs semillas nuevas (held-out)</h3>
+<p>Las semillas de <b>entrenamiento</b> son las que la red «vio» al aprender (en E2 son al azar en cada generación). Las de <b>evaluación</b> durante el entrenamiento (2001–2005) se miran muchas veces. Las <b>semillas nuevas</b> o <b>held-out</b> («retenidas», 3001–3010) no se usaron nunca ni para entrenar ni para decidir nada: son el examen final con preguntas que el alumno no conocía.</p>
+<div class="box warn"><div class="t">Caso real: cuando la ventaja desaparece</div>
+<p>En las 5 semillas de evaluación, la red <b>e2-head-long</b> le ganaba a Webster por 2 a 4 % (por ejemplo, 10,23 contra 10,40 en la generación 200, y 9,97 en la 190). En las 10 semillas nuevas, frente a Webster salió <b>+1,2 ± 1,8 %</b> (c = 0): un empate. Dos razones probables: con solo 5 semillas el error estándar es grande (cerca de 2,6 puntos por evaluación), así que ese −2 % era compatible con el ruido; y mirar las mismas 5 semillas cada pocas generaciones y quedarse con lo que sale bien tiende a ser optimista, es decir, un poco de sobreajuste a la evaluación. Es como un alumno que repasa con el mismo examen de práctica hasta saberse las respuestas.</p></div>
+
+<h3>Correlación de Spearman</h3>
+<p><b>Qué es.</b> Mide si dos ordenamientos coinciden. Si dos jueces ordenan 20 candidatos del mejor al peor, y los dos listados son idénticos, Spearman vale <b>1</b>; si no tienen relación, vale <b>0</b>; si uno es el reverso del otro, <b>−1</b>.</p>
+<p><b>Cómo lo usamos.</b> Queríamos ahorrar cómputo con episodios de 40 minutos en lugar de 60. La pregunta es: ¿el ranking de candidatos a los 40 minutos es el mismo que a los 60? Con el predictor encendido y c = 0,5 salió <b>0,84</b> en una semilla y <b>0,95</b> en otra. El criterio era ≥ 0,9 en ambas; no se cumplió, así que los episodios cortos <b>no se activaron</b>. Con solo 20 candidatos el error de esa medida es de 0,05 a 0,1, de modo que el veredicto es «no demostrado», no «malo».</p>
+
+<h2>6. La red por dentro («caja gris»)</h2>
+
+<p>Una <b>red neuronal</b> es una función con muchas perillas (los <b>parámetros</b> o <b>pesos</b>) que convierte números de entrada en números de salida. Aprender es ajustar las perillas. Nuestra red es de «caja gris»: mezcla <b>física que entendemos</b> (filas medidas en metros, la matriz de virajes) con <b>aprendizaje</b> donde la física no alcanza. No es una caja negra que nadie entiende.</p>
+
+<figure>
+<svg viewBox="0 0 700 175" width="100%">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#222"/></marker>
+  <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#fff"/><circle cx="2.5" cy="2.5" r="1" fill="#555"/></pattern></defs>
+  <g stroke="#222" stroke-width="1.6" fill="#fff" font-size="12.5">
+    <rect x="10" y="50" width="105" height="60" fill="#fff"/>
+    <rect x="150" y="50" width="130" height="60" fill="#e4eefb"/>
+    <rect x="315" y="50" width="105" height="60" fill="#dff4ee"/>
+    <rect x="455" y="50" width="105" height="60" fill="url(#dots)"/>
+    <rect x="595" y="50" width="95" height="60" fill="#fff"/>
+    <rect x="150" y="130" width="130" height="36" fill="#fdeee3"/>
+  </g>
+  <g font-size="12.5" fill="#111" text-anchor="middle">
+    <text x="62" y="76">Lo que se ve</text><text x="62" y="92">filas en metros,</text><text x="62" y="107">verdes vigentes</text>
+    <text x="215" y="73" font-weight="700">PERCEPCIÓN</text><text x="215" y="90">grafo de cruces</text><text x="215" y="105">+ memoria (GRU)</text>
+    <text x="367" y="73" font-weight="700">CABEZA</text><text x="367" y="90">11 puntajes</text><text x="367" y="105">por cada verde</text>
+    <text x="507" y="73" font-weight="700" stroke="#fff" stroke-width="3" paint-order="stroke">ARGMAX</text><text x="507" y="92" stroke="#fff" stroke-width="3" paint-order="stroke">elige el</text><text x="507" y="106" stroke="#fff" stroke-width="3" paint-order="stroke">puntaje mayor</text>
+    <text x="642" y="76" font-weight="700">ACCIÓN</text><text x="642" y="92">+3 s a ese</text><text x="642" y="106">verde</text>
+    <text x="215" y="153" font-weight="700">PREDICTORA</text>
+  </g>
+  <g stroke="#222" stroke-width="1.8" fill="none" marker-end="url(#ar)">
+    <path d="M115 80 H147"/><path d="M280 80 H312"/><path d="M420 80 H452"/><path d="M560 80 H592"/>
+    <path d="M280 148 H367 V113"/>
+  </g>
+  <text x="300" y="30" font-size="12.5" fill="#111" text-anchor="middle">Una decisión por pulso (cada 180 s), repetida para los 104 verdes</text>
+</svg>
+<figcaption><b>Figura 5.</b> Camino de una decisión. La predictora, que imagina lo que pasaría con cada opción, le pasa sus «consecuencias» a la cabeza.</figcaption>
+</figure>
+
+<h3>Percepción en grafo</h3>
+<p>Un <b>grafo</b> es un dibujo de puntos unidos por flechas. Aquí los puntos son <b>cruces</b> y las flechas son <b>calles</b>. La percepción funciona así:</p>
+<ul>
+<li>Cada <b>movimiento</b> (por ejemplo, «los que vienen por Aguirre y giran a la izquierda») se describe con números físicos: metros de fila detenida, metros en marcha, qué fracción de la calle está llena, a cuánta distancia del cruce anterior llega la cola. <b>Todos los movimientos pasan por el mismo codificador, con los mismos pesos</b>: el sistema aprende una sola vez qué significa «fila larga» y lo aplica en todos lados.</li>
+<li>Cada cruce <b>se pasa mensajes</b> con sus vecinos a lo largo de las calles. Un mensaje se pesa con la <b>matriz de virajes</b>: el porcentaje de autos que hace cada giro. Si el 70 % de la fila sigue derecho, el cruce siguiente «escucha» ese 70 %.</li>
+<li>Los mensajes se repiten en <b>3 rondas</b>: un cruce se entera de lo que pasa a 3 cruces de distancia. Una cola que se forma ahí tarda 2–3 pulsos en llegar, así que el alcance coincide.</li>
+<li>Una <b>memoria</b> (una celda <b>GRU</b>, un tipo de red con memoria corta) recuerda lo que pasó en pulsos anteriores en cada cruce.</li>
+</ul>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Es como una cadena de encargados de supermercado que se llaman por radio: «tengo fila de 15 metros y la mitad viene hacia ti». Cada ronda de llamadas amplía lo que cada uno sabe. Y como todos usan el mismo manual (los mismos pesos), la red funciona con cruces de 3, 4 o 5 brazos y en cualquier ciudad.</p></div>
+
+<h3>El predictor (mini simulador)</h3>
+<p><b>Qué es.</b> Un mini simulador rápido que contesta: «si este verde sube 4 segundos, ¿cómo quedarán las filas en el próximo pulso?». Tiene dos partes: una <b>mini física</b> (capacidades de cada movimiento, filas, matriz de virajes) y una <b>corrección aprendida</b> que arregla lo que la física simple no captura (cambios de pista, motos, detenciones). La corrección se entrena en varias copias, un <b>ensemble</b>: de 3 a 5 redes iguales entrenadas con datos algo distintos. Si las copias discrepan entre sí, el predictor no está seguro, y esa discrepancia se le pasa a la red como «incertidumbre».</p>
+<p><b>Por qué.</b> Decidir viendo los efectos imaginados es más fácil que decidir a ciegas. Es como un ajedrecista que mira un movimiento adelante.</p>
+<div class="box num"><div class="t">En nuestros números</div>
+<p>En pruebas, el error de ocupación por calle fue de 6,5 / 6,8 / 7,0 m a 1, 2 y 3 pulsos, contra 8,7 / 9,0 / 9,3 m de simplemente suponer que todo queda igual. Mejor, pero la red <i>siempre</i> se entrena en el simulador real, porque si se entrenara solo contra el predictor, aprendería a explotar sus errores.</p></div>
+
+<h3>La «cabeza» y los logits</h3>
+<p>Una <b>cabeza</b> es la última parte de la red, la que toma la decisión final. Antes está el «cuerpo» (la percepción), que resume la situación en números; la cabeza convierte ese resumen en una respuesta. Nuestras cabezas son:</p>
+<ul>
+<li><b>La cabeza decisora</b> mira cada verde (con pesos compartidos entre todos) y entrega <b>11 puntajes</b>, uno por cada opción de −5 a +5 s. Esos puntajes se llaman <b>logits</b> (puntajes sin normalizar; mayor = más recomendable).</li>
+<li><b>El crítico</b> es otra cabeza que no decide nada: estima <b>qué tan buena es la situación</b> en conjunto. Sirve solo para entrenar.</li>
+</ul>
+<p>El <b>argmax</b> es simplemente «quedarse con la opción de mayor puntaje». En evaluación siempre se usa argmax (la mejor opción). Al entrenar a veces se <i>muestrea</i> (se elige al azar, con más probabilidad para los puntajes altos) para explorar.</p>
+
+<figure>
+<svg viewBox="0 0 700 180" width="100%">
+  <text x="350" y="18" font-size="12.5" text-anchor="middle" fill="#111">Ejemplo inventado de los 11 puntajes de un verde en un pulso</text>
+  <g stroke="#222" stroke-width="1.2" fill="#fff">
+    <rect x="35" y="108" width="40" height="8"/><rect x="95" y="100" width="40" height="16"/><rect x="155" y="92" width="40" height="24"/>
+    <rect x="215" y="76" width="40" height="40"/><rect x="275" y="62" width="40" height="54"/><rect x="335" y="52" width="40" height="64" fill="#fff3c4"/>
+    <rect x="395" y="64" width="40" height="52"/><rect x="455" y="84" width="40" height="32"/><rect x="515" y="98" width="40" height="18"/>
+    <rect x="575" y="106" width="40" height="10"/><rect x="635" y="110" width="40" height="6"/>
+  </g>
+  <line x1="25" y1="116" x2="685" y2="116" stroke="#222" stroke-width="1.5"/>
+  <g font-size="12.5" text-anchor="middle" fill="#111">
+    <text x="55" y="135">−5</text><text x="115" y="135">−4</text><text x="175" y="135">−3</text><text x="235" y="135">−2</text><text x="295" y="135">−1</text><text x="355" y="135" font-weight="700">0</text>
+    <text x="415" y="135">+1</text><text x="475" y="135">+2</text><text x="535" y="135">+3</text><text x="595" y="135">+4</text><text x="655" y="135">+5</text>
+    <text x="355" y="46" font-weight="700">ganador (argmax)</text>
+    <text x="350" y="160">opción: cambio del verde en segundos</text>
+  </g>
+</svg>
+<figcaption><b>Figura 6.</b> Las alturas son logits inventados para ilustrar. Aquí el argmax elige «0 s», o sea, no cambiar este verde.</figcaption>
+</figure>
+
+<div class="box num"><div class="t">En nuestros números</div>
+<p>La red completa tiene unos <b>114 mil parámetros</b> (114.277). De ellos, la <b>cabeza decisora tiene 23.716</b>, un 21 %. El resto es percepción, memoria y crítico.</p></div>
+
+<h2>7. Cómo aprende</h2>
+
+<h3>Imitación y DAgger</h3>
+<p><b>Imitación.</b> Antes de aprender por cuenta propia, la red copia a un maestro: Webster. Para cada situación, el maestro dice qué cambio haría en cada verde y la red se entrena para dar la misma respuesta (como un aprendiz que mira trabajar a un maestro).</p>
+<p><b>DAgger</b> arregla un problema de la imitación simple: si la red solo vio situaciones que genera el maestro, al equivocarse entra en situaciones que nunca vio. En DAgger se alterna: la red maneja un tramo, el maestro dice qué habría hecho en cada punto, y se reentrena con todo lo acumulado. Un número <b>β</b> dice con qué probabilidad maneja el maestro; bajó de 1,0 a 0,75 y a 0,5 en 3 iteraciones.</p>
+<div class="box num"><div class="t">En nuestros números</div>
+<p>La imitación acertó el 94,5–95,6 % de las decisiones (la mayoría son «no cambiar»); donde el maestro sí cambia algo, acertó entre 66 y 73 %. En la validación quedó <b>−4,7 % a −10,0 %</b> mejor que el plan fijo según el escenario, pero entre 7 y 12 % peor que Webster en todos: copia bien, no iguala, porque el maestro ve los flujos exactos y la red solo ve colas.</p></div>
+
+<h3>Estrategias evolutivas (ES)</h3>
+<p><b>Qué es.</b> Un método de aprendizaje por prueba y selección, sin derivadas. Cada <b>generación</b> funciona así:</p>
+<ol>
+<li>Se toma la red actual (el <b>centro</b>).</li>
+<li>Se crean muchos <b>candidatos</b>: copias del centro con sus perillas movidas un poquito al azar. El tamaño de ese movimiento es <b>sigma (σ)</b>; usamos 0,05.</li>
+<li>Cada candidato maneja un episodio completo y recibe una nota (el −TTI B abierto).</li>
+<li>Se <b>ranquean</b>: se ordenan de mejor a peor y se usa el puesto, no la nota, para que un caso de suerte no domine.</li>
+<li>El centro se mueve hacia donde estaban los mejores, un pasito (la tasa de aprendizaje, 0,01, con el optimizador Adam).</li>
+</ol>
+<p>Con <b>muestreo antitético</b> (<b>antithetic</b>) cada perturbación ε se prueba junto con su espejo −ε, lo que da una pista de qué dirección conviene y reduce el ruido. Todos los candidatos de una generación usan las mismas semillas (semillas comunes), para compararlos con justicia.</p>
+
+<figure>
+<svg viewBox="0 0 700 200" width="100%">
+  <defs><marker id="ar2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#222"/></marker></defs>
+  <g transform="translate(20,0)">
+    <circle cx="150" cy="105" r="78" fill="#fff" stroke="#222" stroke-dasharray="5 4"/>
+    <g fill="#fff" stroke="#222" stroke-width="1.4">
+      <circle cx="110" cy="66" r="6"/><circle cx="150" cy="40" r="6"/><circle cx="86" cy="110" r="6"/><circle cx="120" cy="156" r="6"/><circle cx="160" cy="168" r="6"/>
+    </g>
+    <g fill="#222"><circle cx="214" cy="105" r="6"/><circle cx="196" cy="150" r="6"/><circle cx="190" cy="60" r="6"/></g>
+    <rect x="142" y="97" width="16" height="16" fill="#fdeee3" stroke="#222" stroke-width="2"/>
+  </g>
+  <g font-size="12.5" fill="#111">
+    <text x="20" y="22" font-weight="700">Una generación</text>
+    <text x="360" y="45">■ cuadrado = centro (la red actual)</text>
+    <text x="360" y="70">○ círculos = candidatos (centro + ruido σ)</text>
+    <text x="360" y="95">● negros = los mejores de la generación</text>
+    <text x="360" y="130" font-weight="700">El centro se corre hacia los negros</text>
+    <text x="360" y="150">y la próxima generación parte de ahí.</text>
+    <text x="360" y="178" fill="#222">Así se repite 200 veces.</text>
+  </g>
+  <path d="M165 105 L245 105" stroke="#222" stroke-width="3" fill="none" marker-end="url(#ar2)" transform="translate(20,0)"/>
+</svg>
+<figcaption><b>Figura 7.</b> Esquema de una generación de ES. En realidad el «espacio» tiene 23 mil dimensiones, no dos; el dibujo es solo una imagen mental.</figcaption>
+</figure>
+
+<div class="box ana"><div class="t">Analogía</div>
+<p>Una cocinera que prueba una receta: hace 24 versiones apenas distintas (un poco más de sal, menos ajo), las prueban los comensales, y la receta base se corre hacia las versiones mejor puntuadas. Nadie le explica <i>por qué</i> una versión gusta más; solo se mueve hacia lo que funcionó.</p></div>
+
+<h3>El atasco en «no hacer nada» (e2-b y e2-c) y cómo se arregló</h3>
+<p>Los primeros intentos (<b>e2-b</b> y <b>e2-c</b>) arrancaban desde una red que elegía «0 s» en todos los verdes, o sea, el plan fijo. Quedaron <b>pegados ahí</b>: desde una política que no hace nada, casi toda perturbación al azar <i>empeora</i> las cosas, y ES no encuentra una dirección de mejora. En e2-b un bono fijo a «0 s» dominaba el argmax; en e2-c, con σ chico, hasta el 100 % de los candidatos daban el mismo resultado que el centro.</p>
+<p>La salida fue <b>partir de la red entrenada por imitación</b> (copia de Webster, con DAgger) y recién entonces aplicar ES (<b>e2-d</b>, con σ = 0,05). Ya no empieza en «nunca cambiar»: en la generación 0 solo el 85,9 % de las decisiones era «0 s», y ningún candidato empataba con el centro.</p>
+
+<h3>Entrenar solo la cabeza (e2-head)</h3>
+<p>Con ES, mientras más perillas se mueven, más difícil es encontrar la dirección correcta con pocos candidatos. Se <b>congeló</b> (dejó fijo) todo excepto la cabeza decisora: 23.716 de 114.277 parámetros. Menos dimensiones, mejor señal por candidato.</p>
+<div class="box num"><div class="t">En nuestros números</div>
+<p>Validación con 10 semillas nuevas, escenario c = 0, % de TTI B frente al plan fijo: <b>e2-d −8,4 %</b> (todos los parámetros) contra <b>e2-head-long −11,7 %</b> (solo la cabeza, 200 generaciones, población 24). En c = 1: −10,0 % contra −14,8 %.</p></div>
+
+<h3>Mérito global vs mérito local; qué es E3</h3>
+<p>La ES le da a la red <b>un solo número por episodio</b> (la nota global) para ajustar 23.716 perillas. Es muy poca información: no sabe cuál de los 104 verdes ayudó o estorbó. En E2 la mejora se estancó después de unas 130 generaciones.</p>
+<p><b>E3</b> reparte el crédito. Para cada verde se mide su <b>mérito local</b>: cuánto cambió la demora en las calles vecinas (el «anillo 1»: las que entran y salen de ese cruce) al hacer una alternativa en vez de la elegida, y comparando en <b>una copia del simulador</b> con el mismo azar (semillas comunes). La copia corre 2 pulsos (el horizonte) con <b>K = 4</b> pares de semillas, en cruces lejanos entre sí para que no se estorben.</p>
+<div class="box ana"><div class="t">Analogía</div>
+<p>Un equipo de fútbol ganó 2 a 1. ¿Quién tuvo mérito? El marcador no lo dice. Pero si repites la jugada una y otra vez en una simulación, sin el delantero, y ves que el gol no sale, ya sabes algo. En vez de mirar el marcador final, miras lo que pasó <i>cerca</i> de cada jugador.</p></div>
+<div class="box num"><div class="t">En nuestros números</div>
+<p>La señal de un cambio de ±5 s en la demora de <b>toda la red</b> es 0,2 veces el ruido (señal/ruido ≈ 0,2): invisible. En el anillo 1, a 2 pulsos y con K = 4, es de 1,6 a 2: ya se ve. Por eso el mérito es local.</p></div>
+<p>E3 es un esquema <b>actor-crítico</b>: el <b>actor</b> es la cabeza decisora, que actúa; el <b>crítico</b> es una cabeza pequeña que aprende a predecir el mérito local para repartirlo también a los verdes que no se midieron (~85–90 %), pero solo cuando acierta lo suficiente (correlación ≥ 0,3). Cada actualización se frena con un «ancla» (KL) que impide alejarse demasiado de la política suave de e2-head-long.</p>
+
+<h2>8. Cómo leer nuestras tablas y gráficos</h2>
+
+<table>
+<tr><th style="width:24%">Lo que dice</th><th>Cómo se lee</th></tr>
+<tr><td><b>−15,5 % vs fijo</b></td><td>Menos TTI B abierto que el plan fijo, calculado semilla por semilla y promediado. <b>Negativo = mejor</b>, porque menos tiempo de viaje es mejor.</td></tr>
+<tr><td><b>± se</b></td><td>El error estándar del promedio. Si el valor es menor que ~2 veces su se, es un empate.</td></tr>
+<tr><td><b>wins 3/5</b></td><td>En 3 de las 5 semillas ganó. (En las tablas largas «gana 10/10».)</td></tr>
+<tr><td><b>Desborde, backlog</b></td><td>Cuánta cola desbordó y cuánta gente quedó esperando afuera. Menos es mejor, con las reservas de la sección 3.</td></tr>
+<tr><td><b>|Δverde| s/pulso</b></td><td>Cuánto, en promedio, se mueve cada verde por pulso. Más bajo = más suave.</td></tr>
+</table>
+
+<h3>Ejemplo resuelto: una fila de la tabla de validación</h3>
+<p>Fila «c = 0 · e2-head-long»: TTI B abierto <b>9,93</b>; vs fijo <b>−11,7 ± 1,3 (10/10)</b>; vs Webster <b>+1,2 ± 1,8 (4/10)</b>; |Δverde| 1,02 s/pulso.</p>
+<ol>
+<li><b>vs fijo:</b> 9,93 contra 11,25 del plan fijo es 11,7 % menos. El se es 1,3 y 11,7 es 9 veces eso: real. Además ganó en las 10 semillas. <b>Conclusión: mejora clara al plan fijo.</b></li>
+<li><b>vs Webster:</b> +1,2 % significa que la red fue 1,2 % <i>peor</i> en promedio; el se es 1,8, así que la diferencia (1,2) es menor que un se. Ganó en 4 de 10, casi lo esperable al azar. <b>Conclusión: empate técnico.</b></li>
+<li><b>|Δverde| 1,02:</b> movió cada verde ~1 s por pulso, la mitad que e2-d (2,04). Es suave, como pedíamos.</li>
+</ol>
+<p>Contraste: en c = 0,5 la fila de la red dice <b>+4,4 ± 1,6 (2/10)</b>. Ahí la diferencia es unas 2,75 veces su se y ganó solo 2 días: queda <b>por detrás</b> de Webster.</p>
+
+<h3>La curva por generación</h3>
+<p>En el entrenamiento se mira la nota del centro en cada generación. La curva <b>oscila mucho</b> porque cada generación usa otro mundo y otra semilla, y además el currículo va endureciendo el mundo. En e2-head-long la nota del centro, dentro de una sola generación, varió entre −14,3 y −6,2. Por eso <b>no se mira un punto</b>: se mira la tendencia y los <b>promedios por tramos</b>. En bloques de 40 generaciones, el TTI B abierto del centro fue: 10,22 / 10,08 / 10,17 / 10,33 / 9,70 (el último tramo es el mejor, a pesar de un mundo más difícil).</p>
+
+<h3>El gráfico de validación</h3>
+<p>Cada grupo de barras es un escenario; cada barra, un control. La altura es el <b>% de mejora frente al plan fijo</b> (más abajo = mejor) y la línea negra vertical es el <b>error estándar</b>. Las barras llevan <b>tramas distintas</b> y una etiqueta para reconocerlas en blanco y negro.</p>
+<p><b>Regla para leerlo:</b> si dos barras tienen su línea de error que se <b>tocan o se solapan</b>, no hay diferencia demostrada: es un <b>empate</b>. Solo cuando las líneas quedan claramente separadas, hay un ganador.</p>
+
+<figure><svg viewBox="0 0 700 330" width="100%"><defs><pattern id="p0" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/></pattern><pattern id="p1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#222" stroke-width="2"/></pattern><pattern id="p2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#222" stroke-width="2"/></pattern><pattern id="p3" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#fff"/><circle cx="2.5" cy="2.5" r="1.2" fill="#222"/></pattern><pattern id="p4" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="3" x2="6" y2="3" stroke="#222" stroke-width="2"/></pattern><pattern id="p5" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#444"/></pattern></defs><line x1="70" x2="690" y1="40" y2="40" stroke="#bbb" stroke-width="1"/><text x="64" y="44" font-size="12" text-anchor="end" fill="#111">0</text><line x1="70" x2="690" y1="88" y2="88" stroke="#bbb" stroke-width="1"/><text x="64" y="92" font-size="12" text-anchor="end" fill="#111">−4</text><line x1="70" x2="690" y1="136" y2="136" stroke="#bbb" stroke-width="1"/><text x="64" y="140" font-size="12" text-anchor="end" fill="#111">−8</text><line x1="70" x2="690" y1="184" y2="184" stroke="#bbb" stroke-width="1"/><text x="64" y="188" font-size="12" text-anchor="end" fill="#111">−12</text><line x1="70" x2="690" y1="232" y2="232" stroke="#bbb" stroke-width="1"/><text x="64" y="236" font-size="12" text-anchor="end" fill="#111">−16</text><text x="14" y="150" font-size="12" fill="#111" transform="rotate(-90 14 150)" text-anchor="middle">% frente al plan fijo (menor = mejor)</text><rect x="78" y="40" width="15" height="151.8" fill="url(#p0)" stroke="#222" stroke-width="1"/><path d="M85.5 206.7 V176.9 M81.5 206.7 H89.5 M81.5 176.9 H89.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="95" y="40" width="15" height="80.9" fill="url(#p1)" stroke="#222" stroke-width="1"/><path d="M102.5 135.9 V105.9 M98.5 135.9 H106.5 M98.5 105.9 H106.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="112" y="40" width="15" height="163.3" fill="url(#p2)" stroke="#222" stroke-width="1"/><path d="M119.5 223.1 V183.5 M115.5 223.1 H123.5 M115.5 183.5 H123.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="129" y="40" width="15" height="81.5" fill="url(#p3)" stroke="#222" stroke-width="1"/><path d="M136.5 131.5 V111.4 M132.5 131.5 H140.5 M132.5 111.4 H140.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="146" y="40" width="15" height="101.3" fill="url(#p4)" stroke="#222" stroke-width="1"/><path d="M153.5 152.9 V129.6 M149.5 152.9 H157.5 M149.5 129.6 H157.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="163" y="40" width="15" height="140.3" fill="url(#p5)" stroke="#222" stroke-width="1"/><path d="M170.5 196.3 V164.4 M166.5 196.3 H174.5 M166.5 164.4 H174.5" stroke="#000" stroke-width="1.6" fill="none"/><text x="129" y="258" font-size="12.5" text-anchor="middle" fill="#111">c = 0</text><rect x="202" y="40" width="15" height="190.1" fill="url(#p0)" stroke="#222" stroke-width="1"/><path d="M209.5 236.5 V223.6 M205.5 236.5 H213.5 M205.5 223.6 H213.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="219" y="40" width="15" height="130.9" fill="url(#p1)" stroke="#222" stroke-width="1"/><path d="M226.5 180.2 V161.5 M222.5 180.2 H230.5 M222.5 161.5 H230.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="236" y="40" width="15" height="163.8" fill="url(#p2)" stroke="#222" stroke-width="1"/><path d="M243.5 222.4 V185.2 M239.5 222.4 H247.5 M239.5 185.2 H247.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="253" y="40" width="15" height="120.2" fill="url(#p3)" stroke="#222" stroke-width="1"/><path d="M260.5 173.1 V147.2 M256.5 173.1 H264.5 M256.5 147.2 H264.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="270" y="40" width="15" height="124.0" fill="url(#p4)" stroke="#222" stroke-width="1"/><path d="M277.5 177.9 V150.2 M273.5 177.9 H281.5 M273.5 150.2 H281.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="287" y="40" width="15" height="146.2" fill="url(#p5)" stroke="#222" stroke-width="1"/><path d="M294.5 201.1 V171.3 M290.5 201.1 H298.5 M290.5 171.3 H298.5" stroke="#000" stroke-width="1.6" fill="none"/><text x="253" y="258" font-size="12.5" text-anchor="middle" fill="#111">c = 0,5</text><rect x="326" y="40" width="15" height="177.3" fill="url(#p0)" stroke="#222" stroke-width="1"/><path d="M333.5 231.2 V203.4 M329.5 231.2 H337.5 M329.5 203.4 H337.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="343" y="40" width="15" height="83.5" fill="url(#p1)" stroke="#222" stroke-width="1"/><path d="M350.5 147.3 V99.7 M346.5 147.3 H354.5 M346.5 99.7 H354.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="360" y="40" width="15" height="148.5" fill="url(#p2)" stroke="#222" stroke-width="1"/><path d="M367.5 207.5 V169.5 M363.5 207.5 H371.5 M363.5 169.5 H371.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="377" y="40" width="15" height="56.5" fill="url(#p3)" stroke="#222" stroke-width="1"/><path d="M384.5 117.2 V75.9 M380.5 117.2 H388.5 M380.5 75.9 H388.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="394" y="40" width="15" height="119.9" fill="url(#p4)" stroke="#222" stroke-width="1"/><path d="M401.5 183.9 V135.9 M397.5 183.9 H405.5 M397.5 135.9 H405.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="411" y="40" width="15" height="177.2" fill="url(#p5)" stroke="#222" stroke-width="1"/><path d="M418.5 231.5 V202.8 M414.5 231.5 H422.5 M414.5 202.8 H422.5" stroke="#000" stroke-width="1.6" fill="none"/><text x="377" y="258" font-size="12.5" text-anchor="middle" fill="#111">c = 1</text><rect x="450" y="40" width="15" height="164.5" fill="url(#p0)" stroke="#222" stroke-width="1"/><path d="M457.5 214.7 V194.2 M453.5 214.7 H461.5 M453.5 194.2 H461.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="467" y="40" width="15" height="161.8" fill="url(#p1)" stroke="#222" stroke-width="1"/><path d="M474.5 229.2 V174.4 M470.5 229.2 H478.5 M470.5 174.4 H478.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="484" y="40" width="15" height="145.4" fill="url(#p2)" stroke="#222" stroke-width="1"/><path d="M491.5 204.4 V166.3 M487.5 204.4 H495.5 M487.5 166.3 H495.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="501" y="40" width="15" height="83.6" fill="url(#p3)" stroke="#222" stroke-width="1"/><path d="M508.5 141.3 V105.8 M504.5 141.3 H512.5 M504.5 105.8 H512.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="518" y="40" width="15" height="90.7" fill="url(#p4)" stroke="#222" stroke-width="1"/><path d="M525.5 143.6 V117.8 M521.5 143.6 H529.5 M521.5 117.8 H529.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="535" y="40" width="15" height="182.8" fill="url(#p5)" stroke="#222" stroke-width="1"/><path d="M542.5 241.5 V204.0 M538.5 241.5 H546.5 M538.5 204.0 H546.5" stroke="#000" stroke-width="1.6" fill="none"/><text x="501" y="258" font-size="12.5" text-anchor="middle" fill="#111">demanda ×0,8</text><rect x="574" y="40" width="15" height="170.3" fill="url(#p0)" stroke="#222" stroke-width="1"/><path d="M581.5 219.6 V201.0 M577.5 219.6 H585.5 M577.5 201.0 H585.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="591" y="40" width="15" height="115.1" fill="url(#p1)" stroke="#222" stroke-width="1"/><path d="M598.5 170.9 V139.2 M594.5 170.9 H602.5 M594.5 139.2 H602.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="608" y="40" width="15" height="157.0" fill="url(#p2)" stroke="#222" stroke-width="1"/><path d="M615.5 212.4 V181.7 M611.5 212.4 H619.5 M611.5 181.7 H619.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="625" y="40" width="15" height="97.9" fill="url(#p3)" stroke="#222" stroke-width="1"/><path d="M632.5 153.6 V122.2 M628.5 153.6 H636.5 M628.5 122.2 H636.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="642" y="40" width="15" height="123.5" fill="url(#p4)" stroke="#222" stroke-width="1"/><path d="M649.5 178.3 V148.8 M645.5 178.3 H653.5 M645.5 148.8 H653.5" stroke="#000" stroke-width="1.6" fill="none"/><rect x="659" y="40" width="15" height="170.9" fill="url(#p5)" stroke="#222" stroke-width="1"/><path d="M666.5 227.2 V194.5 M662.5 227.2 H670.5 M662.5 194.5 H670.5" stroke="#000" stroke-width="1.6" fill="none"/><text x="625" y="258" font-size="12.5" text-anchor="middle" fill="#111">demanda ×1,2</text><line x1="70" x2="70" y1="40" y2="250" stroke="#222"/><line x1="70" x2="690" y1="40" y2="40" stroke="#222" stroke-width="1.5"/><rect x="75" y="274" width="16" height="14" fill="url(#p0)" stroke="#222"/><text x="98" y="285" font-size="12.5" fill="#111">Webster</text><rect x="285" y="274" width="16" height="14" fill="url(#p1)" stroke="#222"/><text x="308" y="285" font-size="12.5" fill="#111">CMA-ES</text><rect x="495" y="274" width="16" height="14" fill="url(#p2)" stroke="#222"/><text x="518" y="285" font-size="12.5" fill="#111">Max-pressure</text><rect x="75" y="296" width="16" height="14" fill="url(#p3)" stroke="#222"/><text x="98" y="307" font-size="12.5" fill="#111">Imitación</text><rect x="285" y="296" width="16" height="14" fill="url(#p4)" stroke="#222"/><text x="308" y="307" font-size="12.5" fill="#111">e2-d</text><rect x="495" y="296" width="16" height="14" fill="url(#p5)" stroke="#222"/><text x="518" y="307" font-size="12.5" fill="#111">Red e2-head-long</text><text x="380" y="16" font-size="12.5" text-anchor="middle" fill="#111">10 semillas nuevas (3001–3010): barra = promedio, línea negra = error estándar</text></svg><figcaption><b>Figura 8.</b> Versión en blanco y negro del gráfico <code>validacion-e2-head-long.png</code>, hecha con los datos de <code>results/validation-e2-head-long.json</code>. Cada tipo de barra es un control.</figcaption></figure>
+
+<div class="box num"><div class="t">Lectura del gráfico</div>
+<p>En los cinco escenarios las barras de la red (e2-head-long) y de Webster son casi de la misma altura y sus líneas de error se tocan: empate. Max-pressure también. Las barras de la imitación y de CMA-ES quedan más arriba (peores), y en la mayoría de los escenarios con líneas separadas de las de Webster.</p></div>
+
+<h2>9. Ahorro de cómputo, en simple</h2>
+
+<p>Entrenar significa simular miles de episodios. Cada uno cuesta unos 30–50 s de reloj, y cada generación de ES necesita 24 a 54 episodios. Con 200 generaciones son miles de horas de CPU. Ahorrar es parte del proyecto.</p>
+<ul>
+<li><b>Núcleos y procesos.</b> Un <b>núcleo</b> es una unidad de cálculo del procesador (el equipo tiene 16 hilos). Un <b>proceso</b> es un programa en marcha. Se lanzan varios procesos a la vez, y cada uno corre candidatos distintos. <b>Más procesos que núcleos no acelera</b>: es como poner 14 cocineros en 4 hornos; solo se estorban y gastan más memoria.</li>
+<li><b>CPUQuota y nice.</b> <code>CPUQuota=400%</code> le dice a Linux «este trabajo puede usar hasta 4 núcleos completos»; <code>Nice=19</code> lo pone al último de la fila, para que el computador siga usable. Cuando el equipo está libre se sube la cuota (por ejemplo a 1.400 %): es el mayor ahorro único (unas 3,5 veces) y no es una técnica, sino una decisión de uso.</li>
+<li><b>¿Por qué la GPU ayudaría poco?</b> La GPU (tarjeta gráfica) sirve para multiplicar matrices enormes, justo lo que hace la red. Pero la red es chica y solo cuesta <b>0,45 s de los ~30 s</b> de un episodio. El cuello de botella es la <b>simulación</b>: el simulador Rust (47 %) y la mini física del predictor (39 %), que son lógica con muchas ramificaciones, que a una GPU no le acomodan. Y esta máquina no tiene una GPU adecuada.</li>
+<li><b>Rust y Numba.</b> La mini física estaba en Python/NumPy; pasarla a <b>Numba</b> (compila funciones de Python a instrucciones de máquina) bajó el episodio de 40 a 31–33 s, y reescribirla en <b>Rust</b> lo dejó en unos 29–31 s (−40 % frente a NumPy y −20 % frente a Numba), con resultados <b>idénticos al bit</b>.</li>
+<li><b>Predictor cada 2 pulsos.</b> En lugar de recalcular las consecuencias en cada pulso, se calculan cada dos y se reutilizan en el pulso intermedio. El episodio baja de 38,2 a 23,4 s (−39 %), y por generación el ahorro es de ~30 %. En 10 generaciones, el aprendizaje no mostró diferencia detectable, aunque 10 generaciones no alcanzan para descartar efectos pequeños.</li>
+</ul>
+
+<h2>10. Glosario alfabético</h2>
+
+<div class="gl">
+<p><b>A1–A28 (parámetros de arquitectura).</b> La lista viva en <code>supuestos-modelo.md</code>; todo valor es <i>inicial</i>, no definitivo. A1 pulso 180 s · A2 ±5 s por verde · A3 verde 5–60 s · A4 amarillo y todo rojo fijos · A5 el cambio entra al terminar el ciclo · A6 plan de partida (fijo) · A7 alcance de sensores (se define al final) · A8 lo que ve la red (filas en metros) · A9 episodio 15 + 60 min · A10 objetivo TTI B · A11 demanda ×0,8–1,2 · A12 reparto origen-destino · A13 población de conductores · A14 detenciones en la orilla · A15 validación de Rust · A16 currículo · A17 condiciones de sensores (al final) · A18 funcionar en cualquier ciudad · A19 matriz de virajes · A20 uso del escenario paralelo · A21 sesgo de la opción «0 s» · A22 arranque por imitación · A23 predictor cada k pulsos · A24 mérito local (anillo 1, 2 pulsos, K = 4) · A25 presupuesto de ramales de E3 · A26 estimador de ventaja de E3 · A27 actualización de E3 · A28 crítico de mérito local.</p>
+<p><b>Acción.</b> El cambio (−5 a +5 s) que se aplica a un verde en un pulso.</p>
+<p><b>Actor-crítico.</b> Esquema en que una parte actúa (actor) y otra evalúa qué tan bien le fue (crítico).</p>
+<p><b>Antithetic (antitético).</b> Probar cada perturbación y su espejo opuesto para reducir ruido.</p>
+<p><b>Argmax.</b> Elegir la opción de mayor puntaje.</p>
+<p><b>Backlog virtual.</b> Solicitudes de viaje esperando en la cola virtual fuera de la red.</p>
+<p><b>Baseline (vara).</b> Control de referencia contra el que se compara.</p>
+<p><b>Cabeza.</b> Parte final de la red que toma una decisión.</p>
+<p><b>Calentamiento.</b> Primeros 15 min con plan fijo para llenar la ciudad de autos.</p>
+<p><b>CMA-ES.</b> Optimizador que busca el mejor plan fijo probando muchos.</p>
+<p><b>Crítico.</b> Cabeza que estima qué tan buena es la situación (o el mérito); solo se usa para entrenar.</p>
+<p><b>Currículo (c).</b> Perilla de 0 a 1 que ensancha los rangos de aleatorización.</p>
+<p><b>CV.</b> Variación como porcentaje del promedio (1,7 % entre semillas).</p>
+<p><b>DAgger.</b> Imitación en que el alumno maneja y el maestro corrige.</p>
+<p><b>Demanda.</b> Cantidad de viajes pedidos (×0,8, ×1,0, ×1,2).</p>
+<p><b>Desborde.</b> Ver <i>spillback</i>.</p>
+<p><b>Ensemble.</b> Varias copias de un modelo; su desacuerdo mide incertidumbre.</p>
+<p><b>EOD.</b> Encuesta origen-destino: de dónde a dónde viaja la gente.</p>
+<p><b>Episodio.</b> Una corrida: calentamiento + 60 min controlados.</p>
+<p><b>ES.</b> Estrategias evolutivas: aprender probando variaciones y moviéndose hacia las mejores.</p>
+<p><b>Etapa.</b> Cada fase de un cruce (A, B) con su verde.</p>
+<p><b>Generación.</b> Un ciclo completo de ES: crear candidatos, probar, ranquear, mover el centro.</p>
+<p><b>Grafo.</b> Puntos (cruces) unidos por flechas (calles).</p>
+<p><b>GRU.</b> Celda de red neuronal con memoria corta.</p>
+<p><b>Held-out.</b> Semillas nunca usadas para entrenar ni decidir: el examen final.</p>
+<p><b>Imitación.</b> Aprender copiando a un maestro (Webster).</p>
+<p><b>Logit.</b> Puntaje de una opción antes de elegir; mayor = más recomendable.</p>
+<p><b>Matriz de virajes.</b> Porcentaje de autos que hace cada giro en cada pista.</p>
+<p><b>Max-pressure.</b> Control reactivo: verde a quien tiene más presión de cola.</p>
+<p><b>Mérito local.</b> Efecto de una decisión medido en las calles vecinas, no en toda la red.</p>
+<p><b>Micro.</b> Simulador que modela cada auto por separado.</p>
+<p><b>Parámetros.</b> Las perillas (pesos) de la red: 114 mil en total.</p>
+<p><b>Predictor.</b> Mini simulador (física + corrección aprendida) que imagina el próximo pulso.</p>
+<p><b>Pulso.</b> Intervalo de 180 s entre decisiones de la central.</p>
+<p><b>Ranking centrado.</b> Usar el puesto, no la nota, para que un caso de suerte no domine.</p>
+<p><b>Rust.</b> Lenguaje rápido en que está escrito el motor del simulador.</p>
+<p><b>Ruido.</b> Variación entre semillas con el mismo control.</p>
+<p><b>se (error estándar).</b> Incertidumbre de un promedio: desviación ÷ √n.</p>
+<p><b>Semilla.</b> Número inicial del azar; misma semilla = mismo tráfico.</p>
+<p><b>Semillas comunes.</b> Probar todos los controles en las mismas semillas.</p>
+<p><b>Sigma (σ).</b> Tamaño del ruido con que se perturba la red en ES (0,05).</p>
+<p><b>Spearman.</b> Mide si dos rankings coinciden (1 = idénticos).</p>
+<p><b>Spillback.</b> Cola que llega hasta el cruce anterior y lo bloquea.</p>
+<p><b>TTI.</b> Tiempo real ÷ tiempo óptimo. <b>A</b>: promedio por viaje; <b>B</b>: total ÷ total; <b>abierto</b>: cuenta también lo no terminado y lo que no entró.</p>
+<p><b>Webster.</b> Fórmula de 1958 que reparte el verde según el flujo.</p>
+<p><b>Wins.</b> Semillas en que ganó (X/5, X/10).</p>
+</div>
+
+<h2>11. Dónde estamos hoy</h2>
+
+<table>
+<tr><th style="width:9%">Etapa</th><th>Qué es</th><th style="width:36%">Estado</th></tr>
+<tr><td><b>E0</b></td><td>Los rivales: plan fijo, CMA-ES, Webster, max-pressure, con semillas comunes.</td><td><b>Hecho.</b> Webster es el listón.</td></tr>
+<tr><td><b>E1</b></td><td>Predictor supervisado, validado contra escenarios paralelos.</td><td><b>Hecho.</b> Error 6,5–7,0 m contra 8,7–9,3 m de la persistencia.</td></tr>
+<tr><td><b>E2</b></td><td>La decisora aprende con estrategias evolutivas en el simulador real.</td><td><b>Hecho.</b> Mejora al plan fijo; empata con Webster.</td></tr>
+<tr><td><b>E3</b></td><td>Refinar con mérito local y actor-crítico.</td><td><b>En curso:</b> código y pruebas escritos; falta correr y validar.</td></tr>
+<tr><td><b>E4</b></td><td>Otras ciudades: recortes de La Serena y Coquimbo, y prueba en un recorte nunca visto.</td><td><b>Pendiente.</b></td></tr>
+</table>
+
+
+<h3>Resultados clave</h3>
+<ul>
+<li>La red (e2-head-long) <b>mejora al plan fijo entre −11,7 % y −15,2 %</b> en los 5 escenarios, ganando en 10 de 10 semillas en todos.</li>
+<li>Frente a <b>Webster</b>, empata dentro del error en 4 escenarios (+1,2, +0,1, −1,7 y 0,0 %) y queda detrás en c = 0,5 (+4,4 %). <b>No lo supera:</b> lo alcanza.</li>
+<li>Supera siempre a CMA-ES (salvo empate a ×0,8) y a e2-d y la imitación en todos los escenarios, con un movimiento más suave (1 s por pulso contra 2 s).</li>
+<li>Lecciones: una nota mal medida engaña a los optimizadores (la trampa de la demanda descartada); 5 semillas no alcanzan para afirmar una ventaja de 2 %; y la ES sola se estanca porque recibe un solo número por episodio.</li>
+</ul>
+
+<h3>Qué sigue</h3>
+<p>Primero <b>E3</b>: ver si el mérito local rompe el techo de Webster. Se queda con E3 solo si supera a e2-head-long en 10 semillas nuevas. Después <b>E4</b>: probar que la misma red funciona en otras zonas y ciudades. Todo parámetro de la lista viva es un valor inicial, no definitivo.</p>
+
+</body>
+</html>
