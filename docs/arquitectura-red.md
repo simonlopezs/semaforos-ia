@@ -507,3 +507,11 @@ systemd-run --user --unit=semaforos-es --property=Nice=19 --property=OOMScoreAdj
 Ver el avance: `journalctl --user -u semaforos-es -f` (una línea por actualización: pares, mérito, fiabilidad,
 r con la predictora y del crítico, KL, entropía, TTI B del episodio muestreado), `tail -n 1 runs/e3-a/log.jsonl`,
 `tail -n 1 runs/e3-a/eval.jsonl | python -m json.tool`. Reanudar: el mismo comando con `--resume`.
+
+Caída del 11-12-2026 (11:24, actualización 1): no murió un proceso, sino que el principal no pudo recibir un
+resultado (`received 0 items of ancdata`). Los tensores que devuelve un proceso del pool viajan como un descriptor
+de archivo cada uno (~70 por episodio, ~1.000 por actualización, más los del lote anterior todavía vivo), y la unidad
+tiene un límite blando de 1024 archivos abiertos. Arreglo: los episodios vuelven como bytes (`pack_episode`), el lote
+se libera antes del siguiente y, si un proceso muere, el pool se rehace y cada trabajo se reintenta una vez
+(`runs/e3-a/failed_jobs.jsonl`). Reanudado con `--resume` desde la actualización 1.
+

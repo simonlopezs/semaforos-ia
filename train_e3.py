@@ -32,12 +32,13 @@ import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from src.ai.e3 import E3Learner, collect_episode
+from src.ai.e3 import E3Learner, collect_episode_packed, unpack_episode
 from src.ai.env import Setup
 from src.ai.es import _init_worker
 from src.ai.params import AIParams
@@ -128,9 +129,44 @@ def main() -> None:
     log("e3:", json.dumps(e3.__dict__, default=str))
     torch.set_num_threads(2)
 
-    pool = ProcessPoolExecutor(max_workers=e3.processes, mp_context=mp.get_context("spawn"),
-                               initializer=_init_worker, initargs=(1,))
-    ev = Evaluator(out, params, setup, e3.processes, _PoolHolder(pool))
+    def new_pool():
+        return ProcessPoolExecutor(max_workers=e3.processes, mp_context=mp.get_context("spawn"),
+                                   initializer=_init_worker, initargs=(1,))
+
+    holder = _PoolHolder(new_pool())
+    ev = Evaluator(out, params, setup, e3.processes, holder)
+
+    def collect(jobs: list[dict], u: int) -> list[dict]:
+        """Episodes of one update. A worker that dies (a Rust panic aborts the process
+        without a Python traceback) breaks the pool: rebuild it and retry each job that
+        did not finish, once; a job that dies twice is dropped and logged."""
+        done: dict[int, dict] = {}
+        tries = {i: 0 for i in range(len(jobs))}
+        while True:
+            todo = [i for i in range(len(jobs)) if i not in done and tries[i] < 2]
+            if not todo:
+                break
+            futs = {i: holder._pool.submit(collect_episode_packed, jobs[i]) for i in todo}
+            broken = False
+            for i, f in futs.items():
+                try:
+                    done[i] = unpack_episode(f.result())
+                except BrokenProcessPool:
+                    broken = True
+                    tries[i] += 1
+                    j = jobs[i]
+                    log(f"upd {u} job {i} lost (worker died): seed {j['seed']} c {j['c']:.3f} "
+                        f"rng_seed {j['rng_seed']} policy_seed {j['policy_seed']} try {tries[i]}")
+                    with open(out / "failed_jobs.jsonl", "a") as fh:
+                        fh.write(json.dumps({"update": u, "job": i, "try": tries[i],
+                                             **{k: j[k] for k in ("seed", "c", "rng_seed", "policy_seed")}}) + "\n")
+            if broken:
+                holder._pool.shutdown(wait=False, cancel_futures=True)
+                holder._pool = new_pool()
+        lost = len(jobs) - len(done)
+        if lost:
+            log(f"upd {u}: {lost} job(s) dropped after 2 tries")
+        return [done[i] for i in sorted(done)]
     if a.eval_every and update0 == 0 and not a.no_initial_eval:
         rec = ev.evaluate(learner.theta(), 0)
         log("EVAL update 0 (start):", summary_line(rec))
@@ -152,7 +188,9 @@ def main() -> None:
                      "rng_seed": int(rng.integers(0, 2**31 - 1)),
                      "policy_seed": int(rng.integers(0, 2**31 - 1))}
                     for _ in range(e3.episodes_per_update)]
-            eps = list(pool.map(collect_episode, jobs))
+            eps = collect(jobs, u)
+            if not eps:
+                raise RuntimeError(f"update {u}: every episode failed")
             t_col = time.time() - t0
             info = learner.update(eps)
             rec = {"update": u, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -165,6 +203,7 @@ def main() -> None:
                    **{k: v for k, v in info.items()}}
             with open(out / "log.jsonl", "a") as f:
                 f.write(json.dumps(rec, default=float) + "\n")
+            del eps                       # free the batch before the next collection
             save(u + 1)
             log(f"upd {u:4d} pairs {info.get('n_pairs', 0):4d} merit rms {info.get('merit_rms', float('nan')):.0f} "
                 f"split-half r {info.get('split_half_r', float('nan')):+.2f} r(pred) "
@@ -176,7 +215,7 @@ def main() -> None:
                 r = ev.evaluate(learner.theta(), u + 1)
                 log(f"EVAL update {u + 1}:", summary_line(r))
     finally:
-        pool.shutdown()
+        holder._pool.shutdown()
     log("done")
 
 

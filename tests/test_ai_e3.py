@@ -160,3 +160,27 @@ def test_collect_episode_with_branches_on_aguirre():
     d1 = E3.run_branch(w.sim, w.greens, 7, 180.0, p.env)
     d2 = E3.run_branch(w.sim, w.greens, 7, 180.0, p.env)
     assert np.array_equal(d1, d2) and d1.sum() > 0
+
+
+# --- worker results cross the process pool without file descriptors ---------------
+
+def _many_tensors(n: int) -> bytes:
+    return E3.pack_episode({"states": [{"x": torch.full((3,), float(i))} for i in range(n)]})
+
+
+def test_packed_episodes_do_not_exhaust_file_descriptors():
+    """Regression (e3-a, 11-12-2026): tensors returned by pool workers travel as one
+    fd each; ~1.000 per update broke the pool at the 1024 soft limit. Packed records
+    are bytes: 8 results × 300 tensors under a 256-fd limit must arrive intact."""
+    import multiprocessing as mp
+    import resource
+    from concurrent.futures import ProcessPoolExecutor
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (256, hard))
+    try:
+        with ProcessPoolExecutor(2, mp_context=mp.get_context("spawn")) as pool:
+            res = [E3.unpack_episode(b) for b in pool.map(_many_tensors, [300] * 8)]
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+    assert len(res) == 8 and all(len(r["states"]) == 300 for r in res)
+    assert float(res[0]["states"][299]["x"][0]) == 299.0

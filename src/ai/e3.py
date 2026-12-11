@@ -22,6 +22,7 @@ advantage of the non-branched greens once its out-of-sample r passes a gate.
 from __future__ import annotations
 
 import copy
+import pickle
 import time
 from dataclasses import dataclass
 
@@ -284,6 +285,24 @@ def collect_episode(job: dict) -> dict:
             "states": states, "branch_s": round(t_branch, 1), "branch_sims": sims,
             "wall_s": round(time.time() - t0, 1),
             "multi_stage": [n >= 2 for n in b.n_stages], "green_ctrl": list(map(int, b.green_ctrl))}
+
+
+def pack_episode(rec: dict) -> bytes:
+    """Plain pickle of an episode record (tensors in-band). Returning tensors from a
+    worker of a process pool goes through torch's multiprocessing reducer, which
+    passes each tensor storage as a file descriptor: ~70 per episode, ~1.000 per
+    update, past the soft limit of 1024 open files -> «received 0 items of ancdata»
+    and BrokenProcessPool (run e3-a, 11-12-2026). Bytes carry no descriptors."""
+    return pickle.dumps(rec, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+def unpack_episode(blob: bytes) -> dict:
+    return pickle.loads(blob)
+
+
+def collect_episode_packed(job: dict) -> bytes:
+    """`collect_episode` for process pools: the record as bytes (see pack_episode)."""
+    return pack_episode(collect_episode(job))
 
 
 # ---------------------------------------------------------------------------
