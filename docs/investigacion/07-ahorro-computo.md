@@ -77,3 +77,44 @@ paso a paso sobre la unión de 17 666 dirs, tardaba 0,58 s por pulso por fallos 
 `[pasos, movimientos]`). Para bajarlo más haría falta cambiar el modelo (idea 2: saltar la opción central, ~-9 % de la
 unión) o `SEMAFOROS_MINIPHYS_THREADS`>1, que con 14 procesos sobre 4 núcleos de cupo no suma.
 
+
+## 5. Predictor cada k pulsos (`predictor.every_pulses`, 10-dic-2026)
+
+**Opción** (A23 en `docs/supuestos-modelo.md`): con `--set predictor.every_pulses=2` el
+escenario paralelo corre en los pulsos pares del episodio y, en los intermedios, la decisora
+**reutiliza las últimas consecuencias calculadas** (no ceros: serían una entrada que la red
+nunca vio al entrenar). Por defecto vale 1 y es idéntico al comportamiento anterior (hay un
+test de igualdad bit a bit de fitness e histograma de opciones).
+
+**Costo por episodio** (numba, 1 proceso, mismo mundo y pesos de imitación, 2 repeticiones):
+
+| k | episodio | predictor |
+|---|---|---|
+| 1 | 38,2 s | 23,7 s |
+| 2 | 23,4 s | 10,4 s |
+
+Son −39 % por episodio. Por generación y por CPU (54 candidatos; e2-d con 3 procesos y cuota
+300 %, ~800 s/gen típicos ≈ 2400 s·núcleo; e2-d-k2 con 1 proceso y cuota 100 %, ~1600 s/gen
+en máquina cargada y ~1200 s en las mejores) el ahorro es de ~30 %.
+
+**Aprendizaje** (misma inicialización por imitación, mismos σ, población, semillas y currículo;
+e2-d-k2 = k=2, 10 generaciones; ambos con ruido grande entre generaciones, σ ≈ 0,6 de fitness):
+
+| | e2-d (k=1) | e2-d-k2 (k=2) |
+|---|---|---|
+| fitness del centro, gen 0 | −11,07 | −10,37 |
+| fitness del centro, media gen 0–9 | −10,31 | −10,47 |
+| mejor centro (gen) | −9,51 (5) | −9,49 (6) |
+| EVAL TTI B abierto c0 (menor es mejor), gen 0 / 5 / 10 | 10,854 / — / 10,505 | 10,848 / 11,055 / 10,758 |
+| referencias c0: fijo / Webster / CMA | 12,098 / 10,396 / 10,764 | igual |
+
+Lectura: ninguna de las dos corridas supera a Webster en 10 generaciones, y las dos mejoran
+al plan fijo (−10 %). La diferencia entre k=1 y k=2 (0,17 en la media del centro; 0,25 en la
+evaluación del gen 10, con se ≈ 2,6 por evaluación) está dentro del ruido: no se ve que
+refrescar el predictor cada 2 pulsos empeore el aprendizaje, pero 10 generaciones no alcanzan
+para distinguir efectos pequeños. (e2-d no tiene evaluación en el gen 5 porque corre con
+`--eval-every 10`.)
+
+**Veredicto:** adoptar k=2 en corridas exploratorias (−30 % de cómputo por generación, sin
+pérdida detectable); para la corrida larga conviene confirmar con una comparación más larga
+(≥ 30 generaciones) o comparar la evaluación final k=1 contra k=2 antes de fijarlo.
