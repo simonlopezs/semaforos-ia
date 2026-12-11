@@ -349,3 +349,59 @@ candidato empatado con el centro (0 % contra 9–15 % en e2-c), media −11,49 y
 Lanzado como `semaforos-es-head` (1 proceso, `CPUQuota=100%`, `Nice=19`): 20 generaciones, población 24, sigma 0,05,
 evaluación cada 5, resto igual que e2-d. Comparación con e2-d a igual número de generaciones y a igual tiempo de CPU
 pendiente (la corrida tarda ~6-8 h con 1 proceso); resultado en docs/investigacion/08-ahorro-algoritmico.md.
+
+
+## Resultados E2 (cabeza)
+
+Validación fuera de muestra de la política final de `runs/e2-head-long` (200 generaciones, ES solo sobre la cabeza
+decisora). `validate_policy.py` (resultado en `results/validation-e2-head-long.json`, gráfico `validacion-e2-head-long.png`
+en la raíz del repo): 10 semillas nuevas comunes (3001–3010, distintas de las de evaluación 2001–2005 y de las de
+entrenamiento), mismo calentamiento y episodio que el entrenamiento, argmax. Escenarios: curriculum c = 0, 0,5 y 1, y
+demanda ×0,8 / ×1,2 con c = 0 (el ×1,0 es idéntico a c = 0). Los planes de Webster y CMA-ES son los de siempre (no se
+recalculan para cada demanda). Porcentajes sobre el TTI B abierto por semilla, media ± error estándar y victorias sobre 10
+(menos de 0 % es mejor); desborde en s de red; |Δverde| en s por pulso y verde (max-pressure no cambia duraciones).
+
+| Escenario | Control | TTI B abierto | vs fijo % (±se, gana/10) | vs Webster % (±se, gana/10) | TTI A | Desborde s | \|Δverde\| s/pulso | Backlog virtual |
+|---|---|---|---|---|---|---|---|---|
+| c=0 | Plan fijo | 11,25 | — | — | 12,20 | 45318 | 0,00 | 3028 |
+| c=0 | Webster | 9,83 | -12,7 ± 1,2 (10/10) | — | 11,71 | 55194 | 0,00 | 2418 |
+| c=0 | CMA-ES | 10,49 | -6,7 ± 1,3 (9/10) | +6,8 ± 1,1 (0/10) | 13,51 | 51072 | 0,00 | 2631 |
+| c=0 | Max-pressure | 9,70 | -13,6 ± 1,6 (10/10) | -0,9 ± 2,6 (5/10) | 11,60 | 62645 | n/a | 2348 |
+| c=0 | Imitación | 10,49 | -6,8 ± 0,8 (10/10) | +6,8 ± 1,2 (0/10) | 12,81 | 53564 | 0,61 | 2676 |
+| c=0 | e2-d | 10,30 | -8,4 ± 1,0 (10/10) | +5,0 ± 1,5 (1/10) | 12,63 | 57271 | 2,04 | 2479 |
+| c=0 | e2-head-long | 9,93 | -11,7 ± 1,3 (10/10) | +1,2 ± 1,8 (4/10) | 12,04 | 53136 | 1,02 | 2305 |
+| c=0,5 | Plan fijo | 11,19 | — | — | 12,06 | 44476 | 0,00 | 2960 |
+| c=0,5 | Webster | 9,42 | -15,8 ± 0,5 (10/10) | — | 11,25 | 54017 | 0,00 | 2190 |
+| c=0,5 | CMA-ES | 9,96 | -10,9 ± 0,8 (10/10) | +5,9 ± 1,4 (1/10) | 12,60 | 50682 | 0,00 | 2386 |
+| c=0,5 | Max-pressure | 9,63 | -13,6 ± 1,5 (10/10) | +2,6 ± 1,7 (3/10) | 11,74 | 63322 | n/a | 2242 |
+| c=0,5 | Imitación | 10,04 | -10,0 ± 1,1 (10/10) | +6,9 ± 1,2 (0/10) | 12,35 | 52673 | 0,61 | 2428 |
+| c=0,5 | e2-d | 10,02 | -10,3 ± 1,2 (10/10) | +6,6 ± 1,4 (1/10) | 12,03 | 54624 | 2,04 | 2305 |
+| c=0,5 | e2-head-long | 9,83 | -12,2 ± 1,2 (10/10) | +4,4 ± 1,6 (2/10) | 11,72 | 51221 | 1,00 | 2247 |
+| c=1 | Plan fijo | 10,98 | — | — | 11,65 | 42327 | 0,00 | 2910 |
+| c=1 | Webster | 9,36 | -14,8 ± 1,2 (10/10) | — | 11,05 | 53221 | 0,00 | 2205 |
+| c=1 | CMA-ES | 10,16 | -7,0 ± 2,0 (8/10) | +9,2 ± 1,7 (1/10) | 12,34 | 48698 | 0,00 | 2488 |
+| c=1 | Max-pressure | 9,56 | -12,4 ± 1,6 (10/10) | +2,9 ± 1,9 (3/10) | 11,47 | 63769 | n/a | 2266 |
+| c=1 | Imitación | 10,38 | -4,7 ± 1,7 (7/10) | +11,9 ± 2,1 (0/10) | 12,61 | 53384 | 0,61 | 2567 |
+| c=1 | e2-d | 9,83 | -10,0 ± 2,0 (9/10) | +5,6 ± 1,4 (1/10) | 11,70 | 54505 | 2,03 | 2298 |
+| c=1 | e2-head-long | 9,32 | -14,8 ± 1,2 (10/10) | +0,1 ± 1,8 (5/10) | 11,55 | 51114 | 1,01 | 2004 |
+| demanda ×0,8 | Plan fijo | 8,25 | — | — | 8,38 | 37227 | 0,00 | 1501 |
+| demanda ×0,8 | Webster | 7,11 | -13,7 ± 0,9 (10/10) | — | 8,40 | 48934 | 0,00 | 991 |
+| demanda ×0,8 | CMA-ES | 7,13 | -13,5 ± 2,3 (9/10) | +0,4 ± 3,0 (5/10) | 8,67 | 43281 | 0,00 | 806 |
+| demanda ×0,8 | Max-pressure | 7,24 | -12,1 ± 1,6 (10/10) | +1,9 ± 1,7 (4/10) | 9,01 | 55185 | n/a | 1138 |
+| demanda ×0,8 | Imitación | 7,67 | -7,0 ± 1,5 (9/10) | +7,9 ± 1,6 (0/10) | 9,19 | 48091 | 0,62 | 1138 |
+| demanda ×0,8 | e2-d | 7,62 | -7,6 ± 1,1 (10/10) | +7,2 ± 1,9 (0/10) | 9,05 | 48733 | 2,00 | 1077 |
+| demanda ×0,8 | e2-head-long | 6,98 | -15,2 ± 1,6 (10/10) | -1,7 ± 2,0 (6/10) | 8,56 | 44817 | 1,00 | 830 |
+| demanda ×1,2 | Plan fijo | 15,30 | — | — | 16,23 | 51952 | 0,00 | 5397 |
+| demanda ×1,2 | Webster | 13,12 | -14,2 ± 0,8 (10/10) | — | 15,45 | 60895 | 0,00 | 4422 |
+| demanda ×1,2 | CMA-ES | 13,82 | -9,6 ± 1,3 (10/10) | +5,4 ± 1,2 (0/10) | 16,87 | 56729 | 0,00 | 4720 |
+| demanda ×1,2 | Max-pressure | 13,29 | -13,1 ± 1,3 (10/10) | +1,3 ± 1,3 (3/10) | 15,39 | 68457 | n/a | 4440 |
+| demanda ×1,2 | Imitación | 14,04 | -8,2 ± 1,3 (10/10) | +7,0 ± 0,7 (0/10) | 16,37 | 60921 | 0,61 | 4738 |
+| demanda ×1,2 | e2-d | 13,72 | -10,3 ± 1,2 (10/10) | +4,5 ± 0,9 (0/10) | 16,17 | 61143 | 2,09 | 4600 |
+| demanda ×1,2 | e2-head-long | 13,11 | -14,2 ± 1,4 (10/10) | -0,0 ± 1,5 (5/10) | 15,46 | 58232 | 1,01 | 4226 |
+
+Conclusión: e2-head-long mejora al plan fijo en los 5 escenarios (−11,7 a −15,2 %, 10/10 en todos) y a e2-d y a la
+imitación en todos (e2-d: −8,4 % en c = 0, −10,0 % en c = 1). Frente a Webster empata dentro del error en c = 0 (+1,2 ± 1,8),
+c = 1 (+0,1 ± 1,8), ×0,8 (−1,7 ± 2,0) y ×1,2 (0,0 ± 1,5), y queda por detrás en c = 0,5 (+4,4 ± 1,6); en ningún escenario
+gana de forma clara. Supera siempre al CMA-ES salvo empate en ×0,8 y es parecida a max-pressure (peor en c = 0 y c = 0,5).
+Es más suave que e2-d (1,0 s por pulso frente a 2,0; la imitación, 0,6 s, es la más suave) y deja el menor backlog virtual en c = 1 y ×1,2; el desborde
+(45–58 mil s) queda entre el plan fijo y max-pressure. Webster sigue siendo el techo práctico: la red lo alcanza, no lo supera.
