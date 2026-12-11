@@ -168,6 +168,47 @@ class ESParams:
 
 
 # ---------------------------------------------------------------------------
+# Training: actor-critic with local merit (stage E3, docs/arquitectura-red.md)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class E3Params:
+    # A24: local merit = delay (veh·s) on the ring 1 of the node (dirs in + out), over
+    # `horizon_pulses` pulses with the greens held, alternative branch - chosen branch,
+    # mean over `merit_seeds` common seeds (doc 06, section 6)
+    horizon_pulses: int = _f(2, "A24")
+    merit_seeds: int = _f(4, "A24")
+    region: str = _f("ring1", "A24")          # ring1 | in (incoming dirs only)
+    # A25: branch budget per episode
+    decision_pulses: int = _f(3, "A25")       # pulses with branches per episode
+    groups_per_pulse: int = _f(3, "A25")      # alternative branches per decision pulse
+    group_min_hops: int = _f(5, "A25")        # nodes of one group: ring 2 disjoint and >= this many hops
+    # A26: advantage estimator
+    alt_source: str = _f("uniform", "A26")    # b independent of a: uniform over the options (pi(b)/q(b) weight) | policy (2-sample RLOO)
+    is_clip: float = _f(3.0, "A26")           # cap of the importance weight pi(b)/q(b) of the alternative's term
+    adv_clip: float = _f(3.0, "A26")          # advantages / running RMS of the merit, clipped
+    scale_ema: float = _f(0.9, "A26")
+    # A27: policy update
+    episodes_per_update: int = _f(14, "A27")
+    lr: float = _f(2e-4, "A27")
+    epochs: int = _f(4, "A27")                # passes over each batch
+    ppo_clip: float = _f(0.2, "A27")
+    kl_coef: float = _f(0.1, "A27")           # KL(pi || pi_E2) toward the starting policy
+    entropy_coef: float = _f(0.003, "A27")
+    train_subset: str = _f("head", "A27")     # head | all
+    curriculum: tuple = _f((0.0, 1.0), "A27") # c ~ U(lo, hi) per episode
+    # A28: local-merit critic q(green, option) -> local delay
+    critic_hidden: int = _f(64, "A28")
+    critic_lr: float = _f(1e-3, "A28")
+    critic_epochs: int = _f(20, "A28")
+    critic_weight: float = _f(0.5, "A28")     # weight of the critic advantage on non-branched greens
+    critic_min_r: float = _f(0.3, "A28")      # gate: out-of-sample r of q(b)-q(a) vs the measured merit
+    processes: int = 14
+    updates: int = 300
+    seed: int = 0
+
+
+# ---------------------------------------------------------------------------
 # World randomization per episode (A11–A14, A16)
 # ---------------------------------------------------------------------------
 
@@ -203,6 +244,7 @@ class AIParams:
     predictor: PredictorParams = field(default_factory=PredictorParams)
     es: ESParams = field(default_factory=ESParams)
     world: RandomizationParams = field(default_factory=RandomizationParams)
+    e3: E3Params = field(default_factory=E3Params)
 
     def to_dict(self) -> dict:
         return asdict(self)

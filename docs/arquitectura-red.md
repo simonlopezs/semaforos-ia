@@ -405,3 +405,105 @@ c = 1 (+0,1 ± 1,8), ×0,8 (−1,7 ± 2,0) y ×1,2 (0,0 ± 1,5), y queda por det
 gana de forma clara. Supera siempre al CMA-ES salvo empate en ×0,8 y es parecida a max-pressure (peor en c = 0 y c = 0,5).
 Es más suave que e2-d (1,0 s por pulso frente a 2,0; la imitación, 0,6 s, es la más suave) y deja el menor backlog virtual en c = 1 y ×1,2; el desborde
 (45–58 mil s) queda entre el plan fijo y max-pressure. Webster sigue siendo el techo práctico: la red lo alcanza, no lo supera.
+
+
+## Entrenamiento E3 (mérito local)
+
+Objetivo: romper el techo de Webster que la ES de la cabeza alcanzó y no superó (meseta tras ~130
+generaciones). La ES recibe **un número por episodio** para 23,7 mil parámetros; E3 le da a cada verde
+su propio mérito, medido en el simulador real con escenarios paralelos (doc 06, sección 6: con semilla
+común, anillo 1 y 2 pulsos, K = 4 pares dan s/r ≈ 1,6–2; la demora global no sirve, s/r ≈ 0,2).
+Parámetros nuevos: A24–A28 de la lista viva. Código: `src/ai/e3.py`, `train_e3.py`,
+`tests/test_ai_e3.py`.
+
+**Punto de partida.** `runs/e2-head-long/theta.npy` (misma arquitectura y predictora conectada,
+horizonte 2). Esa misma política queda congelada como **referencia** para la regularización.
+
+**Episodio de entrenamiento (en cada proceso).** Igual que en E2 (mundo sorteado, calentamiento,
+20 pulsos), con dos diferencias:
+
+1. La política **muestrea** su opción en cada verde (no argmax): hace falta para el gradiente y para
+   explorar. La evaluación sigue en argmax, igual que en E2.
+2. En **P = 3 pulsos de decisión** al azar (A25), además de la opción elegida *a* de cada verde se
+   sortea una alternativa *b* **uniforme** entre las 11 opciones, independiente de *a* (A26). Se clona el
+   simulador justo antes de aplicar el cambio y se corren ramales de **h = 2 pulsos con los verdes
+   sostenidos** (sin la red: no se recalcula nada en los ramales), cada uno re-sembrado con una de
+   **K = 4 semillas comunes** (A24):
+   - ramal base: los verdes elegidos en todos los cruces (uno por semilla, compartido por todos los
+     grupos);
+   - **M = 3 grupos** por pulso: en cada uno, varios cruces lejanos entre sí (anillos 2 disjuntos y
+     ≥ 5 saltos, el caso aditivo medido en el doc 06) cambian *un* verde de *a* a *b*. Solo entran
+     verdes donde *a* y *b* dan un verde efectivo distinto (después del recorte 5–60 s) y cruces con
+     ≥ 2 etapas; el resto no necesita ramal (su diferencia es cero).
+
+**Mérito y ventaja.** Para el verde *g* del cruce *n*: Δ_g = media sobre las K semillas de
+[demora acumulada del anillo 1 de *n* (calles que entran y salen, `approach_stats().delay_s`) en
+el ramal con *b*] − [la misma en el ramal base], en veh·s. Δ > 0: *a* fue mejor que *b*.
+Como *b* no depende de *a*, Q(b) es una línea base válida para *a* y viceversa: ventaja +Δ/2 para
+*a* y −Δ/2 para *b*, este último término pesado por π(b)/q(b) = 11 π(b) (tope 3; con b ~ π el peso es 1
+y queda el RLOO de dos muestras, opción `e3.alt_source = "policy"`). Se divide por una escala móvil
+(RMS de Δ, media exponencial) y se recorta a ±3. Por qué uniforme y no de la política: la política de
+E2 está muy concentrada (entropía ≈ 0,3 nats), así que b ~ π cae casi siempre a ±1 s de *a*; en el humo
+eso dio 57 pares por actualización con mérito RMS 333 veh·s, contra 253 pares y 651 veh·s con b
+uniforme (|Δverde| medio ≈ 4 s), con mejor fiabilidad entre mitades de semillas.
+
+**Crítico de mérito local (A28).** No es el valor global de la red (no es viable con s/r 0,2): una
+cabeza pequeña q(verde, opción) → demora local, desde el contexto del verde de la decisora (sin
+gradiente hacia ella), la opción y las consecuencias de la predictora. Se entrena con los pares
+medidos (pérdida sobre q(b) − q(a) contra Δ, así solo aprende diferencias, que es lo que importa).
+Uso: en los pulsos de decisión, los verdes que no se ramificaron (~85–90 %) reciben la ventaja del
+crítico, −(q(a) − Σ π q)/escala, con peso 0,5, **solo cuando su correlación fuera de muestra** (con
+los pares del lote nuevo, antes de entrenarlo con ellos) **es ≥ 0,3**. Así se reparte el mérito sin
+ramificar cada verde y cada pulso; mientras no alcanza ese nivel, solo cuenta lo medido.
+
+**Actualización (A27).** Cabeza de la decisora solamente (la misma máscara que e2-head: 23.716
+parámetros; `--set e3.train_subset="all"` abre el resto, con la memoria tratada como entrada fija
+en cada pulso guardado). Pérdida = gradiente de política con razón recortada (PPO, ε = 0,2, 4 pasadas
+por lote) + 0,1 × KL(π ‖ π_E2) + −0,003 × entropía, sobre los verdes con ≥ 2 etapas. El KL hacia la
+política de E2 mantiene la suavidad (|Δverde| ≈ 1 s por pulso) y evita que el mérito local, que no ve
+aguas abajo de 1 cuadra, desarme lo que la ES aprendió con la demora global. Adam, lr 2·10⁻⁴.
+Lote = 14 episodios (uno por proceso), c ~ U(0, 1).
+
+**Costo por actualización.** Por episodio: 20 pulsos principales (≈ 28 s con la predictora) + ramales
+P × (1 + M) × K = 3 × 4 × 4 = 48 ramales de h = 2 pulsos (96 pulsos simulados). Medido en el humo
+(máquina cargada, carga ≈ 15–24): ≈ 80–105 s de ramales y ≈ 115–170 s por episodio; con un episodio por
+proceso, una actualización tarda lo que un episodio (≈ 2–3 min con 14 núcleos; del orden de 3–4 veces
+más con la cuota diurna de 400 %). Datos por actualización: ≈ 63 pares medidos por episodio (≈ 250 en 4
+episodios, ≈ 880 con 14) de ≈ 250 verdes candidatos por episodio, frente a 54 números por generación de
+la ES.
+
+**Humo (11-12-2026, 3 actualizaciones de 4 episodios, `alt_source = "uniform"`).** Mérito RMS 500–650
+veh·s (media ≈ 0: la mitad de las veces *a* fue mejor); fiabilidad entre las dos mitades de las semillas
+(2 + 2) r = 0,41 / 0,23 / 0,21 (≈ 0,44 con las 4 por Spearman-Brown: señal real pero ruidosa, como
+predecía el doc 06); correlación del mérito medido con la consecuencia que predice la predictora para
+b − a (metros detenidos del cruce) r = +0,14 / +0,20 / +0,27 (con b ~ π salía −0,27 sobre 57 pares de
+±1 s, puro ruido). El crítico todavía no aprende (r fuera de muestra −0,03 → +0,05, bajo el umbral 0,3:
+no se usa). KL a E2 0,003–0,004, entropía 0,29 → 0,46, |Δverde| 1,06–1,10 s por pulso (igual que E2), sin
+valores no finitos.
+
+**Evaluación.** Igual que en E2 (`eval.jsonl` del mismo formato, semillas 2001–2005, c = 0 y c = 1,
+contra fijo, Webster y CMA-ES), cada 5 actualizaciones. Se queda E3 si supera a e2-head-long en la
+validación de 10 semillas nuevas (`validate_policy.py`).
+
+**Riesgos.** (1) El mérito local no ve más allá de 1 cuadra: lo vigila la evaluación con TTI B global y
+lo frena el KL. (2) Interferencia: un verde por cruce por ramal y cruces lejanos en el mismo grupo;
+los demás verdes de la red sí cambian (con su opción elegida), igual en todos los ramales. (3) El
+ramal sostiene los verdes 2 pulsos, la política real los movería: mide el efecto de una decisión
+sobre la política actual, no de una política.
+
+### Run e3-a (11-12-2026)
+
+Lanzado como `semaforos-es` (los temporizadores `semaforos-cpu-noche/dia` le suben la cuota a 1400 % a las
+22:00 y la bajan a 400 % a las 08:00), 14 procesos, 14 episodios por actualización, evaluación cada 5:
+
+```
+systemctl --user reset-failed semaforos-es
+systemd-run --user --unit=semaforos-es --property=Nice=19 --property=OOMScoreAdjust=0 \
+  --property=CPUQuota=400% --property=RuntimeMaxSec=72h --setenv=OMP_NUM_THREADS=1 \
+  --working-directory=/home/simo/Projects/semaforos-ia \
+  .venv/bin/python -u train_e3.py --name e3-a --processes 14 --updates 600 --eval-every 5
+```
+
+Ver el avance: `journalctl --user -u semaforos-es -f` (una línea por actualización: pares, mérito, fiabilidad,
+r con la predictora y del crítico, KL, entropía, TTI B del episodio muestreado), `tail -n 1 runs/e3-a/log.jsonl`,
+`tail -n 1 runs/e3-a/eval.jsonl | python -m json.tool`. Reanudar: el mismo comando con `--resume`.
