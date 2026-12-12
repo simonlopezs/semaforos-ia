@@ -515,3 +515,66 @@ tiene un límite blando de 1024 archivos abiertos. Arreglo: los episodios vuelve
 se libera antes del siguiente y, si un proceso muere, el pool se rehace y cada trabajo se reintenta una vez
 (`runs/e3-a/failed_jobs.jsonl`). Reanudado con `--resume` desde la actualización 1.
 
+
+### Diagnóstico del ruido del mérito (e3-a)
+
+**Resultado de e3-a.** El run se detuvo tras 278 actualizaciones sin mejorar: en el escenario c0 quedó a la par de
+Webster y en c1 entre 3 % y 4 % peor. El síntoma en el log era la fiabilidad por mitades del mérito (`split_half_r`,
+acuerdo entre las dos mitades de las K=4 semillas comunes): promedio 0,26, entre 0,04 y 0,54. Es decir, la señal con la
+que se entrena la política se parece poco a sí misma al repetirla.
+
+**Qué se midió** (`scripts/diag_e3_merit.py`, resultado en `results/diag-e3-merit.json`). 36 estados de decisión (18
+episodios, 9 por escenario c0 y c1, semillas 4001–4009, política `runs/e3-a/theta.npy` muestreada, 2 estados por episodio
+en pulsos al azar), 774 candidatos (≈ 21,5 verdes medidos por estado, 3 grupos, alternativa uniforme como en e3-a). Cada
+candidato se midió con un pool de **32 semillas comunes**, para horizontes de 1, 2 y 3 pulsos (los tres salen de la misma
+simulación, leyendo el retardo acumulado tras cada pulso) y con dos blancos: anillo 1 del nodo (el de e3-a) y anillo 1+2
+(el nodo y sus vecinos). Por submuestreo del pool se estimó, para cada K, la correlación entre los méritos de dos
+conjuntos disjuntos de K semillas (confiabilidad, `r`, sobre todos los candidatos) y la proporción de candidatos cuyo
+signo coincide entre los dos conjuntos.
+
+**Descomposición de la varianza (una sola semilla).** La proporción de la varianza del mérito de una semilla que es
+diferencia real entre candidatos (y no ruido de semilla) es muy baja: **8–9 %** con el anillo 1 en los tres horizontes y
+3–6 % con el anillo 1+2. Dicho de otro modo, el ruido de semilla es 11 veces la señal con una semilla. El horizonte
+no cambia esa proporción: al alargarlo crecen igual el efecto y el ruido.
+
+| Horizonte, blanco | señal / total (K=1) | r, K=2 | r, K=4 | r, K=8 | r, K=16 | signo estable K=4 / 16 |
+|---|---|---|---|---|---|---|
+| 1 pulso, anillo 1 | 0,081 | 0,14 | 0,27 | 0,41 | 0,58 | 0,57 / 0,63 |
+| 1 pulso, anillo 1+2 | 0,032 | 0,07 | 0,11 | 0,20 | 0,36 | 0,53 / 0,55 |
+| **2 pulsos, anillo 1 (e3-a)** | 0,087 | 0,16 | 0,28 | 0,44 | 0,61 | 0,58 / 0,65 |
+| 2 pulsos, anillo 1+2 | 0,048 | 0,09 | 0,16 | 0,29 | 0,45 | 0,53 / 0,57 |
+| 3 pulsos, anillo 1 | 0,079 | 0,15 | 0,26 | 0,41 | 0,58 | 0,58 / 0,66 |
+| 3 pulsos, anillo 1+2 | 0,057 | 0,10 | 0,20 | 0,33 | 0,49 | 0,55 / 0,56 |
+
+(`r` es la correlación medida entre dos conjuntos disjuntos de K semillas; Spearman-Brown desde K=1 da lo mismo con
+±0,02, así que el ruido se comporta como independiente entre semillas.) Con K=4 y 2 pulsos sale r = 0,28, coherente con
+el 0,26 que registró el entrenamiento. Con las semillas actuales, el signo del mérito coincide solo el 58 % de las
+veces entre dos repeticiones: casi una moneda.
+
+**Costo.** Medido: 0,55 s de reloj por pulso simulado en un proceso (2 procesos con 200 % de cuota). Una rama es
+1 simulación de K semillas × H pulsos; un estado tiene 1 base + 3 grupos = 4 ramas.
+
+| Configuración | simulaciones por estado | pulsos simulados por estado | CPU por estado |
+|---|---|---|---|
+| e3-a: K=4, H=2 | 16 | 32 | 18 s |
+| K=8, H=1 | 32 | 32 | 18 s |
+| K=16, H=1 | 64 | 64 | 35 s |
+| K=16, H=2 | 64 | 128 | 71 s |
+
+**Conclusiones.**
+1. El cuello de botella es el número de semillas, no el horizonte ni el blanco. Un horizonte de 1 pulso es tan confiable
+   como uno de 2 o 3 (r entre 0,27 y 0,28 con K=4) y cuesta la mitad por semilla.
+2. El anillo 1+2 es peor que el anillo 1 en todos los casos (agrega ruido de nodos vecinos que no cambiaron). Se queda el
+   anillo 1.
+3. La confiabilidad sube despacio con K (0,27 → 0,41 → 0,58 para K = 4, 8, 16), como predice Spearman-Brown con una
+   señal por semilla de ~8 %. Para llegar a r ≈ 0,7 harían falta unas 25 semillas.
+4. Lo que este diagnóstico no mide es sesgo: un horizonte de 1 pulso podría ignorar efectos que aparecen después (colas
+   que se propagan). Mide confiabilidad, no que el mérito corto apunte en la dirección correcta a largo plazo.
+
+**Recomendación para e3-b.** `e3.horizon_pulses=1`, `e3.merit_seeds=8`, `e3.region="ring1"`: mismo costo por
+actualización que e3-a (1.344 pulsos simulados por actualización con 14 episodios × 3 estados × 4 ramas × 8 semillas × 1
+pulso, igual que 14 × 3 × 4 × 4 × 2 en e3-a), pero r sube de 0,28 a 0,41 y el signo estable de 0,58 a ~0,61. Si el
+presupuesto lo permite, `merit_seeds=16` con H=1 da r ≈ 0,58 y signo ≈ 0,63 por el doble de costo (≈ 2× por actualización,
+unos 10 min a 14 procesos en vez de 5). Antes de lanzar un run largo conviene comparar la dirección del mérito de H=1 contra la de H=2 sobre el
+mismo pool (sesgo), y probar si exigir un umbral de |mérito| (descartar pares casi nulos) mejora la fracción de
+signos correctos.
