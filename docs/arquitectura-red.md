@@ -678,3 +678,90 @@ Cambios de código: `Core.set_traffic_level` y `Core.block_lane` (Rust, 23 líne
 **Lectura en palabras simples.** **Ningún controlador adaptativo supera de forma clara a Webster por horario, tampoco donde la demanda cambia.** Las mejores cifras (max_pressure −1,1 % en `pico`, −0,8 % en `incidente`; J de e2-head-long −1,0 % en `punta-sube`) caen dentro de ±1 error estándar y ganan 5–6 de 10 semillas: no se distinguen de un empate. En `punta-baja` el propio Webster normal (plan único de la hora punta) queda igual que el plan por horario (−0,1 ± 2,3 %), o sea que **cambiar el plan por hora tampoco ayudó**: los planes por hora casi no difieren. El control fijo de la red pierde 14–16 % en todo (es el único con una diferencia clara) y max_pressure y el MPC pierden en las dos rampas (+8 a +9 % y hasta +7 %). Con demanda variable el escenario sigue dominado por la cola de entrada acumulada (el sistema pasa de 0 a ~1.000 vehículos esperando afuera en `punta-sube`), que los verdes de 5–60 s casi no alteran. La hipótesis «con demanda constante no hay nada que ganar y con demanda variable sí» **no se confirma** con estos escenarios y estos controles. La excepción más débil: el pico de 20 min y el incidente son perturbaciones cortas y pequeñas para este simulador (el incidente cambia 40 % la demora de una aproximación pero poco el TTI de la red), así que pueden ser demasiado suaves para separar controles.
 
 **Atajos:** los planes por horario (7, 8, 9) comparten ciclo mínimo, lo que probablemente limita el rival (con el método Webster actual, ciclo en el piso de 60 s); la hora 7 usa el plan almacenado y no el recalculado (diferencia de hasta 2,3 s); no se probó un plan por bloque de 15 min ni un plan específico para el pico o el incidente; el incidente se midió en una sola aproximación elegida por llegadas en el calentamiento de cada corrida (en las verificaciones con la semilla 3001 salió la misma, dir 550; no se comprobó en las 10 semillas ni con max_pressure); las 10 semillas completas se corrieron (no hubo que reducirlas); se corrió e2-head-long tal cual estaba entrenado, sin reentrenar en demanda variable.
+
+
+## ¿Dónde se pierde el tiempo? (13-12-2026)
+
+**Por qué.** Todos los controles (redes, MPC, max_pressure, CMA) empatan con Webster dentro de ±2 %, con demanda fija y variable. Pista rara: Webster da el **ciclo mínimo (60 s)** en todas las horas mientras el TTI B abierto ronda 10 y la cola de entrada llega a miles de vehículos. Hipótesis: los semáforos no son el cuello de botella y los controles solo pueden mover una parte pequeña de la demora. Diagnóstico sin entrenar nada: `scripts/diag_demora.py` → `results/diag-demora.json` (semillas 3001–3003, escenarios `c0` y `punta-sube`, 72 episodios + 3 de calibración en 7 min con 2 procesos a 200 % de CPU; todo con la API del núcleo Rust, sin recompilar).
+
+**Método de la descomposición.** Se corre el episodio normal de `env.py` (calentamiento 900 s con el plan de la red + 3.600 s) y cada 5 s se reparte la demora de cada dir (`Core.approach_stats`, vehículo·s perdidos contra la velocidad máxima) en la **primera** clase que le toca, según el estado al final del intervalo: **d1** el dir está lleno de cola de punta a punta (`queues().spillback`); **d2** el dir no está lleno, pero algún dir que sale de su nodo de salida sí lo está (bloqueado desde aguas abajo); **b** aproximaciones a nodos con semáforo; **c** aproximaciones a nodos sin semáforo (prioridad, pare, rotonda); **e** enlaces que terminan en el borde. Aparte, **a** = espera para entrar a la red (`entry_wait_s`, incluye la cola virtual), que es lo que suma al TTI B abierto además de la demora de adentro. «Nodo con semáforo» = los 52 controladores; hay 360 nodos de prioridad sin semáforo, 3 rotondas y 64 de borde. d1/d2 se parten además por tipo de nodo de salida.
+
+### Descomposición de la demora de la hora controlada
+
+Promedio de 3 semillas, veh·h y % del total (espera de entrada + demora en la red). Webster, fijo (plan de la red) y e2-head-long.
+
+| Escenario · control | TTI B abierto | Total veh·h | a. espera de entrada | d1. dir lleno | d2. bloqueado aguas abajo | b. semáforo | c. sin semáforo | e. borde |
+|---|---|---|---|---|---|---|---|---|
+| c0 · Webster | 10,0 | 2.873 | **55,9 %** | 6,1 % | 6,1 % | 9,2 % | **22,6 %** | 0,1 % |
+| c0 · fijo | 11,2 | 3.050 | 61,6 % | 4,4 % | 4,4 % | 10,0 % | 19,6 % | 0,1 % |
+| c0 · e2-head-long | 9,9 | 2.836 | 54,1 % | 5,7 % | 6,5 % | 10,4 % | 23,2 % | 0,1 % |
+| punta-sube · Webster | 6,1 | 1.408 | 31,5 % | 10,9 % | 11,1 % | 15,4 % | 31,0 % | 0,2 % |
+| punta-sube · fijo | 7,3 | 1.660 | 43,0 % | 7,6 % | 7,5 % | 15,7 % | 26,0 % | 0,1 % |
+| punta-sube · e2-head-long | 6,0 | 1.385 | 27,9 % | 8,4 % | 8,3 % | 21,5 % | 33,7 % | 0,2 % |
+
+Sumando d1 y d2 al tipo de nodo, **la demora que ocurre en aproximaciones a semáforos es 28–36 % de la demora dentro de la red, y 12–26 % del total** (c0 Webster: 349 de 2.873 veh·h = 12 %; punta-sube Webster: 299 de 1.408 = 21 %); el 64–72 % restante de la red es en **cruces sin semáforo** (c0 Webster: 914 veh·h, 32 % del total). Otros datos de la red con Webster en c0: hay ~1.580 vehículos dentro (máximo 1.740, lejos del tope `max_vehicles` = 3.000: con 6.000 el TTI B abierto casi no cambia, 9,75 contra 10,02), pero **solo 4 dirs de semáforo en spillback en promedio** y ~180 vehículos en cola en aproximaciones a semáforos contra ~450 en las de cruces sin semáforo; entran ~11.800 vehículos en la hora, 8.400 llegan a destino y **~3.300 (28 %) se abortan** por pasar de 6 veces su tiempo ideal + 120 s (`despawn` en `sim.rs`): esa válvula de escape mantiene la red en ~1.500 vehículos y manda el exceso a la cola de entrada (~2.800 vehículos esperando al final de la hora, ~2.600 de ellos en la cola virtual).
+
+### Los 10 nodos con más demora (c0, Webster, semilla 3001)
+
+| # | Nodo | Tipo | Demora veh·h | % de la red | Seg. con dir lleno |
+|---|---|---|---|---|---|
+| 1 | Eduardo de la Barra / Ruta 5 Norte | **sin semáforo** | 209 | 16,8 % | 795 |
+| 2 | Av. Francisco de Aguirre / Ruta 5 Norte | semáforo | 103 | 8,2 % | 950 |
+| 3 | Ruta 5 Norte / enlace (trunk_link) | sin semáforo | 64 | 5,1 % | 1.265 |
+| 4 | Alberto Solari Magnasco / Ruta 5 Norte | sin semáforo | 52 | 4,2 % | 845 |
+| 5 | Av. Amunátegui / Av. Estadio | sin semáforo | 44 | 3,5 % | 40 |
+| 6 | Huanhualí / Ruta 5 Norte / enlace | semáforo | 44 | 3,5 % | 1.490 |
+| 7 | Av. Amunátegui / Ruta 5 Norte | sin semáforo | 38 | 3,1 % | 5.805 |
+| 8 | Alberto Solari Magnasco / Av. Amunátegui | sin semáforo | 38 | 3,0 % | 0 |
+| 9 | Brasil / Parque Pedro de Valdivia | sin semáforo | 37 | 2,9 % | 735 |
+| 10 | Eduardo de la Barra / Parque Pedro de Valdivia | sin semáforo | 34 | 2,8 % | 260 |
+
+8 de 10 son nodos **sin semáforo** y 6 de 10 son de la **Ruta 5 Norte** (cruces a nivel con enlaces, donde las calles laterales ceden); entre los 10 suman 53 % de la demora de la red. La lista es casi idéntica con el plan fijo y con e2-head-long (`results/diag-demora.json`, `summary.top_nodes`). Un solo cruce sin semáforo (n.º 1, Eduardo de la Barra con Ruta 5 Norte) pesa el doble que el cruce con semáforo más cargado.
+
+### Diagnóstico de Webster
+
+Flujos medidos con el plan fijo (llegadas a la línea de pare por la pista más cargada de cada fase, promedio de 3 semillas, `control.stage_lane_flows`), saturación de planificación 1.800 veh/h/pista (`SAT_FLOW_LANE`; la medida con la mezcla de vehículos es 1.646, que sube la saturación x un 9 %):
+
+- **Flujo crítico por fase**: media 158, p90 350, máximo 574 veh/h/pista (contra 1.800 de saturación).
+- **Σ de razones críticas Y** por grupo de semáforos (44 grupos de 2 fases): media 0,18, mediana 0,16, máximo 0,41 (Aguirre / Pedro Pablo Muñoz).
+- **Ciclo óptimo de Webster antes del recorte** C = (1,5 L + 5)/(1 − Y) con L = 6 s por fase: **23–39 s (media 29 s) en los 44 grupos, todos bajo el piso de 60 s**. Por eso el plan sale con ciclo 60 en todas las horas: es el piso (`min_cycle`), no un resultado de la fórmula.
+- **Grado de saturación x en el simulador con el plan Webster** (flujo medido con ese plan / (s · verde/ciclo)): media 0,22, p90 0,43, máximo 0,61, ninguna de 104 fases sobre 0,9. Con los flujos del plan fijo da igual (media 0,22, máximo 0,52).
+- **¿Flujos medidos aguas abajo de un cuello (demanda «hambreada»)?** Parcialmente. Se midieron los flujos con demanda ×0,6 y se escalaron por 1/0,6 (demanda sin ahogo aguas arriba): los flujos totales en las líneas de pare son **1,39 veces** los medidos a demanda completa (22.900 contra 16.500 veh·h sumados), Y sube a media 0,25 y máximo 0,76 y el ciclo sin recortar a 33 s de media (máximo 96 s en un grupo, que con ciclo común arrastra a todos a 77–96 s). Ese plan da **−1,9 % / −1,8 %** de TTI B contra Webster (c0 / punta-sube): igual que todo lo demás. Aun con la demanda «real» los semáforos siguen muy holgados; el ahogo existe pero no cambia la conclusión.
+
+### Sensibilidad: ¿cuánto mueve el plan de semáforos al TTI B?
+
+TTI B abierto, media de 3 semillas (desviación entre semillas entre paréntesis) y % contra Webster. Ciclos reales = suma de verdes + 6 s por fase.
+
+| Plan | Ciclos | c0 | % vs Webster | punta-sube | % vs Webster |
+|---|---|---|---|---|---|
+| Webster (60 s, piso) | 60 | 10,02 (0,78) | 0 | 6,10 (0,37) | 0 |
+| Webster ciclo 40 s | 40 | 9,96 (0,56) | −0,1 % | 5,93 (0,28) | −2,6 % |
+| Webster ciclo 90 s | 77–90 | 10,35 (0,65) | +3,4 % | 6,60 (0,15) | +8,5 % |
+| Webster ciclo 120 s | 77–120 | 10,44 (0,81) | +4,3 % | 6,29 (0,26) | +3,3 % |
+| Webster con flujos sin ahogo | 77–96 | 9,80 (0,33) | −1,9 % | 5,98 (0,29) | −1,8 % |
+| CMA (plan optimizado) | 27–109 | 10,67 (0,74) | +6,6 % | 6,03 (0,13) | −0,9 % |
+| e2-head-long | variable | 9,88 (0,63) | −1,2 % | 5,98 (0,24) | −1,9 % |
+| Plan fijo de la red | – | 11,18 (0,35) | +12,0 % | 7,34 (0,25) | +20,9 % |
+| Verdes iguales, ciclo 60 | 60 | 11,59 (0,43) | +16,1 % | 7,30 (0,15) | +19,8 % |
+| Todos los verdes en 5 s | 22 | 15,36 (0,03) | +54,2 % | 10,53 (0,03) | +73,2 % |
+| Verdes intercambiados (mal a propósito) | 60 | 18,20 (0,50) | +82,6 % | 13,14 (0,10) | +116,1 % |
+
+Barrido de demanda con Webster (c0): TTI B abierto 2,5 / 4,4 / 7,0 / 10,0 / 13,2 con demanda ×0,4 / 0,6 / 0,8 / 1,0 / 1,2; la espera de entrada pasa de 0,6 % a 4 %, 40 %, 56 % y 67 % del total; viajes terminados en la hora: 5.500 / 7.000 / 7.900 / 8.400 / 8.900.
+
+### Lectura en palabras simples
+
+**Los semáforos no son el cuello de botella de esta red, y por eso nada que los controle puede mover mucho el TTI B.**
+
+1. **El tiempo se pierde sobre todo fuera de los semáforos.** Más de la mitad del tiempo perdido (56 % en c0) es espera para entrar a la red, y casi todo lo que se pierde adentro (72 % de la red) ocurre en cruces **sin semáforo**, sobre todo los de la Ruta 5 Norte. Las aproximaciones a los 52 semáforos explican solo ~12 % del total en c0 (~21 % en punta-sube). Aunque un control mágico eliminara toda esa demora directa, el TTI B bajaría como mucho ~12–20 %; los controles reales mueven ±2 %, o sea una fracción pequeña de lo máximo teórico.
+2. **Los semáforos están holgados.** Con flujos de 160 veh/h/pista en promedio (máximo 570) contra 1.800 de saturación, Y es 0,18 y la fórmula de Webster pide ciclos de 23–39 s; el piso de 60 s lo fija el código, no la demanda. Con el plan Webster ninguna fase pasa de x = 0,61. Un semáforo con x ≈ 0,2 deja pasar casi cualquier plan razonable.
+3. **La sensibilidad lo confirma, en una sola dirección.** Entre todos los planes razonables (Webster en ciclos de 40 a 120 s, CMA, la red entrenada, Webster con flujos sin ahogo) el TTI B se mueve **de −2,6 % a +8,5 %** y mayormente dentro de ±4 %: no hay un plan mejor que Webster por más de ~2–3 %. En cambio un plan **malo sí duele mucho**: el plan fijo de la red +12 / +21 %, verdes iguales +16 / +20 %, todos en 5 s +54 / +73 %, verdes intercambiados +83 / +116 %. Es decir, los semáforos tienen palanca hacia abajo (se puede empeorar mucho), pero casi ninguna hacia arriba: Webster ya está en el piso y el resto del tiempo perdido no depende de los verdes.
+4. **La cola de entrada no depende de los verdes.** La fija sobre todo la tasa a la que llega la demanda, y la red se autorregula con el aborto de viajes (28 % de los vehículos que entran se abortan). El TTI B abierto crece casi lineal con la demanda (2,5 → 13,2) y la red termina ~8.400 viajes por hora sin importar el plan.
+
+**Qué daría palanca** (hipótesis para decidir; nada de esto se probó):
+
+- **Los cruces sin semáforo de la Ruta 5 Norte** (los n.º 1, 3, 4 y 7 de la tabla): si en la realidad son enlaces desnivelados o tienen semáforo o prioridad que no se modeló, el simulador está sobrecargando justo ahí. Revisar su geometría y la regla de ceder paso es lo que más mueve la proporción de demora (un solo cruce = 17 % de la red). Es una pregunta de **calibración de la red**, no de control.
+- **Calibración de la demanda**: 18.000 solicitudes por hora contra ~8.400 viajes que terminan y ~3.300 abortados. Si la demanda real de esa hora es menor (o la capacidad de la Ruta 5 mayor), el TTI B ≈ 10 es un artefacto de sobresaturación y no un valor del que se pueda esperar mejora por control. A demanda ×0,6 el TTI B es 4,4 y la cola de entrada casi desaparece.
+- **Modelo de entrada y aborto**: la espera de entrada (56 %) y el aborto a 6× el tiempo ideal + 120 s definen el TTI B abierto; un criterio de entrada distinto (p. ej. solo medir viajes que entran) cambiaría qué se compara.
+- **Otros controles con palanca**: controlar también los cruces sin semáforo (agregar semáforos o glorietas en los nodos calientes) o los enlaces de entrada (dosificación); no los verdes de los 52 semáforos actuales.
+
+**Atajos y límites:** 3 semillas (3001–3003) y 2 escenarios, no las 10 de la validación; la demora de «aproximación» incluye la parte que un vehículo pierde por ir bajo la velocidad máxima aun sin cola (no se separó la demora de flujo libre), y la clase d2 es una aproximación por nodo (no por movimiento), por lo que d1/d2 mezclan espera por rojo y por bloqueo; el reparto se evalúa al final de cada intervalo de 5 s; `x` usa los flujos de llegada a la línea de pare (descarga), que bajo congestión sub-estiman la demanda (por eso se probó la versión escalada); el cálculo de Y usa los 5–60 s y la saturación de 1.800 de `webster_greens`; la lista de nodos es de la semilla 3001 (los ids de nodo cambian entre procesos; los tres controles coinciden en los primeros puestos por coordenadas); los planes de ciclo 90/120 y 40 usan los flujos del plan fijo con `webster_greens` (los verdes se topan a 5–60 s, por eso el ciclo 120 queda en 77–120 s); no se probó ni la reducción de demanda ni las modificaciones de red como controles, solo se midieron.
