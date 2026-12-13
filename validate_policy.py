@@ -27,15 +27,18 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.ai.env import Setup, plan_from_json, run_episode, world_spec
+from src.ai.env import Setup, plan_from_json, run_episode, step_with_events, world_spec
+from src.ai.scenarios import DYNAMIC, events, setup_for, tod_schedule
 from src.ai.params import AIParams
 from src.simulation.control import advance
 from src.simulation.parallel import build_sim
 
 CMA_JSON = Path("results/cmaes-fixed-plan-aguirre-rust.json")
 WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
+WEBSTER_TOD_JSON = Path("results/webster-tod-aguirre.json")
 SCENARIOS = {"c0": (0.0, 1.0), "c0.5": (0.5, 1.0), "c1": (1.0, 1.0),
              "x0.8": (0.0, 0.8), "x1.0": (0.0, 1.0), "x1.2": (0.0, 1.2)}
+SCENARIOS.update({n: (0.0, 1.0) for n in DYNAMIC})   # dynamic-demand scenarios (src/ai/scenarios.py)
 KEYS = ["tti_b_open", "tti_a_open", "spillback_s", "mean_abs_change_s", "virtual_backlog"]
 MPC_STEP = {5: 1, 15: 5}      # option step (s) of mpc-5 (11 options) and mpc-15 (7 options)
 
@@ -52,7 +55,9 @@ def mp_episode(seed, c, setup, params):
     spec = replace(spec, control="max_pressure", control_options={"min_green": 5.0, "max_green": 60.0},
                    warmup_s=params.env.warmup_s)
     sim = build_sim(spec)
-    advance(sim, params.env.episode_s)
+    ev = events(setup, sim) if setup.scenario else []
+    st = {"t0": sim.time, "i": 0}
+    step_with_events(sim, params.env.episode_s, ev, st, lambda s_, n: advance(s_, n))
     m = sim.metrics.window()
     return {"tti_b_open": m["tti_total_open"], "tti_a_open": m["tti_mean_open"],
             "spillback_s": m["spillback_s"], "virtual_backlog": m["virtual_backlog"],
@@ -63,7 +68,7 @@ def job(j):
     torch.set_num_threads(1)
     kind, name, seed, sc = j["kind"], j["name"], j["seed"], j["sc"]
     c, tl = SCENARIOS[sc]
-    setup = Setup(traffic_level=tl)
+    setup = setup_for(sc, tl)
     if kind == "mpc":
         d = int(name.split("-")[1])
         pred = "greybox" if name.startswith("mpcg-") else "physics"
@@ -86,7 +91,11 @@ def job(j):
                 plan = plan_from_json(json.loads(CMA_JSON.read_text()))
             elif kind == "webster":
                 plan = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
-            r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, plan=plan)
+            sched = None
+            if kind == "webster-tod":    # plans per clock hour, switched at the hour (A38)
+                sched = tod_schedule(sc, json.loads(WEBSTER_TOD_JSON.read_text())["plans"])
+            r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, plan=plan,
+                            plan_schedule=sched)
     return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS}}
 
 
@@ -112,13 +121,26 @@ def main():
     rows = [old[(n, s, sc)] for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) in old]
     jobs = [{"kind": k, "name": n, "seed": s, "sc": sc}
             for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) not in old]
-    print(f"{len(rows)} rows reused, {len(jobs)} to run", flush=True)
+    # webster-tod with a single plan equal to the plain Webster plan (static scenarios, 7:00-8:00)
+    # is the same run: copy the webster rows instead of running it again
+    alias = set()
+    if "webster" in [n for _, n in ctrls] and "webster-tod" in [n for _, n in ctrls]:
+        tp = json.loads(WEBSTER_TOD_JSON.read_text())["plans"]
+        wp = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
+        for sc in scs:
+            sch = tod_schedule(sc, tp)
+            if len(sch) == 1 and max(abs(x - y) for p_, q_ in zip(sch[0][1], wp) for x, y in zip(p_, q_)) < 1e-6:
+                alias.add(sc)
+        jobs = [j for j in jobs if not (j["name"] == "webster-tod" and j["sc"] in alias)]
+    print(f"{len(rows)} rows reused, {len(jobs)} to run; webster-tod = webster in {sorted(alias)}", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(a.processes) as ex:
         for i, r in enumerate(ex.map(job, jobs, chunksize=1)):
             rows.append(r)
             if i % 5 == 0:
                 print(f"{i + 1}/{len(jobs)} {time.time() - t0:.0f}s", flush=True)
+    rows += [{**r, "control": "webster-tod", "alias_of": "webster"}
+             for r in rows if r["control"] == "webster" and r["sc"] in alias]
     by = {}
     for r in rows:
         by.setdefault(r["sc"], {}).setdefault(r["control"], {})[r["seed"]] = r
@@ -134,12 +156,13 @@ def main():
                 s[k] = {"mean": float(np.mean(v)), "se": float(np.std(v, ddof=1) / np.sqrt(len(v)))}
             w = AIParams().mpc.robust_weight
             s["robust"] = robust_j([runs[x]["tti_b_open"] for x in seeds], w)
-            if "webster" in d:
-                jw = robust_j([d["webster"][x]["tti_b_open"] for x in seeds], w)["J"]
-                s["robust"]["J_pct_vs_webster"] = 100 * (s["robust"]["J"] / jw - 1)
+            for ref in ("webster", "webster-tod"):
+                if ref in d:
+                    jw = robust_j([d[ref][x]["tti_b_open"] for x in seeds], w)["J"]
+                    s["robust"][f"J_pct_vs_{ref}"] = 100 * (s["robust"]["J"] / jw - 1)
             if "mpc_decide_s" in runs[seeds[0]]:
                 s["mpc_decide_s"] = float(np.mean([runs[x]["mpc_decide_s"] for x in seeds]))
-            for ref in ("fixed", "webster"):
+            for ref in [r_ for r_ in ("fixed", "webster", "webster-tod") if r_ in d]:
                 pct = [100 * (runs[x]["tti_b_open"] / d[ref][x]["tti_b_open"] - 1) for x in seeds]
                 s[f"pct_vs_{ref}"] = {"mean": float(np.mean(pct)), "se": float(np.std(pct, ddof=1) / np.sqrt(len(pct))),
                                       "wins": int(sum(p < 0 for p in pct)), "n": len(pct)}
@@ -149,9 +172,9 @@ def main():
     for sc, dd in summary.items():
         print(sc)
         for name, s in dd.items():
-            rb, pw = s["robust"], s["pct_vs_webster"]
+            rb, pw = s["robust"], s["pct_vs_webster-tod" if "pct_vs_webster-tod" in s else "pct_vs_webster"]
             print(f"  {name:14s} TTI {s['tti_b_open']['mean']:.3f}  p90 {rb['p90']:.3f}  J {rb['J']:.3f} "
-                  f"({rb.get('J_pct_vs_webster', float('nan')):+.1f}% vs webster)  "
+                  f"({rb.get('J_pct_vs_webster-tod', rb.get('J_pct_vs_webster', float('nan'))):+.1f}% vs ref)  "
                   f"paired {pw['mean']:+.1f}±{pw['se']:.1f}% wins {pw['wins']}/{pw['n']}")
     print("done", time.time() - t0)
 

@@ -1,0 +1,628 @@
+{
+ "incidente": {
+  "scenario": "incidente",
+  "seed": 3001,
+  "incident": {
+   "dir": 550,
+   "lane": 545
+  },
+  "watched_dir": 550,
+  "tti_b_open": 10.298116631128241,
+  "rows": [
+   {
+    "t_min": 5,
+    "clock_hour": 7.5,
+    "entered_per_5min": null,
+    "entry_backlog": 793,
+    "vehicles": 1568,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 10,
+    "clock_hour": 7.5,
+    "entered_per_5min": 827,
+    "entry_backlog": 1120,
+    "vehicles": 1439,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 76,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 15,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1033,
+    "entry_backlog": 1281,
+    "vehicles": 1445,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 67,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 20,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1043,
+    "entry_backlog": 1417,
+    "vehicles": 1528,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 55,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 25,
+    "clock_hour": 7.5,
+    "entered_per_5min": 960,
+    "entry_backlog": 1631,
+    "vehicles": 1644,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 62,
+    "watched_queue_veh": 3,
+    "watched_queue_m": 17.6
+   },
+   {
+    "t_min": 30,
+    "clock_hour": 7.5,
+    "entered_per_5min": 943,
+    "entry_backlog": 1867,
+    "vehicles": 1563,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 68,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 35,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1034,
+    "entry_backlog": 1991,
+    "vehicles": 1548,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 63,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 40,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1124,
+    "entry_backlog": 2051,
+    "vehicles": 1661,
+    "exits_per_5min": 1,
+    "watched_arrivals_per_5min": 64,
+    "watched_queue_veh": 7,
+    "watched_queue_m": 37.8
+   },
+   {
+    "t_min": 45,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1030,
+    "entry_backlog": 2185,
+    "vehicles": 1705,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 68,
+    "watched_queue_veh": 2,
+    "watched_queue_m": 12.5
+   },
+   {
+    "t_min": 50,
+    "clock_hour": 7.5,
+    "entered_per_5min": 976,
+    "entry_backlog": 2387,
+    "vehicles": 1675,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 81,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 55,
+    "clock_hour": 7.5,
+    "entered_per_5min": 929,
+    "entry_backlog": 2596,
+    "vehicles": 1579,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 67,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 60,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1030,
+    "entry_backlog": 2724,
+    "vehicles": 1540,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 55,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   }
+  ]
+ },
+ "static (sin incidente)": {
+  "scenario": "",
+  "seed": 3001,
+  "incident": null,
+  "watched_dir": 550,
+  "tti_b_open": 11.113071355352965,
+  "rows": [
+   {
+    "t_min": 5,
+    "clock_hour": 7.5,
+    "entered_per_5min": null,
+    "entry_backlog": 793,
+    "vehicles": 1568,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 10,
+    "clock_hour": 7.5,
+    "entered_per_5min": 827,
+    "entry_backlog": 1120,
+    "vehicles": 1439,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 76,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 15,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1033,
+    "entry_backlog": 1281,
+    "vehicles": 1444,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 67,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 20,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1030,
+    "entry_backlog": 1409,
+    "vehicles": 1580,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 61,
+    "watched_queue_veh": 5,
+    "watched_queue_m": 28.7
+   },
+   {
+    "t_min": 25,
+    "clock_hour": 7.5,
+    "entered_per_5min": 930,
+    "entry_backlog": 1605,
+    "vehicles": 1612,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 89,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 30,
+    "clock_hour": 7.5,
+    "entered_per_5min": 883,
+    "entry_backlog": 1910,
+    "vehicles": 1552,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 53,
+    "watched_queue_veh": 1,
+    "watched_queue_m": 4.4
+   },
+   {
+    "t_min": 35,
+    "clock_hour": 7.5,
+    "entered_per_5min": 914,
+    "entry_backlog": 2181,
+    "vehicles": 1487,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 75,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 40,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1073,
+    "entry_backlog": 2354,
+    "vehicles": 1554,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 77,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 45,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1054,
+    "entry_backlog": 2487,
+    "vehicles": 1682,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 85,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 50,
+    "clock_hour": 7.5,
+    "entered_per_5min": 873,
+    "entry_backlog": 2787,
+    "vehicles": 1611,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 76,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 55,
+    "clock_hour": 7.5,
+    "entered_per_5min": 997,
+    "entry_backlog": 2980,
+    "vehicles": 1567,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 81,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   },
+   {
+    "t_min": 60,
+    "clock_hour": 7.5,
+    "entered_per_5min": 900,
+    "entry_backlog": 3285,
+    "vehicles": 1544,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 87,
+    "watched_queue_veh": 0,
+    "watched_queue_m": 0.0
+   }
+  ]
+ },
+ "pico": {
+  "scenario": "pico",
+  "seed": 3001,
+  "incident": null,
+  "watched_dir": null,
+  "tti_b_open": 12.029525241845265,
+  "rows": [
+   {
+    "t_min": 5,
+    "clock_hour": 7.5,
+    "entered_per_5min": null,
+    "entry_backlog": 793,
+    "vehicles": 1568
+   },
+   {
+    "t_min": 10,
+    "clock_hour": 7.5,
+    "entered_per_5min": 827,
+    "entry_backlog": 1120,
+    "vehicles": 1439,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 15,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1033,
+    "entry_backlog": 1281,
+    "vehicles": 1444,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 20,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1030,
+    "entry_backlog": 1409,
+    "vehicles": 1580,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 25,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1059,
+    "entry_backlog": 1886,
+    "vehicles": 1653,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 30,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1007,
+    "entry_backlog": 2343,
+    "vehicles": 1609,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 35,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1103,
+    "entry_backlog": 2746,
+    "vehicles": 1733,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 40,
+    "clock_hour": 7.5,
+    "entered_per_5min": 996,
+    "entry_backlog": 3225,
+    "vehicles": 1719,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 45,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1014,
+    "entry_backlog": 3396,
+    "vehicles": 1752,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 50,
+    "clock_hour": 7.5,
+    "entered_per_5min": 1033,
+    "entry_backlog": 3571,
+    "vehicles": 1752,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 55,
+    "clock_hour": 7.5,
+    "entered_per_5min": 974,
+    "entry_backlog": 3752,
+    "vehicles": 1677,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 60,
+    "clock_hour": 7.5,
+    "entered_per_5min": 981,
+    "entry_backlog": 3916,
+    "vehicles": 1637,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   }
+  ]
+ },
+ "punta-sube": {
+  "scenario": "punta-sube",
+  "seed": 3001,
+  "incident": null,
+  "watched_dir": null,
+  "tti_b_open": 5.626932976308895,
+  "rows": [
+   {
+    "t_min": 5,
+    "clock_hour": 7.083,
+    "entered_per_5min": null,
+    "entry_backlog": 0,
+    "vehicles": 483
+   },
+   {
+    "t_min": 10,
+    "clock_hour": 7.167,
+    "entered_per_5min": 790,
+    "entry_backlog": 0,
+    "vehicles": 656,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 15,
+    "clock_hour": 7.25,
+    "entered_per_5min": 832,
+    "entry_backlog": 1,
+    "vehicles": 967,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 20,
+    "clock_hour": 7.333,
+    "entered_per_5min": 883,
+    "entry_backlog": 85,
+    "vehicles": 1173,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 25,
+    "clock_hour": 7.417,
+    "entered_per_5min": 968,
+    "entry_backlog": 152,
+    "vehicles": 1299,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 30,
+    "clock_hour": 7.5,
+    "entered_per_5min": 998,
+    "entry_backlog": 224,
+    "vehicles": 1334,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 35,
+    "clock_hour": 7.583,
+    "entered_per_5min": 1093,
+    "entry_backlog": 298,
+    "vehicles": 1573,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 40,
+    "clock_hour": 7.667,
+    "entered_per_5min": 1050,
+    "entry_backlog": 407,
+    "vehicles": 1764,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 45,
+    "clock_hour": 7.75,
+    "entered_per_5min": 927,
+    "entry_backlog": 590,
+    "vehicles": 1624,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 50,
+    "clock_hour": 7.833,
+    "entered_per_5min": 999,
+    "entry_backlog": 753,
+    "vehicles": 1611,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 55,
+    "clock_hour": 7.917,
+    "entered_per_5min": 973,
+    "entry_backlog": 839,
+    "vehicles": 1553,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 60,
+    "clock_hour": 8.0,
+    "entered_per_5min": 925,
+    "entry_backlog": 975,
+    "vehicles": 1566,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   }
+  ]
+ },
+ "punta-baja": {
+  "scenario": "punta-baja",
+  "seed": 3001,
+  "incident": null,
+  "watched_dir": null,
+  "tti_b_open": 7.67880604829313,
+  "rows": [
+   {
+    "t_min": 5,
+    "clock_hour": 8.333,
+    "entered_per_5min": null,
+    "entry_backlog": 495,
+    "vehicles": 1364
+   },
+   {
+    "t_min": 10,
+    "clock_hour": 8.417,
+    "entered_per_5min": 917,
+    "entry_backlog": 600,
+    "vehicles": 1372,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 15,
+    "clock_hour": 8.5,
+    "entered_per_5min": 938,
+    "entry_backlog": 718,
+    "vehicles": 1376,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 20,
+    "clock_hour": 8.583,
+    "entered_per_5min": 944,
+    "entry_backlog": 740,
+    "vehicles": 1439,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 25,
+    "clock_hour": 8.667,
+    "entered_per_5min": 834,
+    "entry_backlog": 910,
+    "vehicles": 1308,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 30,
+    "clock_hour": 8.75,
+    "entered_per_5min": 806,
+    "entry_backlog": 1049,
+    "vehicles": 1218,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 35,
+    "clock_hour": 8.833,
+    "entered_per_5min": 789,
+    "entry_backlog": 1121,
+    "vehicles": 1041,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 40,
+    "clock_hour": 8.917,
+    "entered_per_5min": 849,
+    "entry_backlog": 1170,
+    "vehicles": 954,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 45,
+    "clock_hour": 9.0,
+    "entered_per_5min": 869,
+    "entry_backlog": 1179,
+    "vehicles": 930,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 50,
+    "clock_hour": 9.083,
+    "entered_per_5min": 947,
+    "entry_backlog": 1051,
+    "vehicles": 1103,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 55,
+    "clock_hour": 9.167,
+    "entered_per_5min": 826,
+    "entry_backlog": 989,
+    "vehicles": 1264,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   },
+   {
+    "t_min": 60,
+    "clock_hour": 9.25,
+    "entered_per_5min": 770,
+    "entry_backlog": 984,
+    "vehicles": 1166,
+    "exits_per_5min": 0,
+    "watched_arrivals_per_5min": 0
+   }
+  ]
+ }
+}

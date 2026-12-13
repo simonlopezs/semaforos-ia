@@ -645,3 +645,36 @@ Decisión del dueño: repetir el MPC ±15 con la predictora gris en el costo (`m
 **Lectura.** Con la predictora corregida el MPC queda **más lejos de Webster**: +6,3 a +10,0 % peor (0–1 victorias de 10), contra +2,7 a +4,9 % con la física, y su J es peor en todos los escenarios. Es coherente con el chequeo: el cuello de botella no es el error medio de metros detenidos por calle, sino que el costo no ordena bien las opciones de un verde. Que la física ya ordene mal (rho 0,34) explica por qué ninguna de las dos supera a Webster. No se sabe si el empeoramiento se debe a los residuos o a la forma del costo (cola final × horizonte en vez de cola integrada, A34); no se separaron.
 
 **Atajos:** costo gris con una sola definición (sin variar λ_sb ni el proxy de demora); chequeo de ranking con 96 casos, una región (calles del cruce) y 4 semillas por opción, sin techo de ruido; el ±5 con predictora gris no se corrió.
+
+
+## Escenarios con demanda variable (13-12-2026)
+
+**Por qué.** Todos los controles empataban o perdían contra Webster en los escenarios de demanda constante (la hora más cargada fija). Hipótesis del dueño: con demanda constante un plan fijo bien optimizado ya es casi óptimo, y el control adaptativo solo puede ganar si la demanda cambia. Se probó sin entrenar nada: 4 escenarios nuevos, un rival justo (Webster por horario) y los controles existentes (A35–A38 en `docs/supuestos-modelo.md`).
+
+**Escenarios** (calentamiento 15 min con el plan de la red + 60 min controlados; código en `src/ai/scenarios.py`; se pasan a `validate_policy.py --scenarios`). Verificados con `scripts/check_scenarios.py` (semilla 3001, plan Webster, registro cada 5 min en `results/check-scenarios.json`):
+
+| Escenario | Qué hace | Verificación |
+|---|---|---|
+| `punta-sube` | demanda EOD por hora que sigue el reloj, ventana 7:00–8:00 | el reloj marca 7,08 → 8,00 h; entran 790 → 1.093 veh por 5 min (máximo hacia las 7:35) y la cola de entrada pasa de 0 a 975 |
+| `punta-baja` | ídem, ventana 8:15–9:15 | reloj 8,33 → 9,25; entran 917 → 789 veh por 5 min (mínimo a las 8:55) |
+| `pico` | demanda estática ×1,0 con ×1,3 del minuto 20 al 40 (`Core.set_traffic_level`) | la cola de entrada crece ~470 veh por 5 min durante el pico contra ~240 sin él (el simulador limita los vehículos dentro, así que el pico se ve en la cola y no en lo que entra) |
+| `incidente` | la pista de la orilla de la aproximación más cargada de Aguirre, bloqueada del minuto 15 al 35 (`Core.block_lane`) | en esa aproximación las llegadas a la línea caen 11 % (790 contra 891) y su demora total sube 40 % (20.112 contra 14.399 veh·s) frente a la misma semilla sin incidente; el efecto en la red es pequeño |
+
+Cambios de código: `Core.set_traffic_level` y `Core.block_lane` (Rust, 23 líneas, recompilado), `static_hour` en `apply_eod_demand`, `Setup.scenario`, `step_with_events` en `env.py` (los eventos se disparan entre pasos) y `plan_schedule` en `run_episode`.
+
+**Webster por horario** (`webster-tod`, A38): el plan de cada hora se calcula igual que el Webster normal, con la demanda congelada en esa hora, y se cambia a la hora en punto. Resultado de la calibración: **los tres planes (horas 7, 8 y 9) tienen el mismo ciclo (60 s, el mínimo) y los verdes difieren solo en pocos segundos** (p. ej. el 2.º cruce da 11,7 / 11,3 / 9,6 s a la fase 1). Por eso en `punta-sube`, `pico` e `incidente` el plan por horario **es el mismo plan Webster** (hora 7) y esas corridas son idénticas: solo `punta-baja` los distingue (plan de la hora 8 y, desde las 9:00, de la hora 9).
+
+**Resultados** (semillas retenidas 3001–3010; 210 episodios en 23 min con 2 procesos a 200 % de CPU; `results/validation-dinamica.json`). TTI B abierto contra `webster-tod`, pareado por semilla (media ± error estándar, victorias de 10; negativo = mejor) y J (A30) contra `webster-tod`:
+
+| Escenario | fijo | Webster | max_pressure | mpc-15 | e2-head-long |
+|---|---|---|---|---|---|
+| punta-sube (= Webster) | +16,0 ± 3,1 % (0) · J +16,6 % | 0 (plan idéntico) | +9,2 ± 2,4 % (1) · J +8,1 % | +0,6 ± 2,3 % (6) · J +0,4 % | +0,4 ± 1,8 % (5) · J −1,0 % |
+| punta-baja | +13,9 ± 2,3 % (0) · J +11,6 % | −0,1 ± 2,3 % (7) · J −2,2 % | +8,0 ± 2,6 % (2) · J +7,3 % | +7,4 ± 3,0 % (3) · J +5,8 % | +3,4 ± 2,7 % (5) · J +2,2 % |
+| pico (= Webster) | +14,3 ± 1,5 % (0) · J +13,8 % | 0 | −1,1 ± 2,1 % (6) · J −1,1 % | +1,1 ± 1,2 % (4) · J +1,0 % | +0,2 ± 1,4 % (5) · J +0,8 % |
+| incidente (= Webster) | +14,8 ± 1,7 % (0) · J +13,9 % | 0 | −0,8 ± 1,7 % (6) · J −1,7 % | +3,5 ± 1,2 % (4) · J +2,4 % | +0,6 ± 1,3 % (3) · J −0,1 % |
+
+(«victorias» entre paréntesis. Las filas de `webster-tod` repetidas con las de Webster en los tres escenarios idénticos son una copia, no una corrida nueva.)
+
+**Lectura en palabras simples.** **Ningún controlador adaptativo supera de forma clara a Webster por horario, tampoco donde la demanda cambia.** Las mejores cifras (max_pressure −1,1 % en `pico`, −0,8 % en `incidente`; J de e2-head-long −1,0 % en `punta-sube`) caen dentro de ±1 error estándar y ganan 5–6 de 10 semillas: no se distinguen de un empate. En `punta-baja` el propio Webster normal (plan único de la hora punta) queda igual que el plan por horario (−0,1 ± 2,3 %), o sea que **cambiar el plan por hora tampoco ayudó**: los planes por hora casi no difieren. El control fijo de la red pierde 14–16 % en todo (es el único con una diferencia clara) y max_pressure y el MPC pierden en las dos rampas (+8 a +9 % y hasta +7 %). Con demanda variable el escenario sigue dominado por la cola de entrada acumulada (el sistema pasa de 0 a ~1.000 vehículos esperando afuera en `punta-sube`), que los verdes de 5–60 s casi no alteran. La hipótesis «con demanda constante no hay nada que ganar y con demanda variable sí» **no se confirma** con estos escenarios y estos controles. La excepción más débil: el pico de 20 min y el incidente son perturbaciones cortas y pequeñas para este simulador (el incidente cambia 40 % la demora de una aproximación pero poco el TTI de la red), así que pueden ser demasiado suaves para separar controles.
+
+**Atajos:** los planes por horario (7, 8, 9) comparten ciclo mínimo, lo que probablemente limita el rival (con el método Webster actual, ciclo en el piso de 60 s); la hora 7 usa el plan almacenado y no el recalculado (diferencia de hasta 2,3 s); no se probó un plan por bloque de 15 min ni un plan específico para el pico o el incidente; el incidente se midió en una sola aproximación elegida por llegadas en el calentamiento de cada corrida (en las verificaciones con la semilla 3001 salió la misma, dir 550; no se comprobó en las 10 semillas ni con max_pressure); las 10 semillas completas se corrieron (no hubo que reducirlas); se corrió e2-head-long tal cual estaba entrenado, sin reentrenar en demanda variable.

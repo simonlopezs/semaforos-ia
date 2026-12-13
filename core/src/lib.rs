@@ -506,6 +506,29 @@ impl Core {
             .map_err(PyValueError::new_err)
     }
 
+    /// Demand multiplier from now on (`Demand.traffic_level`): time-varying
+    /// demand scenarios (surge). Returns the previous value.
+    fn set_traffic_level(&mut self, level: f64) -> PyResult<f64> {
+        let d = self.sim.demand.as_mut().ok_or_else(|| PyValueError::new_err("no demand model"))?;
+        Ok(std::mem::replace(&mut d.traffic_level, level))
+    }
+
+    /// Incident: a stopped vehicle on `lane` (global index) at `pos` m from
+    /// the lane entry that stays there `duration` s (the kerb-lane stop
+    /// mechanism: `stop_at`/`stop_until`) and then leaves at the end of its
+    /// street. It has no optimal time, so no trip metric counts it, and its
+    /// age starts at -duration so the 300 s despawn rule does not remove it.
+    #[pyo3(signature = (lane, pos, duration, vclass = 1))]
+    fn block_lane(&mut self, lane: usize, pos: f64, duration: f64, vclass: u8) -> PyResult<u64> {
+        let mut v = self.new_vehicle(vclass, None)?.0;
+        v.stop_at = pos;
+        v.stop_duration = duration;
+        v.stop_until = self.sim.time + duration;
+        v.time_alive = -duration;
+        v.stopper = false;
+        self.sim.inject(v, lane, pos, 0.0).map_err(PyIndexError::new_err)
+    }
+
     /// Start/stop recording box entries; returns what was recorded.
     fn set_box_log(&mut self, enabled: bool) -> Vec<(f64, u32, u32)> {
         let old = self.sim.box_log.take().unwrap_or_default();

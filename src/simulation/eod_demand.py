@@ -177,9 +177,11 @@ def apply_eod_demand(
     seed: int = 7,
     cordon_path: str | Path | None = None,
     static: bool = False,
+    static_hour: int | None = None,
 ) -> tuple[DemandModel, dict]:
     """`static`: the demand of the busiest hour, constant all run long
-    (docs/supuestos-modelo.md, punto 1). `cordon_path`: cordon matrix from assignment.py; by default
+    (docs/supuestos-modelo.md, punto 1); `static_hour`: freeze another hour of
+    the table instead of the busiest one (time-of-day Webster plans, A35). `cordon_path`: cordon matrix from assignment.py; by default
     data/demand/<network>-cordon.json if it exists. With it, trips that
     enter, leave or cross the map follow routes on the whole conurbation
     instead of straight lines."""
@@ -432,7 +434,7 @@ def apply_eod_demand(
     if static:
         # Static scenario at the busiest hour: rates and destinations of
         # that hour all run long (x.5 = exactly that hour, no blending)
-        demand.frozen_hour = demand.peak_hour() + 0.5
+        demand.frozen_hour = (demand.peak_hour() if static_hour is None else int(static_hour)) + 0.5
     info = {
         "static_hour": demand.frozen_hour,
         "zones_with_points": len(points),

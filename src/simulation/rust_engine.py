@@ -104,6 +104,12 @@ class RustSim:
             (d, (node_ids[n], street_ids[dirs["street"][d]]))
             for d, n in enumerate(dirs["exit_node"]) if n >= 0
         ]
+        # kerb lane (highest index) of every dir: global lane index (Core.block_lane)
+        self.kerb_lane: dict[int, int] = {}
+        best: dict[int, int] = {}
+        for l, (d, i) in enumerate(zip(export["lanes"]["dir"], export["lanes"]["index"])):
+            if d not in best or i > best[d]:
+                best[d], self.kerb_lane[d] = i, l
         signalised = set(self.signalised_ids)
         # dirs leaving a signalised node: movement_demand's `leaving` key
         self._leaving_keys = [

@@ -78,6 +78,7 @@ class Setup:
     start_hour: float = 7.5
     static_demand: bool = True
     chunk_s: float = 180.0       # warm-up in pulse-length chunks (turning matrix memory)
+    scenario: str = ""           # dynamic scenario (src/ai/scenarios.py): surge, incident; "" = none
 
     @classmethod
     def from_dict(cls, d: dict | None) -> Setup:
@@ -169,15 +170,36 @@ def get_net(params: AIParams) -> TrafficNet:
     return _NETS[key]
 
 
+def step_with_events(sim, seconds: float, events: list, state: dict, stepper=None) -> None:
+    """sim.step(seconds), firing the scenario events (t_rel, fn(sim)) at their
+    time (relative to state["t0"]) between steps; state["i"] = the next one."""
+    end = sim.time + seconds
+    half = sim.dt / 2.0
+    while True:
+        i = state["i"]
+        nxt = state["t0"] + events[i][0] if i < len(events) else float("inf")
+        if nxt <= sim.time + half:
+            events[i][1](sim)
+            state["i"] = i + 1
+            continue
+        seg = min(end, nxt) - sim.time
+        if seg < half:
+            return
+        n = round(seg / sim.dt) * sim.dt
+        (stepper or (lambda s_, k: s_.step(k)))(sim, n)
+
+
 def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIParams | None = None,
                 setup: Setup | None = None, policy_mode: str = "argmax", policy_seed: int = 0,
-                plan=None, warm_plan=None, options=None, mpc=False) -> dict:
+                plan=None, warm_plan=None, options=None, mpc=False, plan_schedule=None) -> dict:
     """One episode. `theta`: parameter vector of the TrafficNet; None = no
     network: the greens stay as they are, or become `plan` (list of greens per
     controller, set right after the warm-up; `warm_plan`: the plan is also
     the one of the warm-up). `options`: a fixed option index for every green
     instead of the network (tests). `mpc`: no network, the greens come from the
-    model-predictive controller (src/ai/mpc.py, params.mpc: option set, lambda, rounds)."""
+    model-predictive controller (src/ai/mpc.py, params.mpc: option set, lambda, rounds).
+    `plan_schedule`: [(t_rel_s, plan)], plans pushed at those times of the window
+    (time-of-day Webster; replaces `plan`). Scenario events: `setup.scenario`."""
     params = params or AIParams()
     setup = setup or Setup()
     env = params.env
@@ -214,6 +236,14 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     if plan is not None:
         greens = [list(g) for g in plan]
         push(greens)
+    ev = []
+    if setup.scenario:
+        from src.ai.scenarios import events as scenario_events
+        ev = scenario_events(setup, sim)
+    for t_rel, pl in (plan_schedule or []):
+        ev.append((float(t_rel), lambda s_, pl=pl: push([list(g) for g in pl])))
+    ev.sort(key=lambda e: e[0])
+    ev_state = {"t0": sim.time, "i": 0}
     center = env.max_delta_s
     opt_counts = np.zeros(env.n_options, dtype=np.int64)
     for _ in range(n_pulses):
@@ -251,7 +281,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
             greens = new
             push(greens)
             t_net += time.time() - ta
-        sim.step(env.pulse_s)
+        step_with_events(sim, env.pulse_s, ev, ev_state)
         b.update_matrix(sim)
         if ctl is not None:
             ctl.after_step(sim)
@@ -271,6 +301,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "mean_abs_change_s": mods / max(1, n_pulses),
         "opt_hist": [int(x) for x in opt_counts],
         "seed": int(seed), "curriculum": float(curriculum),
+        **({"incident": sim.incident} if hasattr(sim, "incident") else {}),
         "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
         "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
         **({"mpc": ctl.summary()} if ctl is not None else {}),
