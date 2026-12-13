@@ -43,3 +43,8 @@ def test_tie_prefers_smaller_change():
     m.la = _la([2], 7)
     cost = np.zeros(14)
     assert m._argmin(cost, [[30.0, 30.0]]) == [[30.0, 30.0]]
+
+
+def test_predictor_switch():
+    assert MPCParams().predictor == "physics"
+    assert AIParams.from_dict({"mpc": {"predictor": "greybox"}}).mpc.predictor == "greybox"

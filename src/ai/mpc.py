@@ -17,10 +17,11 @@ Coordinate descent (A32): round 1 holds the other greens at their current values
 network is redone with them, `GreyBoxEnsemble.rebase`, and the other stages of the same
 controller are held at it, `Lookahead.run(hold=...)`).
 
-Predictor: the physics only. The residual copies of the grey-box ensemble correct the
-state at the end of the horizon on the incoming dirs (not a delay integral) and
-`params.predictor.use` is False by default, so they do not enter the cost; they are
-used only for the diagnostic (predicted vs realized stopped metres).
+Predictor (`params.mpc.predictor`, A34): "physics" (default) = the cost above; "greybox" =
+the residual copies of the grey-box ensemble correct the state at the end of the horizon
+on the dirs entering the controller's node, and the cost is built from that end state:
+cost = stopped vehicles in the region x horizon_s (delay proxy) + lambda_sb x P(spillback)
+x stopped vehicles (`_costs_greybox`). The residuals are the weights of build/predictor/.
 
     ctl = MPC(builder, params);  new_greens = ctl.decide(sim, greens);  ctl.after_step(sim)
 """
@@ -49,6 +50,8 @@ class MPC:
 
     # -- cost of every copy ----------------------------------------------
     def _costs(self, gb, hold: dict | None) -> np.ndarray:
+        if self.p.predictor == "greybox":
+            return self._costs_greybox(gb, hold)
         p, la = self.p, self.la
         dt = gb.p.dt
         n = int(round(180 / dt))
@@ -71,6 +74,48 @@ class MPC:
         ramp = np.clip((ratio - th) / max(1.0 - th, 1e-6), 0.0, 1.0)
         spill = np.bincount(la.u_copy_dir, ramp * qdir, minlength=C) * self.p.lambda_sb_s
         return delay + spill
+
+    def _costs_greybox(self, gb, hold: dict | None) -> np.ndarray:
+        """Cost from the end-of-horizon state corrected by the residual ensemble (A34).
+
+        The residuals correct the stopped metres / spillback of a dir at the END of the
+        horizon (not an integral), so the delay is proxied by the queue at the end held
+        over the horizon: stopped vehicles x horizon seconds, summed over the dirs of the
+        region (stopped metres / `fp_stopped`). On the dirs entering the controller's node
+        the stopped metres are the mean of the residual copies and the spillback term is
+        lambda_sb x P(spillback) x stopped vehicles; on the other dirs of the region (the
+        residuals were not trained there) the physics value and the A31 ramp are used."""
+        import torch
+        from src.ai.predictor import RESID_SCALE_M, DirFeatures
+        p, la, gp = self.p, self.la, gb.p
+        n = int(round(180 / gp.dt))
+        h = int(p.horizon_pulses)
+        base_rec = {k: gb.ctx["base"][k][:h * n] for k in ("inflow", "allow")}
+        out = la.run(gb.ctx["state"], gb.ctx["sig"], gb.ctx["plans"], gb.ctx["base_g"][:h * n], base_rec, n,
+                     hold=hold)
+        rep = out["reports"][h - 1]
+        t = gb.topo
+        C = len(la.copies)
+        stop = np.asarray(rep["stopped_m"], float).copy()
+        ratio = np.asarray(rep["spill_ratio"], float)
+        th = gp.spill_theta
+        pspill = np.clip((ratio - th) / max(1.0 - th, 1e-6), 0.0, 1.0)      # physics ramp (A31)
+        incoming = t.dir_exit[la.u_dir] == t.ctrl_node[la.copy_ctrl][la.u_copy_dir]
+        rows = np.nonzero(incoming & gb.feat.valid[la.u_dir])[0]
+        d = la.u_dir[rows]
+        gs = DirFeatures.green_share(la.union, out["g"][(h - 1) * n: h * n], out["share"], len(la.u_dir))[rows]
+        x = np.concatenate([gb.feat.static[d], gb.ctx["state_feat"][d],
+                            DirFeatures.phys_block({k: rep[k][rows] for k in
+                                                    ("stopped_m", "moving_m", "occ_m", "spill_ratio")},
+                                                   gb.ctx["occ"][d], gs)], axis=1)
+        xt = torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))
+        with torch.no_grad():
+            res = torch.stack([m(xt) for m in gb.by_h[h]]).numpy()
+        stop[rows] = np.maximum(rep["stopped_m"][rows][None] + RESID_SCALE_M * res[..., 0], 0.0).mean(0)
+        pspill[rows] = (1.0 / (1.0 + np.exp(-res[..., 2]))).mean(0)
+        veh = stop / gp.fp_stopped
+        cost = np.bincount(la.u_copy_dir, veh, minlength=C) * (h * 180.0)
+        return cost + np.bincount(la.u_copy_dir, pspill * veh, minlength=C) * p.lambda_sb_s
 
     def _argmin(self, cost: np.ndarray, cur: list) -> list:
         la = self.la

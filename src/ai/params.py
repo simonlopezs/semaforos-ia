@@ -232,6 +232,9 @@ class MPCParams:
     hops: int = _f(1, "A33")
     horizon_pulses: int = _f(1, "A33")
     report_s: float = _f(30.0, "A33")
+    # A34: predictor of the cost: "physics" (queue integrated over the pulse) or "greybox" (end-of-horizon
+    # state corrected by the residual ensemble: stopped vehicles x horizon + lambda_sb x P(spillback))
+    predictor: str = "physics"
     diagnose: bool = True             # also record predicted vs realized stopped metres per dir
 
     @property

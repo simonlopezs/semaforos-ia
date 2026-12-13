@@ -587,7 +587,7 @@ signos correctos.
 - **Acción ampliada:** cada verde cambia −15…+15 s en pasos de 5 s (7 opciones, `mpc-15`) por pulso, recortado a 5–60 s; `mpc-5` es la variante de 11 opciones −5…+5 en pasos de 1 s (A29).
 - **Costo de una opción** = demora predicha (veh·s de cola en la región, integrada con muestras cada 30 s) + λ_sb × Σ calles (rampa 0–1 de la razón de cola desde 0,6 hasta 1) × (vehículos en cola de la calle), con λ_sb = 60 s (A31).
 - **Descenso por coordenadas, 2 rondas** (A32): la segunda ronda repite la predicción con la elección de la primera en los demás verdes (`GreyBoxEnsemble.rebase`, `Lookahead.run(hold=...)`). Región 1 salto, horizonte 1 pulso (A33).
-- **Predictora:** solo la física del mini-simulador. Los residuos del ensamble gris no se usan para decidir (`predictor.use` es False por defecto y corrigen el estado final de las calles entrantes, no una demora integrada); solo se usan en el diagnóstico.
+- **Predictora** (`mpc.predictor`, A34): `"physics"` (por defecto) = la física del mini-simulador, como arriba; `"greybox"` = el ensamble gris (física + residuos ya entrenados de `build/predictor/`). Los residuos corrigen el estado **al final** del horizonte de las calles que entran al cruce (no una demora integrada), así que con `greybox` el costo sale de ese estado final: vehículos detenidos corregidos de la región × 180 s (proxy de demora) + λ_sb × P(desborde) × vehículos detenidos; en las demás calles de la región se usa la física. En ambos casos el diagnóstico compara metros detenidos predichos y reales.
 - **Objetivo robusto** J = media + 0,5 × (p90 − media) del TTI B abierto sobre las 10 semillas retenidas (A30).
 
 **Costo por decisión** (todo el pulso, todos los cruces y verdes, 2 rondas, 1 proceso): **0,37 s** con 7 opciones y **0,51 s** con 11. Un episodio de 20 pulsos tarda ~20 s con MPC. La validación completa (100 episodios nuevos, 2 procesos a 200 % de CPU) tardó 17 min; los controles fijo, Webster, max_pressure y e2-head-long se reutilizaron de `results/validation-e3.json` (x1.0 es idéntico a c0 y se omitió).
@@ -617,3 +617,31 @@ signos correctos.
 La física sola es **peor que no predecir nada** en metros detenidos por calle (error 3,2 m contra 3,0 m; sesgo +0,6 m) y capta solo parte del cambio real (r ≈ 0,4); los residuos la mejoran claramente (error −17 %, r ≈ 0,68). El costo de decisión usa solo la física, y es una demora local integrada que no se pudo comparar con la realizada (el núcleo no entrega la demora por región por pulso), así que el diagnóstico es indirecto. Próximo paso natural, no hecho: llevar la corrección de residuos al costo (p. ej. con el estado final corregido como término de cola) o calibrar λ_sb y la región; no se probó variar ninguno de los valores iniciales.
 
 **Atajos:** λ_sb, rondas, región y horizonte quedaron en su valor inicial sin barrido; la demora es la cola muestreada cada 30 s por copia (el kernel Rust solo entrega la demora total de la unión); escenario x1.0 omitido por ser idéntico a c0.
+
+
+### MPC con la predictora corregida (13-12-2026)
+
+Decisión del dueño: repetir el MPC ±15 con la predictora gris en el costo (`mpc.predictor = "greybox"`, A34; control `mpcg-15` en `validate_policy.py`; `results/validation-mpc-greybox.json`, que reutiliza las filas de `validation-mpc.json`). Mismas semillas retenidas 3001–3010 y los mismos 5 escenarios. Costo por decisión 0,37–0,38 s, igual que la física.
+
+**Chequeo previo del ranking** (`rank_check_mpc.py`, `results/rank-check-mpc.json`). En 96 casos (3 semillas 3101–3103 con plan Webster, pulsos 2, 6, 10 y 14, 8 verdes al azar por estado), las 7 opciones de un verde (±15 s) se ordenan por el costo de cada predictora y por el simulador real (clon con el verde cambiado, 4 semillas, demora acumulada en un pulso de las calles que entran y salen del cruce, los demás verdes fijos). Correlación de rangos de Spearman con el orden real:
+
+| Predictora | rho media | rho mediana | casos con rho > 0 | puesto real de la opción elegida (0 = mejor de 7) | demora real de la elegida vs «no cambiar» |
+|---|---|---|---|---|---|
+| física | 0,34 | 0,54 | 73 % | 2,28 | −14,6 veh·s |
+| gris (física + residuos) | 0,25 | 0,41 | 67 % | 2,38 | −2,8 veh·s |
+
+(Para comparar: la mejor opción real queda en promedio 72 veh·s por debajo de «no cambiar», y el rango real entre opciones es de 284 veh·s.) Las dos ordenan solo débilmente y los residuos **no mejoran** el orden de las opciones, lo empeoran un poco: corrigen bien el estado final por calle (error 2,4 contra 3,2 m), pero ese acierto promedio no se traduce en distinguir qué verde conviene cambiar. El ruido de las 4 semillas del simulador real limita rho (no se midió su techo).
+
+**Resultados** (TTI B abierto vs Webster, pareado, media ± error estándar, victorias de 10; J vs Webster):
+
+| Escenario | MPC ±15 física | vict. | J | **MPC ±15 gris** | vict. | J | e2-head-long | vict. | J |
+|---|---|---|---|---|---|---|---|---|---|
+| c0 | +2,7 ± 1,3 % | 3 | +0,6 % | **+7,4 ± 1,4 %** | 1 | +6,4 % | +1,2 ± 1,8 % | 4 | −0,0 % |
+| c0.5 | +4,6 ± 1,2 % | 1 | +4,6 % | **+6,3 ± 1,0 %** | 0 | +5,7 % | +4,4 ± 1,6 % | 2 | +4,0 % |
+| c1 | +4,9 ± 1,5 % | 2 | +2,1 % | **+10,0 ± 1,6 %** | 0 | +9,6 % | +0,1 ± 1,8 % | 5 | −1,3 % |
+| x0.8 | +2,7 ± 2,6 % | 4 | +3,9 % | **+6,7 ± 1,6 %** | 1 | +8,1 % | −1,7 ± 2,0 % | 6 | −1,2 % |
+| x1.2 | +2,7 ± 0,9 % | 2 | +2,0 % | **+7,2 ± 1,4 %** | 1 | +8,5 % | −0,0 ± 1,5 % | 5 | +0,6 % |
+
+**Lectura.** Con la predictora corregida el MPC queda **más lejos de Webster**: +6,3 a +10,0 % peor (0–1 victorias de 10), contra +2,7 a +4,9 % con la física, y su J es peor en todos los escenarios. Es coherente con el chequeo: el cuello de botella no es el error medio de metros detenidos por calle, sino que el costo no ordena bien las opciones de un verde. Que la física ya ordene mal (rho 0,34) explica por qué ninguna de las dos supera a Webster. No se sabe si el empeoramiento se debe a los residuos o a la forma del costo (cola final × horizonte en vez de cola integrada, A34); no se separaron.
+
+**Atajos:** costo gris con una sola definición (sin variar λ_sb ni el proxy de demora); chequeo de ranking con 96 casos, una región (calles del cruce) y 4 semillas por opción, sin techo de ruido; el ±5 con predictora gris no se corrió.

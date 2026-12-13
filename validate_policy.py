@@ -6,7 +6,8 @@
 Same warm-up/episode as train_es.py (900 s + 3600 s, 180 s pulses), new seeds,
 curriculum c in {0, .5, 1} and demand x0.8/1.0/1.2 at c=0. Controls: fixed, webster,
 cma (plans from results/), max_pressure, nets (runs/<name>/theta.npy) and `mpc-<d>`
-(model-predictive control, src/ai/mpc.py, options -d..+d s: mpc-5 steps of 1 s, mpc-15 steps of 5 s).
+(model-predictive control, src/ai/mpc.py, options -d..+d s: mpc-5 steps of 1 s, mpc-15 steps of 5 s;
+`mpcg-<d>`: same with the grey-box predictor, params.mpc.predictor).
 
     --scenarios c0,c0.5,c1,x0.8,x1.2     (x1.0 = c0, identical runs)
     --reuse results/validation-e3.json   rows of controls already there are not rerun
@@ -65,7 +66,8 @@ def job(j):
     setup = Setup(traffic_level=tl)
     if kind == "mpc":
         d = int(name.split("-")[1])
-        params = AIParams.from_dict({"mpc": {"max_delta_s": d, "step_s": MPC_STEP.get(d, 1)}})
+        pred = "greybox" if name.startswith("mpcg-") else "physics"
+        params = AIParams.from_dict({"mpc": {"max_delta_s": d, "step_s": MPC_STEP.get(d, 1), "predictor": pred}})
         r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, mpc=True)
         return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS},
                 "mpc_decide_s": r["mpc"]["decide_s_mean"], "mpc": r["mpc"]}
@@ -100,7 +102,7 @@ def main():
     ap.add_argument("--reuse", default="", help="earlier validation json: its rows are reused (same control, seed, scenario)")
     a = ap.parse_args()
     seeds = [int(s) for s in a.seeds.split(",")]
-    ctrls = [(c if not c.startswith("mpc-") else "mpc", c) for c in a.controls.split(",") if c]
+    ctrls = [("mpc" if c.startswith(("mpc-", "mpcg-")) else c, c) for c in a.controls.split(",") if c]
     ctrls += [("net", n) for n in a.nets.split(",") if n]
     scs = a.scenarios.split(",")
     old = {}
