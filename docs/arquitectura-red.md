@@ -578,3 +578,42 @@ presupuesto lo permite, `merit_seeds=16` con H=1 da r ≈ 0,58 y signo ≈ 0,63 
 unos 10 min a 14 procesos en vez de 5). Antes de lanzar un run largo conviene comparar la dirección del mérito de H=1 contra la de H=2 sobre el
 mismo pool (sesgo), y probar si exigir un umbral de |mérito| (descartar pares casi nulos) mejora la fracción de
 signos correctos.
+
+
+## Control predictivo (MPC) (13-12-2026)
+
+**Qué es, en palabras simples.** Decisión del dueño tras una semana en que todo lo aprendido terminó en «Webster ± 2 %»: en vez de entrenar, cada pulso de 180 s el controlador *prueba* en el simulador pequeño (la predictora de física) qué pasaría con cada cambio posible de cada verde, y se queda con el que deja menos demora. No aprende nada: usa `Lookahead` (una copia de la subred local, 1 salto alrededor del cruce, por cada verde y opción), con los demás verdes fijos. Código en `src/ai/mpc.py`; se usa como un tipo de control más (`run_episode(..., mpc=True)`, `validate_policy.py --controls mpc-5,mpc-15`).
+
+- **Acción ampliada:** cada verde cambia −15…+15 s en pasos de 5 s (7 opciones, `mpc-15`) por pulso, recortado a 5–60 s; `mpc-5` es la variante de 11 opciones −5…+5 en pasos de 1 s (A29).
+- **Costo de una opción** = demora predicha (veh·s de cola en la región, integrada con muestras cada 30 s) + λ_sb × Σ calles (rampa 0–1 de la razón de cola desde 0,6 hasta 1) × (vehículos en cola de la calle), con λ_sb = 60 s (A31).
+- **Descenso por coordenadas, 2 rondas** (A32): la segunda ronda repite la predicción con la elección de la primera en los demás verdes (`GreyBoxEnsemble.rebase`, `Lookahead.run(hold=...)`). Región 1 salto, horizonte 1 pulso (A33).
+- **Predictora:** solo la física del mini-simulador. Los residuos del ensamble gris no se usan para decidir (`predictor.use` es False por defecto y corrigen el estado final de las calles entrantes, no una demora integrada); solo se usan en el diagnóstico.
+- **Objetivo robusto** J = media + 0,5 × (p90 − media) del TTI B abierto sobre las 10 semillas retenidas (A30).
+
+**Costo por decisión** (todo el pulso, todos los cruces y verdes, 2 rondas, 1 proceso): **0,37 s** con 7 opciones y **0,51 s** con 11. Un episodio de 20 pulsos tarda ~20 s con MPC. La validación completa (100 episodios nuevos, 2 procesos a 200 % de CPU) tardó 17 min; los controles fijo, Webster, max_pressure y e2-head-long se reutilizaron de `results/validation-e3.json` (x1.0 es idéntico a c0 y se omitió).
+
+**Resultados** (semillas retenidas 3001–3010; `results/validation-mpc.json`). TTI B abierto vs Webster, pareado por semilla (media ± error estándar, victorias de 10; negativo = mejor) y J vs Webster:
+
+| Escenario | MPC ±5 TTI B | victorias | J | MPC ±15 TTI B | victorias | J | e2-head-long TTI B | max_pressure TTI B |
+|---|---|---|---|---|---|---|---|---|
+| c0 | +4,4 ± 1,7 % | 3 | +1,0 % | +2,7 ± 1,3 % | 3 | +0,6 % | +1,2 ± 1,8 % | −0,9 ± 2,6 % |
+| c0.5 | +7,9 ± 1,1 % | 0 | +5,3 % | +4,6 ± 1,2 % | 1 | +4,6 % | +4,4 ± 1,6 % | +2,6 ± 1,7 % |
+| c1 | +5,9 ± 1,2 % | 1 | +5,7 % | +4,9 ± 1,5 % | 2 | +2,1 % | +0,1 ± 1,8 % | +2,9 ± 1,9 % |
+| x0.8 | +5,8 ± 1,7 % | 1 | +5,6 % | +2,7 ± 2,6 % | 4 | +3,9 % | −1,7 ± 2,0 % | +1,9 ± 1,7 % |
+| x1.2 | +3,7 ± 1,0 % | 1 | +4,1 % | +2,7 ± 0,9 % | 2 | +2,0 % | −0,0 ± 1,5 % | +1,3 ± 1,3 % |
+
+(J de e2-head-long vs Webster: −0,0 / +4,0 / −1,3 / −1,2 / +0,6 %; de max_pressure: −3,5 / +2,1 / +0,6 / +2,2 / +1,0 %.) El resumen completo (media, p90 y J de cada control y escenario) está en el JSON.
+
+**Lectura.** El MPC **no supera a Webster** en ningún escenario: queda entre +2,7 % y +4,9 % peor con ±15 (solo gana 1–4 de 10 semillas) y peor aún con ±5. Con 7 opciones de paso 5 s queda mejor que con 11 de paso 1 s, o sea que la acción ancha ayuda un poco, pero no lo suficiente. En J (robustez) la ventaja es nula o negativa. El MPC cambia los verdes con fuerza (cambio medio absoluto 5,5 s por verde y pulso con ±15, 2,4 s con ±5), lo que sugiere que reacciona a diferencias de costo predicho que no se cumplen.
+
+**¿Limita el error de la predictora?** Probablemente sí. Diagnóstico barato: en cada pulso se compara, por calle, los metros detenidos predichos para el plan elegido con los realizados al pulso siguiente (promedio de las 100 corridas MPC):
+
+| Predicción | Error absoluto medio (m) | r del cambio predicho vs real |
+|---|---|---|
+| «nada cambia» (persistencia) | 2,9–3,0 | — |
+| física sola (la que decide) | 3,2 | 0,40–0,43 |
+| física + residuos | 2,4–2,5 | 0,68 |
+
+La física sola es **peor que no predecir nada** en metros detenidos por calle (error 3,2 m contra 3,0 m; sesgo +0,6 m) y capta solo parte del cambio real (r ≈ 0,4); los residuos la mejoran claramente (error −17 %, r ≈ 0,68). El costo de decisión usa solo la física, y es una demora local integrada que no se pudo comparar con la realizada (el núcleo no entrega la demora por región por pulso), así que el diagnóstico es indirecto. Próximo paso natural, no hecho: llevar la corrección de residuos al costo (p. ej. con el estado final corregido como término de cola) o calibrar λ_sb y la región; no se probó variar ninguno de los valores iniciales.
+
+**Atajos:** λ_sb, rondas, región y horizonte quedaron en su valor inicial sin barrido; la demora es la cola muestreada cada 30 s por copia (el kernel Rust solo entrega la demora total de la unión); escenario x1.0 omitido por ser idéntico a c0.

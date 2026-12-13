@@ -171,12 +171,13 @@ def get_net(params: AIParams) -> TrafficNet:
 
 def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIParams | None = None,
                 setup: Setup | None = None, policy_mode: str = "argmax", policy_seed: int = 0,
-                plan=None, warm_plan=None, options=None) -> dict:
+                plan=None, warm_plan=None, options=None, mpc=False) -> dict:
     """One episode. `theta`: parameter vector of the TrafficNet; None = no
     network: the greens stay as they are, or become `plan` (list of greens per
     controller, set right after the warm-up; `warm_plan`: the plan is also
     the one of the warm-up). `options`: a fixed option index for every green
-    instead of the network (tests)."""
+    instead of the network (tests). `mpc`: no network, the greens come from the
+    model-predictive controller (src/ai/mpc.py, params.mpc: option set, lambda, rounds)."""
     params = params or AIParams()
     setup = setup or Setup()
     env = params.env
@@ -196,6 +197,10 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         set_flat(net, theta)
     cons = ConsequenceProvider(b, params) if (net is not None and params.predictor.use) else None
     t_cons = 0.0
+    ctl = None
+    if mpc:
+        from src.ai.mpc import MPC
+        ctl = MPC(b, params)
     gen = torch.Generator().manual_seed(int(policy_seed))
     memory = None
     mods = 0.0
@@ -212,7 +217,14 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     center = env.max_delta_s
     opt_counts = np.zeros(env.n_options, dtype=np.int64)
     for _ in range(n_pulses):
-        if net is not None or options is not None:
+        if ctl is not None:
+            ta = time.time()
+            new = ctl.decide(sim, greens)
+            mods += float(np.abs(b.flat_greens(new) - b.flat_greens(greens)).mean())
+            greens = new
+            push(greens)
+            t_net += time.time() - ta
+        elif net is not None or options is not None:
             ta = time.time()
             obs = b.observe(sim, greens)
             if net is not None:
@@ -241,6 +253,8 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
             t_net += time.time() - ta
         sim.step(env.pulse_s)
         b.update_matrix(sim)
+        if ctl is not None:
+            ctl.after_step(sim)
     m = sim.metrics.window()
     tti = sim.metrics.tti(True)
     delay_s = m["total_delay_s"] + m["entry_wait_s"]
@@ -259,6 +273,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "seed": int(seed), "curriculum": float(curriculum),
         "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
         "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
+        **({"mpc": ctl.summary()} if ctl is not None else {}),
     }
 
 

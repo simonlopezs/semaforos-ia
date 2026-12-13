@@ -5,7 +5,15 @@
 
 Same warm-up/episode as train_es.py (900 s + 3600 s, 180 s pulses), new seeds,
 curriculum c in {0, .5, 1} and demand x0.8/1.0/1.2 at c=0. Controls: fixed, webster,
-cma (plans from results/), max_pressure, and nets (runs/<name>/theta.npy)."""
+cma (plans from results/), max_pressure, nets (runs/<name>/theta.npy) and `mpc-<d>`
+(model-predictive control, src/ai/mpc.py, options -d..+d s: mpc-5 steps of 1 s, mpc-15 steps of 5 s).
+
+    --scenarios c0,c0.5,c1,x0.8,x1.2     (x1.0 = c0, identical runs)
+    --reuse results/validation-e3.json   rows of controls already there are not rerun
+
+Besides TTI B open, the summary has the robust objective of the owner's strategy (A30):
+J = mean + w (p90 - mean) of TTI B open over the seeds, w = params.mpc.robust_weight,
+per controller and scenario, and J vs webster in %."""
 from __future__ import annotations
 
 import argparse
@@ -28,6 +36,14 @@ WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 SCENARIOS = {"c0": (0.0, 1.0), "c0.5": (0.5, 1.0), "c1": (1.0, 1.0),
              "x0.8": (0.0, 0.8), "x1.0": (0.0, 1.0), "x1.2": (0.0, 1.2)}
 KEYS = ["tti_b_open", "tti_a_open", "spillback_s", "mean_abs_change_s", "virtual_backlog"]
+MPC_STEP = {5: 1, 15: 5}      # option step (s) of mpc-5 (11 options) and mpc-15 (7 options)
+
+
+def robust_j(v, w: float) -> dict:
+    """J = mean + w (p90 - mean), lower is better (A30)."""
+    v = np.asarray(v, float)
+    m, p90 = float(v.mean()), float(np.percentile(v, 90))
+    return {"mean": m, "p90": p90, "J": m + w * (p90 - m)}
 
 
 def mp_episode(seed, c, setup, params):
@@ -47,6 +63,12 @@ def job(j):
     kind, name, seed, sc = j["kind"], j["name"], j["seed"], j["sc"]
     c, tl = SCENARIOS[sc]
     setup = Setup(traffic_level=tl)
+    if kind == "mpc":
+        d = int(name.split("-")[1])
+        params = AIParams.from_dict({"mpc": {"max_delta_s": d, "step_s": MPC_STEP.get(d, 1)}})
+        r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, mpc=True)
+        return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS},
+                "mpc_decide_s": r["mpc"]["decide_s_mean"], "mpc": r["mpc"]}
     if kind == "net":
         cfg = json.loads(Path(f"runs/{name}/config.json").read_text())
         params = AIParams.from_dict(cfg["params"])
@@ -72,18 +94,28 @@ def main():
     ap.add_argument("--processes", type=int, default=14)
     ap.add_argument("--seeds", default=",".join(str(s) for s in range(3001, 3011)))
     ap.add_argument("--nets", default="imitation-webster,e2-d,e2-head-long")
+    ap.add_argument("--controls", default="fixed,webster,cma,max_pressure",
+                    help="comma list of fixed, webster, cma, max_pressure, mpc-<d>")
+    ap.add_argument("--scenarios", default=",".join(SCENARIOS))
+    ap.add_argument("--reuse", default="", help="earlier validation json: its rows are reused (same control, seed, scenario)")
     a = ap.parse_args()
     seeds = [int(s) for s in a.seeds.split(",")]
-    ctrls = [("fixed", "fixed"), ("webster", "webster"), ("cma", "cma"), ("max_pressure", "max_pressure")]
-    ctrls += [("net", n) for n in a.nets.split(",")]
+    ctrls = [(c if not c.startswith("mpc-") else "mpc", c) for c in a.controls.split(",") if c]
+    ctrls += [("net", n) for n in a.nets.split(",") if n]
+    scs = a.scenarios.split(",")
+    old = {}
+    if a.reuse:
+        for r in json.loads(Path(a.reuse).read_text())["runs"]:
+            old[(r["control"], r["seed"], r["sc"])] = r
+    rows = [old[(n, s, sc)] for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) in old]
     jobs = [{"kind": k, "name": n, "seed": s, "sc": sc}
-            for sc in SCENARIOS for s in seeds for k, n in ctrls]
+            for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) not in old]
+    print(f"{len(rows)} rows reused, {len(jobs)} to run", flush=True)
     t0 = time.time()
-    rows = []
     with ProcessPoolExecutor(a.processes) as ex:
         for i, r in enumerate(ex.map(job, jobs, chunksize=1)):
             rows.append(r)
-            if i % 20 == 0:
+            if i % 5 == 0:
                 print(f"{i + 1}/{len(jobs)} {time.time() - t0:.0f}s", flush=True)
     by = {}
     for r in rows:
@@ -95,9 +127,16 @@ def main():
             s = {}
             for k in KEYS:
                 v = [runs[x][k] for x in seeds]
-                if v[0] is None:
+                if v[0] is None or k not in runs[seeds[0]]:
                     continue
                 s[k] = {"mean": float(np.mean(v)), "se": float(np.std(v, ddof=1) / np.sqrt(len(v)))}
+            w = AIParams().mpc.robust_weight
+            s["robust"] = robust_j([runs[x]["tti_b_open"] for x in seeds], w)
+            if "webster" in d:
+                jw = robust_j([d["webster"][x]["tti_b_open"] for x in seeds], w)["J"]
+                s["robust"]["J_pct_vs_webster"] = 100 * (s["robust"]["J"] / jw - 1)
+            if "mpc_decide_s" in runs[seeds[0]]:
+                s["mpc_decide_s"] = float(np.mean([runs[x]["mpc_decide_s"] for x in seeds]))
             for ref in ("fixed", "webster"):
                 pct = [100 * (runs[x]["tti_b_open"] / d[ref][x]["tti_b_open"] - 1) for x in seeds]
                 s[f"pct_vs_{ref}"] = {"mean": float(np.mean(pct)), "se": float(np.std(pct, ddof=1) / np.sqrt(len(pct))),
@@ -105,6 +144,13 @@ def main():
             summary[sc][name] = s
     Path(a.out).write_text(json.dumps({"seeds": seeds, "scenarios": SCENARIOS, "summary": summary,
                                        "runs": rows, "wall_s": time.time() - t0}, indent=1))
+    for sc, dd in summary.items():
+        print(sc)
+        for name, s in dd.items():
+            rb, pw = s["robust"], s["pct_vs_webster"]
+            print(f"  {name:14s} TTI {s['tti_b_open']['mean']:.3f}  p90 {rb['p90']:.3f}  J {rb['J']:.3f} "
+                  f"({rb.get('J_pct_vs_webster', float('nan')):+.1f}% vs webster)  "
+                  f"paired {pw['mean']:+.1f}±{pw['se']:.1f}% wins {pw['wins']}/{pw['n']}")
     print("done", time.time() - t0)
 
 

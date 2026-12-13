@@ -153,17 +153,22 @@ class ConsequenceProvider:
         n, self._pulse = self._pulse, self._pulse + 1
         if k > 1 and n % k and self._last is not None:
             return self._last              # skipped pulse (A22): reuse the last consequences
+        self.bind(sim, int(pp.horizon_pulses))
+        self._last = consequence_features(self.gb, None, self.params)
+        return self._last
+
+    def bind(self, sim, horizon: int) -> GreyBoxEnsemble:
+        """Update the rates and bind the ensemble to the current state (once per
+        pulse); `tensor` and the MPC both start here."""
         snap = snapshot(sim)
         if self.prev is not None:
             self.rates.update(counter_delta(self.prev["counters"], snap["counters"]),
                               snap["time"] - self.prev["time"])
         tm = self.builder.tm
-        h = int(pp.horizon_pulses)
         self.gb.bind(snap, self.prev, tm.lane_share(), tm.dir_share(), self.rates.src(),
-                     self.rates.sink(), horizon=h)
+                     self.rates.sink(), horizon=horizon)
         self.prev = snap
-        self._last = consequence_features(self.gb, None, self.params)
-        return self._last
+        return self.gb
 
 
 if __name__ == "__main__":

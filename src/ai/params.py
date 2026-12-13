@@ -209,6 +209,38 @@ class E3Params:
 
 
 # ---------------------------------------------------------------------------
+# Model-predictive control (docs/arquitectura-red.md, «Control predictivo (MPC)»)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class MPCParams:
+    # A29: option set: change per green and pulse -max_delta_s..+max_delta_s in steps of step_s
+    # (±15 step 5 = 7 options; ±5 step 1 = the 11 options of the network)
+    max_delta_s: int = _f(15, "A29")
+    step_s: int = _f(5, "A29")
+    # A30: objective J = mean(TTI B open) + robust_weight * (p90 - mean) over the held-out seeds
+    # (a validation metric, not used inside the controller)
+    robust_weight: float = _f(0.5, "A30")
+    # A31: spillback penalty = lambda_sb_s x (vehicles queued on a dir) x (0..1 ramp of its queue
+    # ratio from spill_theta to full): a full spillback costs like lambda_sb_s s of delay of every
+    # vehicle of the affected queue
+    lambda_sb_s: float = _f(60.0, "A31")
+    # A32: coordinate-descent rounds (round k+1 holds the other greens at round k's choice)
+    rounds: int = _f(2, "A32")
+    # A33: region (hops around the controller's node) and horizon (pulses) of the prediction;
+    # report_s = sampling of the queue for the delay integral (s)
+    hops: int = _f(1, "A33")
+    horizon_pulses: int = _f(1, "A33")
+    report_s: float = _f(30.0, "A33")
+    diagnose: bool = True             # also record predicted vs realized stopped metres per dir
+
+    @property
+    def deltas(self) -> list:
+        n = int(self.max_delta_s // self.step_s)
+        return [float(self.step_s * k) for k in range(-n, n + 1)]
+
+
+# ---------------------------------------------------------------------------
 # World randomization per episode (A11–A14, A16)
 # ---------------------------------------------------------------------------
 
@@ -245,6 +277,7 @@ class AIParams:
     es: ESParams = field(default_factory=ESParams)
     world: RandomizationParams = field(default_factory=RandomizationParams)
     e3: E3Params = field(default_factory=E3Params)
+    mpc: MPCParams = field(default_factory=MPCParams)
 
     def to_dict(self) -> dict:
         return asdict(self)

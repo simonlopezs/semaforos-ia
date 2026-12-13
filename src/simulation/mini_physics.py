@@ -653,10 +653,13 @@ class Lookahead:
         return self
 
     def run(self, st: PhysState, signal_state, signal_plans, base_g: np.ndarray, base_rec: dict,
-            report_every: int, plans_at: dict | None = None) -> dict:
+            report_every: int, plans_at: dict | None = None, hold: dict | None = None) -> dict:
         """One run of every copy. `base_g` / `base_rec`: green and record
         (run(record=True)) of the full network's base run. Returns, per
-        copy, the reports (union dirs) and index arrays to read them."""
+        copy, the reports (union dirs) and index arrays to read them.
+        `hold` {controller: greens}: the other stages of the option's controller
+        stay at these greens (the option still adds its delta to the current
+        green of its own stage); used by the second round of the MPC."""
         if not self._built:
             self.build([len(pl[0]) for pl in signal_plans])
         p = self.params
@@ -674,7 +677,7 @@ class Lookahead:
         for k, (c, j, o) in enumerate(self.copies):
             (stage, iv, tin, *_), (greens, pending, yel, ar) = signal_state[c], signal_plans[c]
             cur = list(pending if pending is not None else greens)
-            new = list(cur)
+            new = list(hold[c]) if hold and c in hold else list(cur)
             new[j] = float(np.clip(cur[j] + self.deltas[o], 5.0, 60.0))
             pa = {0: new}
             if plans_at:

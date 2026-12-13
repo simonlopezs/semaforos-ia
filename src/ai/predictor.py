@@ -356,6 +356,15 @@ class GreyBoxEnsemble(PredictorEnsemble):
         self.ctx.update(base_g=g, base=base)
         return self
 
+    def rebase(self, changes: dict) -> None:
+        """Redo the base run of the bound pulse with `changes` {controller: greens}
+        set now (A5) for the other controllers: the second round of the MPC
+        evaluates every option holding the others at the first round's choice."""
+        from src.simulation.mini_physics import movement_green_fast
+        g = movement_green_fast(self.net.mv_ctrl, self.net.mv_grant, self.ctx["sig"], self.ctx["plans"],
+                                self.ctx["H"], {0: changes} if changes else None, dt=self.p.dt)
+        self.ctx.update(base_g=g, base=self.sim.run(self.ctx["state"], g, int(180 / self.p.dt), record=True))
+
     def _correct(self, rep: dict, g: np.ndarray, h: int, rows=None) -> dict:
         st = self.ctx["state"]
         gs = DirFeatures.green_share(self.net, g, st.share, self.topo.n_dirs)
