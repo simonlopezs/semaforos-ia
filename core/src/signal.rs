@@ -54,6 +54,24 @@ pub struct Controller {
     pub switches: u64,
     /// Plan queued by `set_plan`: applied when the running cycle ends.
     pub pending_plan: Option<Vec<f64>>,
+    /// Controller clock (s): starts at the simulation time, advanced in `step`.
+    pub clock: f64,
+    /// Coordination (A52): stage 0 should start at `phase + k * period` on the clock.
+    pub sync: Option<Sync>,
+    /// Extra seconds on the green of stage 0 in the cycle in progress (closed loop on `sync`).
+    pub shift_now: f64,
+    /// Clock time at which stage 0 last started (NaN before the first start seen).
+    pub last_start: f64,
+}
+
+/// Target phase of a coordinated controller; `lo`/`hi` bound the stage-0 green
+/// the correction may produce.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sync {
+    pub period: f64,
+    pub phase: f64,
+    pub lo: f64,
+    pub hi: f64,
 }
 
 impl Controller {
@@ -102,6 +120,18 @@ impl Controller {
         Ok(())
     }
 
+    /// Start (or stop, with None) steering the start of stage 0 to
+    /// `phase + k * period` (clock time). Each time stage 0 starts, its green is
+    /// lengthened or shortened by the error of the NEXT start (never beyond
+    /// [lo, hi]); the rest is corrected in the following cycles. Without it
+    /// nothing changes.
+    pub fn set_sync(&mut self, sync: Option<Sync>) {
+        self.sync = sync;
+        if sync.is_none() {
+            self.shift_now = 0.0;
+        }
+    }
+
     pub fn apply_offset(&mut self) {
         let c = self.cycle_length();
         if self.mode == Mode::Fixed && c > 0.0 {
@@ -110,6 +140,7 @@ impl Controller {
     }
 
     pub fn step(&mut self, dt: f64) {
+        self.clock += dt;
         self.time_in_interval += dt;
         loop {
             match self.interval {
@@ -137,11 +168,30 @@ impl Controller {
                             self.fixed_green = g;
                         }
                     }
+                    if self.current_stage == 0 {
+                        self.on_stage0_start();
+                    }
                     self.interval = Interval::Green;
                     self.switches += 1;
                 }
             }
         }
+    }
+
+    /// Stage 0 has just started (time_in_interval = time already elapsed in it).
+    fn on_stage0_start(&mut self) {
+        let start = self.clock - self.time_in_interval;
+        self.last_start = start;
+        self.shift_now = 0.0;
+        let Some(sy) = self.sync else { return };
+        if self.mode != Mode::Fixed || self.n_stages() < 2 || sy.period <= 0.0 {
+            return;
+        }
+        let predicted = start + self.cycle_length();
+        let k = ((predicted - sy.phase) / sy.period).round();
+        let err = sy.phase + k * sy.period - predicted;
+        let g0 = self.fixed_green[0];
+        self.shift_now = err.clamp(sy.lo - g0, (sy.hi - g0).max(sy.lo - g0));
     }
 
     fn green_decision(&mut self) -> Option<(usize, f64)> {
@@ -152,7 +202,10 @@ impl Controller {
         let t = self.time_in_interval;
         let following = (self.current_stage + 1) % n;
         if self.mode == Mode::Fixed {
-            let limit = self.fixed_green[self.current_stage];
+            let mut limit = self.fixed_green[self.current_stage];
+            if self.current_stage == 0 {
+                limit += self.shift_now;
+            }
             return if t >= limit { Some((following, limit)) } else { None };
         }
         let mut req = self.requested_stage;

@@ -22,7 +22,7 @@ use pyo3::types::{PyDict, PyList};
 
 use demand::{Demand, HourTable};
 use network::*;
-use signal::{Controller, Interval, Mode};
+use signal::{Controller, Interval, Mode, Sync};
 use sim::Sim;
 use vehicle::Vehicle;
 
@@ -349,6 +349,10 @@ fn parse_network(e: &Bound<'_, PyDict>) -> PyResult<(Network, Vec<Controller>, f
                 requested_stage: opt(req[k]),
                 switches: switches[k],
                 pending_plan: None,
+                clock: time,
+                sync: None,
+                shift_now: 0.0,
+                last_start: f64::NAN,
             }
         })
         .collect();
@@ -964,6 +968,24 @@ impl Core {
         d.set_item("tail_to_upstream_m", s.tail_to_upstream_m)?;
         d.set_item("entry_free_m", s.entry_free_m)?;
         Ok(d)
+    }
+
+    /// Coordination (A52): steer controller `controller` so that its stage 0
+    /// starts at `phase + k * period` of the simulation clock; `period <= 0`
+    /// switches it off. The correction goes into the green of stage 0, within [lo, hi].
+    fn set_sync(&mut self, controller: usize, period: f64, phase: f64, lo: f64, hi: f64) -> PyResult<()> {
+        let c = self.sim.controllers.get_mut(controller).ok_or_else(|| PyIndexError::new_err("controller"))?;
+        c.set_sync(if period > 0.0 { Some(Sync { period, phase, lo, hi }) } else { None });
+        Ok(())
+    }
+
+    /// Per controller: (clock time stage 0 last started or NaN, shift now, phase target or NaN).
+    fn sync_state(&self) -> Vec<(f64, f64, f64)> {
+        self.sim
+            .controllers
+            .iter()
+            .map(|c| (c.last_start, c.shift_now, c.sync.map_or(f64::NAN, |s| s.phase)))
+            .collect()
     }
 
     /// Per controller: (fixed greens, pending plan or None, yellow, all red).
