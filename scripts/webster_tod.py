@@ -19,7 +19,7 @@ from pathlib import Path
 from src.simulation.control import webster_greens
 from src.simulation.parallel import EnvSpec, run_many
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 
 

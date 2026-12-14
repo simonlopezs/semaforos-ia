@@ -1,0 +1,14 @@
+{
+ "doc": "Verificaciones en terreno o con Street View que corrigen el mapa de OSM. Las lee src/simulation/cities/osm_import.py (--field, por defecto este archivo): signal = los cruces a menos de radius_m quedan con semaforo; riro = entrada y salida solo por la derecha (bandejon fisico): en los cruces a menos de radius_m donde esta la via mayor, solo se permiten los virajes a la derecha y los movimientos de frente de la via mayor.",
+ "points": [
+  {"name": "Avenida Amunátegui / Ruta 5 Norte", "latlon": [-29.90997, -71.25874], "radius_m": 30,
+   "signal": true,
+   "source": "Street View, 13-12-2026 (agente líder): semáforos visibles, junto al terminal de buses. En OSM hay 5 nodos traffic_signals; el importador v1 lo descartaba por la regla de un solo eje."},
+  {"name": "Alberto Solari Magnasco / Ruta 5 Norte", "latlon": [-29.91215, -71.25968], "radius_m": 45,
+   "riro": "Ruta 5 Norte",
+   "source": "Street View, 13-12-2026 (agente líder): sin semáforo; acceso al mall con bandejón elevado en la Ruta 5, solo entrada y salida por la derecha. En OSM ya es así (Solari son ramales de un sentido que salen y entran a la calzada norte-sur)."},
+  {"name": "Eduardo de la Barra / Ruta 5 Norte", "latlon": [-29.90298, -71.25656], "radius_m": 20,
+   "riro": "Ruta 5 Norte", "certainty": "probable",
+   "source": "Street View, 13-12-2026 (agente líder): sin semáforo; solera en el bandejón de la Ruta 5 y pasarela peatonal cerca: muy probablemente solo derecha. OSM dibuja una abertura del bandejón (way 222406689, 12 m) con dos restricciones (9873655 no_left_turn desde la calzada norte y 14491559 no_u_turn), o sea viraje a la izquierda de entrada y salida permitido. Se aplica lo visto en terreno."}
+ ]
+}

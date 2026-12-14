@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 from src.simulation.cities.osm_city import build_osm_city
-from src.simulation.cities.osm_import import _main_road, _split_by_axis, import_overpass
+from src.simulation.cities.osm_import import (FIELD_DEFAULT, _main_road, _split_by_axis,
+                                              _split_fallback, import_overpass, load_field)
 from src.simulation.config import SimulationConfig
 from src.simulation.simulator import Simulator
 
@@ -15,8 +16,9 @@ BBOX = (-29.9110, -71.2640, -29.8950, -71.2400)
 
 def test_import_is_deterministic_and_matches_committed_network():
     data = json.loads(OSM.read_text())
-    a = import_overpass(data, BBOX, name="La Serena centro")
-    b = import_overpass(data, BBOX, name="La Serena centro")
+    field = load_field(ROOT / FIELD_DEFAULT, BBOX)
+    a = import_overpass(data, BBOX, name="La Serena centro", field=field)
+    b = import_overpass(data, BBOX, name="La Serena centro", field=field)
     assert a == b
     committed = json.loads(NET.read_text())
     assert a["report"] == committed["report"]
@@ -29,6 +31,14 @@ def test_split_by_axis_pairs_opposite_headings():
     stages = _split_by_axis([("n", 270.0), ("s", 92.0), ("e", 178.0), ("w", 3.0)])
     assert sorted(map(sorted, stages)) == [["e", "w"], ["n", "s"]]
     assert _split_by_axis([("a", 0.0), ("b", 181.0)]) is None
+
+
+def test_split_fallback_keeps_streets_together():
+    # Amunátegui / Ruta 5 Norte: every approach within 45° of one axis
+    names = {"am1": "Avenida Amunátegui", "am2": "Avenida Amunátegui", "r5": "Ruta 5 Norte"}
+    stages = _split_fallback([("am1", 205.0), ("am2", 30.0), ("r5", 69.0)], names, 30.0)
+    assert stages == [["am1", "am2"], ["r5"]]
+    assert _split_fallback([("a", 0.0)], {}, 0.0) is None
 
 
 def _leg(key, a, b, pts, rank=2, name="", lanes=1):
@@ -72,6 +82,11 @@ def test_boulevard_carriageways_are_separate_and_signals_switch_together():
     multi = [sgs for sgs in by_complex.values() if len(sgs) > 1]
     assert multi
     for sgs in multi:
+        # junctions whose approaches all share one axis are split by street
+        # (_split_fallback): the complex axis does not apply to them
+        sgs = [sg for sg in sgs if sg.get("split") != "fallback"]
+        if not sgs:
+            continue
         ref = sgs[0]["headings"][sgs[0]["stages"][0][0]]
         for sg in sgs:
             for k in sg["stages"][0]:

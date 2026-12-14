@@ -7,7 +7,7 @@ nodes (junction signals: nodes within CLUSTER_M of each other are one real junct
 compares each cluster with the model's controllers; also lists, for every non-signalised
 node of a list of hot nodes (results/audit-top-nodos.json), the OSM signals within 80 m.
 
-    .venv/bin/python scripts/audit_semaforos_osm.py data/cities/la-serena-aguirre-ruta5.json \
+    .venv/bin/python scripts/audit_semaforos_osm.py data/cities/la-serena-aguirre-ruta5-v1.json \
         --top results/audit-top-nodos.json --out results/audit-semaforos-osm.json
 """
 from __future__ import annotations

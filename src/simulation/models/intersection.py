@@ -46,6 +46,11 @@ class Intersection:
     # Unsignalised only: streets that form the main road. Their traffic has
     # priority over the rest. Empty = right-hand rule (the default in Chile).
     priority_street_ids: list[str] = field(default_factory=list)
+    # Movements (from street id, to street id) that are not allowed here
+    # (turn restrictions, right-in/right-out). The Rust core leaves them
+    # out of the network and routes around them; the Python reference
+    # simulator ignores them.
+    banned_movements: set[tuple[str, str]] = field(default_factory=set)
 
     # ---------------------------------------------------------------------------
     # Helpers

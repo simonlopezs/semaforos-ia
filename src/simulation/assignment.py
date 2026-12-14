@@ -4,7 +4,7 @@ the cordon matrix of a cut-out (which trips enter, leave or cross it, and
 where).
 
     python -m src.simulation.assignment data/cities/la-serena-coquimbo.json \\
-        --cutout data/cities/la-serena-aguirre-ruta5.json \\
+        --cutout data/cities/la-serena-aguirre-ruta5-v1.json \\
         -o data/demand/la-serena-aguirre-ruta5-cordon.json
 
 Method (classic four-step "assignment" step, kept simple):

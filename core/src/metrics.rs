@@ -19,6 +19,13 @@ pub struct Metrics {
     pub ap_arrivals: Vec<u64>,
     pub ap_arrivals_turn: Vec<u64>, // 4 per dir (through, right, left, u-turn)
     pub ap_spillback: Vec<f64>,
+    /// per dir: vehicles aborted by the trip timeout while on it
+    pub ap_aborted: Vec<u64>,
+    /// aborted for leaving the map (not the timeout)
+    pub aborted_offmap: u64,
+    /// trip time and optimal time of the aborted trips (they are also in trips_*)
+    pub aborted_real_s: f64,
+    pub aborted_opt_s: f64,
     pub total_delay_s: f64,
     pub total_stops: u64,
     pub completed_delay_s: f64,
@@ -31,7 +38,7 @@ pub struct Metrics {
     pub window_ratios: Vec<f64>,
     pub since_sample: f64,
     /// cumulative values at the previous window() (WINDOW_CUMULATIVE order)
-    pub last_window: [f64; 11],
+    pub last_window: [f64; 14],
 }
 
 /// Queue on one approach (metrics.queues()).
@@ -43,11 +50,12 @@ pub struct Queue {
     pub spillback: bool,
 }
 
-/// Keys of TrafficMetrics.snapshot(), in order; the first 11 cumulative
-/// ones are those window() differences.
-pub const WINDOW_CUMULATIVE: [&str; 11] = [
+/// Keys of TrafficMetrics.snapshot() (plus the abort bookkeeping); the
+/// cumulative ones are those window() differences.
+pub const WINDOW_CUMULATIVE: [&str; 14] = [
     "time_s", "completed_trips", "aborted_trips", "total_delay_s", "total_stops",
     "entry_wait_s", "spillback_s", "trips_real_s", "trips_opt_s", "trips_ratio_sum", "trips_n",
+    "aborted_offmap", "aborted_real_s", "aborted_opt_s",
 ];
 
 impl Metrics {
@@ -58,6 +66,7 @@ impl Metrics {
             ap_arrivals: vec![0; n_dirs],
             ap_arrivals_turn: vec![0; 4 * n_dirs],
             ap_spillback: vec![0.0; n_dirs],
+            ap_aborted: vec![0; n_dirs],
             ..Default::default()
         }
     }
@@ -212,6 +221,9 @@ impl Sim {
             ("trips_opt_s", m.trips_opt_s),
             ("trips_ratio_sum", m.trips_ratio_sum),
             ("trips_n", m.trips_n as f64),
+            ("aborted_offmap", m.aborted_offmap as f64),
+            ("aborted_real_s", m.aborted_real_s),
+            ("aborted_opt_s", m.aborted_opt_s),
         ]
     }
 
@@ -221,7 +233,7 @@ impl Sim {
     pub fn window(&mut self) -> Vec<(&'static str, f64)> {
         let snap = self.snapshot();
         let mut out = Vec::with_capacity(snap.len() + 3);
-        let mut cum = [0.0; 11];
+        let mut cum = [0.0; 14];
         for (k, val) in snap {
             if let Some(i) = WINDOW_CUMULATIVE.iter().position(|&c| c == k) {
                 cum[i] = val;
@@ -233,8 +245,11 @@ impl Sim {
         self.metrics.last_window = cum;
         let get = |k: &str| out.iter().find(|(x, _)| *x == k).map_or(0.0, |p| p.1);
         let (real, opt, rsum, n) = (get("trips_real_s"), get("trips_opt_s"), get("trips_ratio_sum"), get("trips_n"));
+        let (ar, ao) = (get("aborted_real_s"), get("aborted_opt_s"));
         out.push(("tti_total", if opt > 0.0 { real / opt } else { 0.0 }));
         out.push(("tti_mean", if n > 0.0 { rsum / n } else { 0.0 }));
+        // TTI B of the trips that reached their destination (aborts out)
+        out.push(("tti_completed", if opt - ao > 0.0 { (real - ar) / (opt - ao) } else { 0.0 }));
         // the same with what has not ended (under way + waiting to enter):
         // a plan cannot look good by leaving trips unfinished
         let (ur, uo, us, un) = self.unfinished_sums();

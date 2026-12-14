@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 OUT = Path("build/merit")
 PULSE = 180.0
 HORIZON = 3

@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 
 
 def spec(seed: int, warmup: float, traffic: float = 1.0):

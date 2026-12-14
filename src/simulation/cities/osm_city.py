@@ -99,6 +99,8 @@ def build_osm_city(
     for i in net["intersections"]:
         if i["priority"]:
             inter[i["key"]].priority_street_ids = [streets[k].id for k in i["priority"]]
+        if i.get("banned"):
+            inter[i["key"]].banned_movements = {(streets[a].id, streets[b].id) for a, b in i["banned"]}
 
     for sig in net["signals"]:
         node = inter[sig["node"]]

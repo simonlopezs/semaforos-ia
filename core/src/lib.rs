@@ -724,6 +724,31 @@ impl Core {
     fn aborted(&self) -> u64 {
         self.sim.aborted
     }
+    /// Per dir: vehicles aborted by the trip timeout while on it (cumulative).
+    fn aborted_by_dir(&self) -> Vec<u64> {
+        self.sim.metrics.ap_aborted.clone()
+    }
+    /// Consecutive (dir, dir) pairs in the routes of the vehicles alive
+    /// that have no movement in the network (should be 0: routes avoid
+    /// banned turns).
+    fn route_pairs_without_movement(&self) -> u64 {
+        let net = &self.sim.net;
+        let mut n = 0;
+        for v in self.sim.pool.v.iter().filter(|v| v.alive && v.has_route) {
+            for w in v.route.windows(2) {
+                if net.dirs.exit_node[w[0] as usize] >= 0 && !net.mov_of.contains_key(&(w[0], w[1])) {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+    /// (in dir, out dir) pairs at a node with no movement (banned turns);
+    /// routes avoid them when there is any.
+    #[getter]
+    fn banned_turns(&self) -> usize {
+        self.sim.router.n_banned()
+    }
     #[getter]
     fn trip_time_sum(&self) -> f64 {
         self.sim.trip_time_sum
@@ -922,7 +947,7 @@ impl Core {
 fn set_measure(d: &Bound<'_, PyDict>, k: &str, v: f64) -> PyResult<()> {
     match k {
         "vehicles" | "completed_trips" | "aborted_trips" | "total_stops" | "entry_backlog"
-        | "queued_vehicles" | "trips_n" => d.set_item(k, v.round() as i64),
+        | "queued_vehicles" | "trips_n" | "aborted_offmap" => d.set_item(k, v.round() as i64),
         _ => d.set_item(k, v),
     }
 }

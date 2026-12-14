@@ -80,7 +80,7 @@ def build(n: int, k: int):
 def bench_aguirre(seconds: float, traffic: float, stage2: bool = False) -> None:
     from src.simulation.fast_replay import (FULL_CONFIG, STAGE2_CONFIG, recording_sim, replay,
                                             run_python)
-    sim = recording_sim("data/cities/la-serena-aguirre-ruta5.json",
+    sim = recording_sim("data/cities/la-serena-aguirre-ruta5-v1.json",
                         {"traffic_level": traffic, "max_vehicles": 3000}, seed=1,
                         base=STAGE2_CONFIG if stage2 else FULL_CONFIG)
     core = semaforos_core.Core(export_network(sim), seed=1)

@@ -26,7 +26,7 @@ SAT_DEFAULT = 1800.0
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--city", default="data/cities/la-serena-aguirre-ruta5.json")
+    ap.add_argument("--city", default="data/cities/la-serena-aguirre-ruta5-v1.json")
     ap.add_argument("--cordon", default="data/demand/la-serena-aguirre-ruta5-cordon.json")
     ap.add_argument("--hour", type=int, default=7)
     ap.add_argument("--growth", type=float, default=1.5)

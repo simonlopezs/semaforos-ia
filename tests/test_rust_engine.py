@@ -17,14 +17,15 @@ from src.simulation.control import (  # noqa: E402
 )
 from src.simulation.parallel import EnvSpec, VecSim, build_sim, run_many  # noqa: E402
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 BASE = EnvSpec(seed=3, city=AGUIRRE, config={"traffic_level": 1.0, "max_vehicles": 3000},
                demand="eod", demand_options={"static": True}, start_hour=7.5,
                randomize_signals=False, warmup_s=60.0, engine="rust")
 
 
 # window() keys only the Rust core has (demand is never dropped)
-RUST_ONLY_KEYS = {"tti_total_open", "tti_mean_open", "virtual_backlog", "requests", "requests_served", "requests_unroutable"}
+RUST_ONLY_KEYS = {"tti_total_open", "tti_mean_open", "virtual_backlog", "requests", "requests_served", "requests_unroutable",
+                  "aborted_offmap", "aborted_real_s", "aborted_opt_s", "tti_completed"}   # abort bookkeeping (A1)
 
 
 @pytest.fixture(scope="module")

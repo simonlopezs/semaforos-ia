@@ -16,7 +16,8 @@ Indexing conventions:
   node    n       intersections, in City.intersections order;
                   nodes.in_dir_*: dirs ending at n (Intersection.street_ids order).
   movement m      (node, from street, to street) for every pair of a dir
-                  entering the node and a dir leaving it (U-turns included).
+                  entering the node and a dir leaving it (U-turns included),
+                  except Intersection.banned_movements (turn restrictions).
   controller c    one per signalised node, in Simulator.signalised_ids order
                   (by position: the same in every process).
 
@@ -186,8 +187,11 @@ def export_network(sim: Simulator, demand: bool = False) -> dict:
             if fo is not None and st.lanes_in(fo):
                 outs.append((st, fo))
         local: list[tuple[int, object]] = []
+        banned = it.banned_movements
         for a, fa in ins:
             for b, fb in outs:
+                if (a.id, b.id) in banned:
+                    continue  # turn restriction: not in the network (the router avoids it)
                 mv = build_movement(nid, it.position, it.stop_line_distance, a, b)
                 m = len(mov_keys)
                 mov_keys.append((nid, a.id, b.id))

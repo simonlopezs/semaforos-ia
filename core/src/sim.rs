@@ -625,7 +625,8 @@ fn reroute_for_lane(net: &Network, router: &mut Router, v: &mut Vehicle) -> bool
         if far < 0 {
             continue;
         }
-        let Some(nodes) = router.find_route(far as u32, dest_node, None) else { continue };
+        let fin = if v.route.len() > n_nodes { v.route.last().copied() } else { None };
+        let Some(nodes) = router.find_route(far as u32, dest_node, None, Some(to as u32), fin) else { continue };
         let (_, t) = router.path_metrics(net, &nodes);
         let s = net.dirs.street[to] as usize;
         let cost = t + net.streets.length[s] / net.streets.vmax[s].max(1.0);
@@ -1581,7 +1582,7 @@ impl Sim {
         let net = &self.net;
         let node = net.dirs.exit_node[v.route[k] as usize] as u32;
         let target = net.dirs.exit_node[v.route[n_nodes - 1] as usize] as u32;
-        let came_by = net.dirs.street[v.route[k] as usize];
+        let came_dir = v.route[k];
         let planned_next = net.dirs.exit_node[v.route[k + 1] as usize] as u32;
         let live = profile == NAVIGATOR;
         if live {
@@ -1592,7 +1593,7 @@ impl Sim {
         let ctg = self.rc.ctg(target, live);
         let w: &[f64] = if live { &self.rc.live } else { &self.router.ff };
         let next = if live {
-            let Some((nb, best)) = best_next(&self.router, node, came_by, ctg, w, None) else { return };
+            let Some((nb, best)) = best_next(&self.router, node, came_dir, ctg, w, None) else { return };
             if nb == planned_next {
                 return;
             }
@@ -1605,15 +1606,15 @@ impl Sim {
         } else {
             debug_assert_eq!(profile, ERRATIC);
             let noise = Some((&mut self.rng, self.rc.sigma));
-            let Some((nb, _)) = best_next(&self.router, node, came_by, ctg, w, noise) else { return };
+            let Some((nb, _)) = best_next(&self.router, node, came_dir, ctg, w, noise) else { return };
             if nb == planned_next {
                 return;
             }
             nb
         };
-        let Some(path) = follow(&self.router, next, target, ctg, w) else { return };
-        let mut tail = Vec::with_capacity(path.len() + 1);
         let Some(first) = self.router.street_between(node, next) else { return };
+        let Some(path) = follow(&self.router, next, target, ctg, w, first) else { return };
+        let mut tail = Vec::with_capacity(path.len() + 1);
         tail.push(first);
         if !self.router.dirs_of(&path, &mut tail) {
             return;
@@ -1621,6 +1622,9 @@ impl Sim {
         let v = &mut self.pool.v[s as usize];
         let has_dest = v.route.len() > n_nodes;
         let dest_dir = *v.route.last().unwrap();
+        if has_dest && self.router.is_banned(*tail.last().unwrap(), dest_dir) {
+            return; // the new way would end with a banned turn into the destination street
+        }
         v.route.truncate(k + 1);
         v.route.extend_from_slice(&tail);
         v.n_nodes = (k + 1 + path.len()) as u32;
@@ -1669,22 +1673,33 @@ impl Sim {
             }
             if v.time_alive > MAX_TRIP_S {
                 if v.time_alive > TRIP_TIMEOUT_FACTOR * v.optimal_time + MAX_TRIP_S / 2.5 {
-                    out.push(s as u32);
+                    out.push((s as u32, true));
                 }
             } else {
                 let street = net.lanes.street[v.lane as usize] as usize;
                 if !net.geom.inside[street] {
                     let (x, y, _) = net.pose(street, net.lanes.forward[v.lane as usize], v.pos);
                     if !(x_lo <= x && x <= x_hi && y_lo <= y && y <= y_hi) {
-                        out.push(s as u32);
+                        out.push((s as u32, false));
                     }
                 }
             }
         }
         self.aborted += out.len() as u64;
-        for s in out {
+        for (s, timeout) in out {
             let v = &self.pool.v[s as usize];
             self.metrics.trip_timed(self.time, v.requested_at, v.optimal_time);
+            // read-only bookkeeping of the aborts (where, and their trip times)
+            let m = &mut self.metrics;
+            if v.optimal_time > 0.0 {
+                m.aborted_real_s += self.time - v.requested_at;
+                m.aborted_opt_s += v.optimal_time;
+            }
+            if timeout {
+                m.ap_aborted[self.net.lanes.dir[v.lane as usize] as usize] += 1;
+            } else {
+                m.aborted_offmap += 1;
+            }
             self.remove(s);
         }
     }

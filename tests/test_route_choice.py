@@ -3,7 +3,7 @@ from collections import Counter
 
 from src.simulation.parallel import EnvSpec, build_sim
 
-AGUIRRE = dict(city="data/cities/la-serena-aguirre-ruta5.json", demand="eod", start_hour=7.5,
+AGUIRRE = dict(city="data/cities/la-serena-aguirre-ruta5-v1.json", demand="eod", start_hour=7.5,
                randomize_signals=False)
 
 

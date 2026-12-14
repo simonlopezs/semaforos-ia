@@ -27,20 +27,34 @@ Steps:
      link across the median, where vehicles wait.
   5. Signals: a traffic_signals node on a junction signalises it; one on
      the approach (how Chile is usually mapped: at the stop line) signalises
-     the junction it leads to if within SIGNAL_SNAP_M. Others are mid-block
+     the junction it leads to if within SIGNAL_SNAP_M, or within
+     SIGNAL_SNAP_FAR_M when it is not a pedestrian crossing's (not tagged
+     crossing, no crossing=traffic_signals node within PED_SIGNAL_M): stop
+     lines set back from wide junctions. Others are mid-block
      pedestrian crossings and are reported, not modelled. Signalised nodes
-     with fewer than 3 legs, or whose approaches all share one axis, are
-     dropped (pedestrian signals). Signals joined by links shorter than
+     with fewer than 3 legs are dropped. Signals joined by links shorter than
      COMPLEX_M (both carriageways of a boulevard) form a complex: same
      axes, same stage order, same timing, so they switch together.
+     Field checks (data/osm/verificacion-terreno.json, see `load_field`)
+     can force a junction to be signalised.
   6. Join edges through pass-through nodes (2 legs, same attributes).
   7. Keep the strongly connected part of the network (every trip can get
      anywhere and leave), counting the outside as one node joined to every
      border node.
   8. Stages: the approaches of each signal split into two groups by axis
-     (one axis per complex).
+     (one axis per complex). When every approach shares one axis (merges,
+     ramps, Y junctions, one-way pairs), the approaches are split into the
+     two groups that keep each named street together and are furthest
+     apart in angle (`_split_fallback`) instead of dropping the signal.
      Unsignalised junctions: the streets of the highest class have priority
      (roundabout ring over its entries); equal classes → right-hand rule.
+  9. Banned movements (`intersections[].banned`, [in street, out street]):
+     OSM turn restrictions (relations type=restriction: no_* / only_*, via a
+     node or a way, also when the via node or way lies inside a merged
+     junction) and right-in/right-out field checks (only right turns and
+     the major road's through movements). A ban that would leave an
+     approach with no way out is not applied. The Rust core routes around
+     banned movements; the Python reference simulator ignores them.
 """
 from __future__ import annotations
 
@@ -51,6 +65,7 @@ import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from pathlib import Path
 
 DRIVABLE = {
     "motorway": 7, "motorway_link": 5,
@@ -66,6 +81,8 @@ LANE_WIDTH = 3.5
 STORAGE_M = 7.0               # room for one car between two stop lines; less → one junction
 COMPLEX_M = 40.0              # signals joined by a link this short run as one complex
 SIGNAL_SNAP_M = 35.0          # approach signal → junction ahead within this
+SIGNAL_SNAP_FAR_M = 50.0      # … or within this if not a pedestrian crossing signal
+PED_SIGNAL_M = 15.0           # a signal this close to a signalised crossing is the crossing's
 ROUNDABOUT_RANK = 10
 
 OVERPASS_URLS = (
@@ -76,14 +93,18 @@ OVERPASS_QUERY = (
     '[out:json][timeout:180];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|'
     'unclassified|residential|living_street|motorway_link|trunk_link|primary_link|'
     'secondary_link|tertiary_link)$"]({bbox});node["highway"="traffic_signals"]({bbox});'
-    'node["highway"~"^(stop|give_way)$"]({bbox}););(._;>;);out body;'
+    'node["highway"~"^(stop|give_way)$"]({bbox});rel["type"="restriction"]({bbox}););'
+    '(._;>;);out body;'
 )
+RESTRICTION_QUERY = '[out:json][timeout:90];rel["type"="restriction"]({bbox});out body;'
+FIELD_DEFAULT = "data/osm/verificacion-terreno.json"
 
 
-def fetch_overpass(bbox: tuple[float, float, float, float], path: str) -> None:
+def fetch_overpass(bbox: tuple[float, float, float, float], path: str,
+                   query: str = OVERPASS_QUERY) -> None:
     """Download drivable ways and signals of `bbox` (S, W, N, E) to `path`,
     trying each Overpass server in turn."""
-    q = OVERPASS_QUERY.format(bbox=",".join(f"{x:.6f}" for x in bbox))
+    q = query.format(bbox=",".join(f"{x:.6f}" for x in bbox))
     body = urllib.parse.urlencode({"data": q}).encode()
     last: Exception | None = None
     for attempt in range(3):
@@ -138,7 +159,44 @@ def _length(pts) -> float:
     return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
 
 
-def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: str = "") -> dict:
+def load_field(path, bbox) -> list[dict]:
+    """Field checks (Street View or on site) that override the map, for the
+    points inside `bbox`. File: {"points": [{"name", "latlon": [lat, lon],
+    "radius_m", "signal": true | "riro": "<major road name>", "source"}]}:
+      signal  the junctions within radius_m are signalised;
+      riro    right-in / right-out: at the junctions within radius_m where
+              the major road meets other streets, only right turns and the
+              major road's through movements are allowed (raised median)."""
+    p = Path(path)
+    if not p.exists():
+        return []
+    s, w, n, e = bbox
+    return [pt for pt in json.loads(p.read_text())["points"]
+            if s <= pt["latlon"][0] <= n and w <= pt["latlon"][1] <= e]
+
+
+def _turn(in_heading: float, out_heading: float) -> str:
+    """movements.classify_turn, on the headings at the junction."""
+    d = ((out_heading - in_heading + 180.0) % 360.0) - 180.0
+    if abs(d) >= 150.0:
+        return "u_turn"
+    if d > 30.0:
+        return "left"
+    if d < -30.0:
+        return "right"
+    return "through"
+
+
+def _rev(ed: dict) -> dict:
+    """The same two-way edge, walked the other way."""
+    return {**ed, "a": ed["b"], "b": ed["a"], "pts": ed["pts"][::-1],
+            "ma": ed["mb"], "mb": ed["ma"], "wa": ed["wb"], "wb": ed["wa"]}
+
+
+def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: str = "",
+                    restrictions: list[dict] | None = None, field: list[dict] | None = None) -> dict:
+    """`restrictions`: extra relation elements (type=restriction) besides
+    those in `data`; `field`: field checks (`load_field`)."""
     s, w, n, e = bbox
     lat0, lon0 = (s + n) / 2.0, (w + e) / 2.0
     kx = math.cos(math.radians(lat0)) * 111_320.0
@@ -312,7 +370,8 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             continue  # inside a merged crossing
         pts = [centre[ra]] + ed["pts"][1:-1] + [centre[rb]]
         E.append({**ed, "a": ra, "b": rb, "pts": pts, "src": index_of[id(ed)],
-                  "yield_ends": set()})
+                  "yield_ends": set(), "ma": ed["a"], "mb": ed["b"],
+                  "wa": ed["osm_id"], "wb": ed["osm_id"]})
 
     # ---- 5. signals ------------------------------------------------------
     legs = defaultdict(int)
@@ -321,6 +380,11 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         legs[ed["b"]] += 1
     signalised: set[int] = set()
     midblock = 0
+    snapped_far = 0
+    # signalised pedestrian crossings: a signal next to one is theirs
+    ped_signals = [xy(k) for k, nd in osm_nodes.items()
+                   if nd.get("tags", {}).get("crossing") == "traffic_signals"
+                   or nd.get("tags", {}).get("crossing:signals") == "yes"]
     for nid, nd in osm_nodes.items():
         if nd.get("tags", {}).get("highway") != "traffic_signals":
             continue
@@ -334,11 +398,31 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         _, from_a, to_b = loc
         # the junction ahead: for one-way edges only the downstream end
         cands = [(to_b, ed["b"])] if ed["oneway"] else [(to_b, ed["b"]), (from_a, ed["a"])]
-        cands = [(d, k) for d, k in cands if d <= SIGNAL_SNAP_M]
-        if cands:
-            signalised.add(uf.find(min(cands)[1]))
+        near = [(d, k) for d, k in cands if d <= SIGNAL_SNAP_M]
+        if not near and "crossing" not in nd.get("tags", {}) and \
+                not any(math.dist(xy(nid), q) <= PED_SIGNAL_M for q in ped_signals):
+            near = [(d, k) for d, k in cands if d <= SIGNAL_SNAP_FAR_M]
+            snapped_far += bool(near)
+        if near:
+            signalised.add(uf.find(min(near)[1]))
         else:
             midblock += 1
+    # field checks: junctions seen signalised on site
+    lat0_, lon0_ = lat0, lon0
+
+    def field_xy(pt):
+        return ((pt["latlon"][1] - lon0_) * kx, (pt["latlon"][0] - lat0_) * ky)
+
+    forced = set()
+    for pt in field or ():
+        if pt.get("signal"):
+            fx, fy = field_xy(pt)
+            for r in legs:
+                if math.dist(centre[r], (fx, fy)) <= pt.get("radius_m", 30.0) \
+                        and legs[r] >= 3 and not is_border.get(r):
+                    forced.add(r)
+    forced_new = forced - signalised
+    signalised |= forced
     signalised = {r for r in signalised if legs[r] >= 3 and not is_border.get(r)}
 
     # Stop / give-way signs: the approach they sit on yields at the junction
@@ -391,16 +475,17 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             if e1["oneway"]:
                 e1, e2 = e2, e1
             else:
-                e1 = {**e1, "a": e1["b"], "b": e1["a"], "pts": e1["pts"][::-1]}
+                e1 = _rev(e1)
         if e1["b"] != node:
             continue
         if e2["a"] != node:
             if e2["oneway"]:
                 continue  # two one-ways pointing at each other: not a pass
-            e2 = {**e2, "a": e2["b"], "b": e2["a"], "pts": e2["pts"][::-1]}
+            e2 = _rev(e2)
         if e1["a"] == e2["b"] or e1["a"] == node or e2["b"] == node:
             continue  # would form a loop
         merged = {**e1, "b": e2["b"], "pts": e1["pts"] + e2["pts"][1:],
+                  "mb": e2["mb"], "wb": e2["wb"],
                   "name": e1["name"] or e2["name"],
                   "yield_ends": (e1["yield_ends"] | e2["yield_ends"]) - {node}}
         for k in ids:
@@ -501,7 +586,12 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         pooled[complex_of[r]] += approaches[r]
     axis_of = {c: _main_axis(ap) for c, ap in pooled.items()}
 
-    intersections, signals, dropped_axis = [], [], 0
+    key_name = {ed["key"]: ed["name"] for ed in E}
+    banned, ban_report = _banned_movements(E, at, used, node_key, members, uf, kept, border,
+                                           data, restrictions, field, centre, is_border, kx, ky,
+                                           lat0, lon0, approach_heading)
+
+    intersections, signals, dropped_axis, split_fallback = [], [], 0, 0
     for r in sorted(used):
         stages = None
         if r in signalised:
@@ -510,18 +600,24 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             g0 = sorted(k for k, h in ap if _axis_diff(h, h0) < 45.0)
             g1 = sorted(k for k, h in ap if _axis_diff(h, h0) >= 45.0)
             stages = [g0, g1] if g0 and g1 else None
+            fallback = not stages
+            if fallback:
+                stages = _split_fallback(ap, key_name, h0)
+                split_fallback += bool(stages)
         if r in signalised and not stages:
             dropped_axis += 1
         if stages:
             signals.append({"node": node_key[r], "stages": stages,
                             "complex": node_key[complex_of[r]],
-                            "headings": {k: round(h, 1) for k, h in ap}})
+                            "headings": {k: round(h, 1) for k, h in ap},
+                            **({"split": "fallback"} if fallback else {})})
         priority = [] if stages else _main_road(r, at[r])
         intersections.append({
             "key": node_key[r], "x": round(centre[r][0], 2), "y": round(centre[r][1], 2),
             "border": bool(is_border.get(r)), "signal": bool(stages),
             "roundabout": any(ed["roundabout"] for ed in at[r]),
             "priority": [] if stages else priority,
+            **({"banned": banned[r]} if banned.get(r) else {}),
         })
 
     entries, exits = [], []
@@ -554,6 +650,10 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             "merged_junctions": sum(1 for ms in members.values() if len(ms) > 1),
             "midblock_signals_ignored": midblock,
             "signals_dropped_one_axis": dropped_axis,
+            "signals_split_fallback": split_fallback,
+            "signals_snapped_far": snapped_far,
+            "signals_forced_by_field": len(forced_new & used),
+            **ban_report,
             "stop_give_way_signs": signs,
             "junctions_right_hand_rule": sum(
                 1 for i in intersections
@@ -567,6 +667,204 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
                                   for ed in E) / 1000.0, 1),
         },
     }
+
+
+def _split_fallback(ap: list[tuple[str, float]], key_name: dict, h0: float):
+    """Two stages for a signal whose approaches all share one axis: of every
+    split in two non-empty groups, the one that keeps each named street in
+    one group and, among those, has the widest angle between the groups.
+    Group 0 is the one nearest the complex axis `h0`. None if < 2 approaches."""
+    n = len(ap)
+    if n < 2:
+        return None
+    best = None
+    for mask in range(1, 2 ** (n - 1)):
+        g = [[], []]
+        for i, (k, h) in enumerate(ap):
+            g[(mask >> i) & 1].append((k, h))
+        if not g[0] or not g[1]:
+            continue
+        names0 = {key_name.get(k) for k, _ in g[0]} - {""}
+        names1 = {key_name.get(k) for k, _ in g[1]} - {""}
+        split_names = len(names0 & names1)
+        gap = min(_axis_diff(h1, h2) for _, h1 in g[0] for _, h2 in g[1])
+        score = (split_names, -gap, mask)
+        if best is None or score < best[0]:
+            best = (score, g)
+    g0, g1 = best[1]
+    d0 = sum(_axis_diff(h, h0) for _, h in g0) / len(g0)
+    d1 = sum(_axis_diff(h, h0) for _, h in g1) / len(g1)
+    if d1 < d0:
+        g0, g1 = g1, g0
+    return [sorted(k for k, _ in g0), sorted(k for k, _ in g1)]
+
+
+def _banned_movements(E, at, used, node_key, members, uf, kept, border, data, restrictions,
+                      field, centre, is_border, kx, ky, lat0, lon0, approach_heading):
+    """Movements (in street key, out street key) banned at each junction, by
+    OSM turn restrictions and right-in/right-out field checks. Each movement
+    is read as the chain of OSM ways it drives (the way it arrives on, the
+    ways inside a merged junction, the way it leaves on) and the OSM nodes
+    between them; a restriction matches its from / via / to in that chain."""
+    rels = [el for el in data["elements"] if el["type"] == "relation"] + list(restrictions or [])
+    seen, rules = set(), []
+    unsupported = 0
+    for el in rels:
+        t = el.get("tags", {})
+        if el["id"] in seen or t.get("type") != "restriction":
+            continue
+        seen.add(el["id"])
+        kind = t.get("restriction") or t.get("restriction:motorcar")
+        if not kind or "motorcar" in t.get("except", ""):
+            continue
+        fr = [m["ref"] for m in el["members"] if m["role"] == "from" and m["type"] == "way"]
+        to = [m["ref"] for m in el["members"] if m["role"] == "to" and m["type"] == "way"]
+        via = [(m["type"], m["ref"]) for m in el["members"] if m["role"] == "via"]
+        if len(fr) != 1 or len(to) != 1 or not via or \
+                not (kind.startswith("no_") or kind.startswith("only_")):
+            unsupported += 1
+            continue
+        if via[0][0] == "node" and len(via) == 1:
+            rules.append((el["id"], kind, fr[0], ("node", via[0][1]), to[0]))
+        elif all(v[0] == "way" for v in via):
+            rules.append((el["id"], kind, fr[0], ("ways", tuple(v[1] for v in via)), to[0]))
+        else:
+            unsupported += 1
+
+    # ways inside merged junctions: member node -> [(next member node, way, metres)]
+    inner = defaultdict(list)
+    for ed in kept:
+        a, b = ed["a"], ed["b"]
+        if a in border or b in border or uf.find(a) != uf.find(b) or a == b:
+            continue
+        L = _length(ed["pts"])
+        inner[a].append((b, ed["osm_id"], L))
+        if not ed["oneway"]:
+            inner[b].append((a, ed["osm_id"], L))
+
+    def inner_path(src, dst):
+        """(ways, nodes) from member src to member dst inside the junction."""
+        if src == dst:
+            return [], [src]
+        dist, prev = {src: 0.0}, {}
+        import heapq
+        pq = [(0.0, src)]
+        while pq:
+            d, u = heapq.heappop(pq)
+            if u == dst:
+                break
+            if d > dist[u]:
+                continue
+            for v, wy, L in inner[u]:
+                if d + L < dist.get(v, float("inf")):
+                    dist[v] = d + L
+                    prev[v] = (u, wy)
+                    heapq.heappush(pq, (d + L, v))
+        if dst not in prev:
+            return None
+        ways, nodes, cur = [], [dst], dst
+        while cur != src:
+            u, wy = prev[cur]
+            ways.append(wy)
+            nodes.append(u)
+            cur = u
+        return ways[::-1], nodes[::-1]
+
+    def out_heading(ed, node):
+        pts = ed["pts"] if ed["a"] == node else ed["pts"][::-1]
+        return _bearing(pts[0], pts[1])
+
+    riro = []
+    for pt in field or ():
+        if pt.get("riro"):
+            fx = (pt["latlon"][1] - lon0) * kx
+            fy = (pt["latlon"][0] - lat0) * ky
+            riro.append((pt, (fx, fy)))
+
+    banned = defaultdict(set)
+    hits = defaultdict(int)
+    riro_nodes = set()
+    for r in sorted(used):
+        if is_border.get(r) or len(at[r]) < 3:
+            continue
+        ins = [ed for ed in at[r] if ed["b"] == r or not ed["oneway"]]
+        outs = [ed for ed in at[r] if ed["a"] == r or not ed["oneway"]]
+        major = None
+        for pt, xy_ in riro:
+            if math.dist(centre[r], xy_) <= pt.get("radius_m", 30.0) and \
+                    any(ed["name"] == pt["riro"] for ed in at[r]):
+                major = pt["riro"]
+        for e1 in ins:
+            m_in, w_in = (e1["mb"], e1["wb"]) if e1["b"] == r else (e1["ma"], e1["wa"])
+            h_in = approach_heading(e1, r)
+            for e2 in outs:
+                if e2 is e1 and e1["oneway"]:
+                    continue
+                m_out, w_out = (e2["ma"], e2["wa"]) if e2["a"] == r else (e2["mb"], e2["wb"])
+                path = inner_path(m_in, m_out)
+                why = None
+                if path is not None:
+                    ways = [w_in] + path[0] + [w_out]
+                    nodes = path[1]          # node i joins ways[i] and ways[i + 1]
+                    for rid, kind, fr, via, to in rules:
+                        for i in range(len(ways) - 1):
+                            if ways[i] != fr:
+                                continue
+                            if via[0] == "node":
+                                if nodes[i] != via[1]:
+                                    continue
+                                nxt = ways[i + 1]
+                            else:
+                                k = len(via[1])
+                                if tuple(ways[i + 1:i + 1 + k]) != via[1] or i + 1 + k >= len(ways):
+                                    continue
+                                nxt = ways[i + 1 + k]
+                            if (kind.startswith("no_") and nxt == to) or \
+                                    (kind.startswith("only_") and nxt != to):
+                                why = f"osm:{rid}"
+                                break
+                        if why:
+                            break
+                if not why and major:
+                    turn = _turn(h_in, out_heading(e2, r))
+                    both_major = e1["name"] == major and e2["name"] == major
+                    if turn in ("left", "u_turn") or (turn == "through" and not both_major):
+                        why = "field:riro"
+                        riro_nodes.add(r)
+                if why:
+                    banned[r].add((e1["key"], e2["key"], why))
+    # never leave an approach with no way out
+    dropped = 0
+    out = {}
+    for r, bs in banned.items():
+        ins = [ed for ed in at[r] if ed["b"] == r or not ed["oneway"]]
+        outs = [ed for ed in at[r] if ed["a"] == r or not ed["oneway"]]
+        keep = set()
+        for e1 in ins:
+            mine = {b for b in bs if b[0] == e1["key"]}
+            allowed = [e2 for e2 in outs if not (e2 is e1 and e1["oneway"])
+                       and e2["key"] not in {b[1] for b in mine}]
+            # a U-turn back along the same street is not a way out
+            if not [e2 for e2 in allowed if e2["key"] != e1["key"]]:
+                dropped += len(mine)
+                continue
+            keep |= mine
+        if keep:
+            out[r] = sorted([a, b] for a, b, _ in keep)
+            for _, _, why in keep:
+                hits[why.split(":")[0]] += 1
+    matched = {why.split(":", 1)[1] for bs in banned.values() for _, _, why in bs if why.startswith("osm:")}
+    report = {
+        "turn_restrictions_osm": len(rules) + unsupported,
+        "turn_restrictions_matched": len(matched),
+        "turn_restrictions_unsupported": unsupported,
+        "banned_movements_osm": hits["osm"],
+        "banned_movements_field_riro": hits["field"],
+        "banned_dropped_no_way_out": dropped,
+        "riro_junctions": len(riro_nodes),
+        "junctions_with_bans": len(out),
+    }
+    return out, report
 
 
 def _main_road(node, legs: list[dict]) -> list[str]:
@@ -708,13 +1006,27 @@ def main() -> None:
     ap.add_argument("-o", "--output", required=True)
     ap.add_argument("--name", default="")
     ap.add_argument("--fetch", action="store_true", help="download from Overpass first")
+    ap.add_argument("--restrictions", default=None,
+                    help="Overpass JSON with the turn-restriction relations of the bbox (for "
+                         "downloads made before the importer asked for them); with --fetch it "
+                         "is downloaded too")
+    ap.add_argument("--field", default=FIELD_DEFAULT,
+                    help="field checks JSON (signals seen on site, right-in/right-out); '' = none")
     args = ap.parse_args()
     bbox = tuple(float(x) for x in args.bbox.split(","))
     if args.fetch:
         fetch_overpass(bbox, args.overpass_json)  # type: ignore[arg-type]
+    if args.restrictions and (args.fetch or not Path(args.restrictions).exists()):
+        fetch_overpass(bbox, args.restrictions, RESTRICTION_QUERY)  # type: ignore[arg-type]
     with open(args.overpass_json) as f:
         data = json.load(f)
-    net = import_overpass(data, bbox, name=args.name)  # type: ignore[arg-type]
+    rels = None
+    if args.restrictions:
+        rels = [el for el in json.loads(Path(args.restrictions).read_text())["elements"]
+                if el["type"] == "relation"]
+    field = load_field(args.field, bbox) if args.field else []
+    net = import_overpass(data, bbox, name=args.name, restrictions=rels,  # type: ignore[arg-type]
+                          field=field)
     with open(args.output, "w") as f:
         json.dump(net, f, ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(net["report"], indent=1))

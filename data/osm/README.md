@@ -65,3 +65,31 @@ Demanda real (encuesta EOD 2010, ver `data/eod/README.md`):
 .venv/bin/python run_simulation.py --city data/cities/la-serena-aguirre-ruta5.json \
     --demand eod --month 3 --start-hour 7.5
 ```
+
+## Importador corregido (v2, 14-12-2026)
+
+`docs/revision-realismo-2026-12.md`, sección «Corredor corregido (v2)». Cambios de
+`osm_import.py`:
+
+- Los cruces con semáforo cuyas aproximaciones quedan en un solo eje ya no se descartan:
+  se parten en dos etapas por calle (`_split_fallback`, `signals[].split = "fallback"`).
+- Un semáforo en la aproximación se asocia al cruce de adelante hasta 35 m, o hasta 50 m si
+  no es de un cruce peatonal (sin etiqueta `crossing` y sin un nodo `crossing=traffic_signals`
+  a menos de 15 m).
+- Restricciones de giro de OSM (`type=restriction`) y verificaciones en terreno
+  (`verificacion-terreno.json`: semáforo forzado, entrada y salida solo por la derecha) →
+  `intersections[].banned` = [calle de entrada, calle de salida]. El núcleo Rust no exporta
+  esos movimientos y las rutas los evitan. La consulta de `--fetch` ya pide las relaciones;
+  para los archivos bajados antes, `--restrictions` lee (o baja, solo el bbox) un archivo
+  aparte: `restricciones-<recorte>.json` (Overpass del 14-12-2026).
+
+```bash
+.venv/bin/python -m src.simulation.cities.osm_import data/osm/la-serena-coquimbo.json \
+    --bbox=-29.91475,-71.26733,-29.89677,-71.24661 -o data/cities/la-serena-aguirre-ruta5.json \
+    --name "La Serena - Ruta 5 / Francisco de Aguirre (2x2 km)" \
+    --restrictions data/osm/restricciones-la-serena-aguirre-ruta5.json
+```
+
+El archivo anterior quedó como `data/cities/la-serena-aguirre-ruta5-v1.json` (con su cordón
+`data/demand/la-serena-aguirre-ruta5-v1-cordon.json`): lo usan por defecto los scripts y tests
+de E1–E3 y las redes entrenadas, para que sus resultados se puedan reproducir.

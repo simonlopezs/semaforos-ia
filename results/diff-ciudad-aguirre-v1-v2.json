@@ -1,0 +1,571 @@
+{
+ "before": "data/cities/la-serena-aguirre-ruta5-v1.json",
+ "after": "data/cities/la-serena-aguirre-ruta5.json",
+ "same_topology": {
+  "intersections": true,
+  "streets": true,
+  "entries": true,
+  "exits": true,
+  "priority_unchanged_on_unsignalised": true
+ },
+ "signals": {
+  "before": 52,
+  "after": 60,
+  "complexes_before": 44,
+  "complexes_after": 48,
+  "added": [
+   {
+    "node": "n1914594735",
+    "label": "Avenida Libertad / Avenida Puerta del Mar",
+    "latlon": [
+     -29.90261,
+     -71.26001
+    ],
+    "stages": [
+     [
+      "s279",
+      "s338"
+     ],
+     [
+      "s434"
+     ]
+    ],
+    "complex": "n1914594735"
+   },
+   {
+    "node": "n297106513",
+    "label": "Alberto Solari Magnasco / secondary_link",
+    "latlon": [
+     -29.91353,
+     -71.25926
+    ],
+    "stages": [
+     [
+      "s521"
+     ],
+     [
+      "s394",
+      "s41"
+     ]
+    ],
+    "complex": "n297106513"
+   },
+   {
+    "node": "n368102065",
+    "label": "Cantournet / Capitán de Fragata Arturo Prat / José Ignacio Cienfuegos",
+    "latlon": [
+     -29.90197,
+     -71.24703
+    ],
+    "stages": [
+     [
+      "s177"
+     ],
+     [
+      "s348"
+     ]
+    ],
+    "complex": "n368102065"
+   },
+   {
+    "node": "n583085168",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25899
+    ],
+    "stages": [
+     [
+      "s105"
+     ],
+     [
+      "s386"
+     ]
+    ],
+    "complex": "n583085168"
+   },
+   {
+    "node": "n583085235",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25874
+    ],
+    "stages": [
+     [
+      "s102",
+      "s36"
+     ],
+     [
+      "s353"
+     ]
+    ],
+    "complex": "n583085168"
+   },
+   {
+    "node": "n583093521",
+    "label": "José Baró / Larraín Alcalde",
+    "latlon": [
+     -29.91261,
+     -71.24903
+    ],
+    "stages": [
+     [
+      "s108"
+     ],
+     [
+      "s578"
+     ]
+    ],
+    "complex": "n583093521"
+   },
+   {
+    "node": "n991536434",
+    "label": "Avenida Libertad / Avenida Puerta del Mar",
+    "latlon": [
+     -29.90209,
+     -71.25997
+    ],
+    "stages": [
+     [
+      "s413"
+     ],
+     [
+      "s424"
+     ]
+    ],
+    "complex": "n991536434"
+   },
+   {
+    "node": "n991537751",
+    "label": "Avenida Francisco de Aguirre / Avenida Libertad",
+    "latlon": [
+     -29.90561,
+     -71.25886
+    ],
+    "stages": [
+     [
+      "s156",
+      "s426"
+     ],
+     [
+      "s480"
+     ]
+    ],
+    "complex": "n989534724"
+   }
+  ],
+  "removed": [],
+  "restaged": []
+ },
+ "banned_movements": {
+  "n": 33,
+  "junctions": 17,
+  "list": [
+   {
+    "node": "n297106336",
+    "label": "Alberto Solari Magnasco / Avenida Amunátegui",
+    "latlon": [
+     -29.90996,
+     -71.25781
+    ],
+    "from": "s622 Avenida Amunátegui",
+    "to": "s33 Avenida Amunátegui",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s115 Huanhualí",
+    "to": "s41 Alberto Solari Magnasco",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s115 Huanhualí",
+    "to": "s43 Huanhualí",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s37 Alberto Solari Magnasco",
+    "to": "s41 Alberto Solari Magnasco",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s522 Huanhualí",
+    "to": "s42 Alberto Solari Magnasco",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s522 Huanhualí",
+    "to": "s44 Huanhualí",
+    "turn": "left"
+   },
+   {
+    "node": "n297106773",
+    "label": "Alberto Solari Magnasco / Huanhualí",
+    "latlon": [
+     -29.91375,
+     -71.2594
+    ],
+    "from": "s523 Alberto Solari Magnasco",
+    "to": "s42 Alberto Solari Magnasco",
+    "turn": "left"
+   },
+   {
+    "node": "n297116023",
+    "label": "Avenida Francisco de Aguirre / Bernardo O'Higgins / José Ignacio Cienfuegos",
+    "latlon": [
+     -29.90619,
+     -71.24868
+    ],
+    "from": "s167 Avenida Francisco de Aguirre",
+    "to": "s51 Avenida Francisco de Aguirre",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n297116023",
+    "label": "Avenida Francisco de Aguirre / Bernardo O'Higgins / José Ignacio Cienfuegos",
+    "latlon": [
+     -29.90619,
+     -71.24868
+    ],
+    "from": "s52 Bernardo O'Higgins",
+    "to": "s51 Avenida Francisco de Aguirre",
+    "turn": "left"
+   },
+   {
+    "node": "n297116023",
+    "label": "Avenida Francisco de Aguirre / Bernardo O'Higgins / José Ignacio Cienfuegos",
+    "latlon": [
+     -29.90619,
+     -71.24868
+    ],
+    "from": "s661 Bernardo O'Higgins",
+    "to": "s53 José Ignacio Cienfuegos",
+    "turn": "left"
+   },
+   {
+    "node": "n339088437",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "latlon": [
+     -29.90563,
+     -71.25668
+    ],
+    "from": "s546 Avenida Francisco de Aguirre",
+    "to": "s84 Ruta 5 Norte",
+    "turn": "right"
+   },
+   {
+    "node": "n339088438",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "latlon": [
+     -29.90594,
+     -71.2567
+    ],
+    "from": "s639 Ruta 5 Norte",
+    "to": "s86 Avenida Francisco de Aguirre",
+    "turn": "right"
+   },
+   {
+    "node": "n368102065",
+    "label": "Cantournet / Capitán de Fragata Arturo Prat / José Ignacio Cienfuegos",
+    "latlon": [
+     -29.90197,
+     -71.24703
+    ],
+    "from": "s348 Cantournet",
+    "to": "s94 José Ignacio Cienfuegos",
+    "turn": "right"
+   },
+   {
+    "node": "n583085168",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25899
+    ],
+    "from": "s105 Avenida Amunátegui",
+    "to": "s102 Avenida Amunátegui",
+    "turn": "left"
+   },
+   {
+    "node": "n583085235",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25874
+    ],
+    "from": "s102 Avenida Amunátegui",
+    "to": "s105 Avenida Amunátegui",
+    "turn": "left"
+   },
+   {
+    "node": "n583085235",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25874
+    ],
+    "from": "s102 Avenida Amunátegui",
+    "to": "s106 Ruta 5 Norte",
+    "turn": "left"
+   },
+   {
+    "node": "n583085235",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25874
+    ],
+    "from": "s353 Ruta 5 Norte",
+    "to": "s105 Avenida Amunátegui",
+    "turn": "left"
+   },
+   {
+    "node": "n583085235",
+    "label": "Avenida Amunátegui / Ruta 5 Norte",
+    "latlon": [
+     -29.90997,
+     -71.25874
+    ],
+    "from": "s36 Avenida Amunátegui",
+    "to": "s106 Ruta 5 Norte",
+    "turn": "right"
+   },
+   {
+    "node": "n989535543",
+    "label": "Cirujano Videla / Cruz del Molino / Pedro Pablo Muñoz",
+    "latlon": [
+     -29.89734,
+     -71.25352
+    ],
+    "from": "s129 motorway_link",
+    "to": "s648 Cruz del Molino",
+    "turn": "left"
+   },
+   {
+    "node": "n989535543",
+    "label": "Cirujano Videla / Cruz del Molino / Pedro Pablo Muñoz",
+    "latlon": [
+     -29.89734,
+     -71.25352
+    ],
+    "from": "s648 Cruz del Molino",
+    "to": "s207 Cirujano Videla",
+    "turn": "left"
+   },
+   {
+    "node": "n989535547",
+    "label": "Avenida Francisco de Aguirre / Pedro Pablo Muñoz",
+    "latlon": [
+     -29.90569,
+     -71.25434
+    ],
+    "from": "s343 Pedro Pablo Muñoz",
+    "to": "s209 Avenida Francisco de Aguirre",
+    "turn": "right"
+   },
+   {
+    "node": "n989536322",
+    "label": "Avenida Francisco de Aguirre / Larraín Alcalde",
+    "latlon": [
+     -29.90653,
+     -71.24757
+    ],
+    "from": "s58 Larraín Alcalde",
+    "to": "s247 Avenida Francisco de Aguirre",
+    "turn": "left"
+   },
+   {
+    "node": "n1584019634",
+    "label": "Avenida El Santo / Juan de Dios Pení / Pedro Pablo Muñoz",
+    "latlon": [
+     -29.9072,
+     -71.25448
+    ],
+    "from": "s524 Juan de Dios Pení",
+    "to": "s402 Avenida El Santo",
+    "turn": "right"
+   },
+   {
+    "node": "n1584019634",
+    "label": "Avenida El Santo / Juan de Dios Pení / Pedro Pablo Muñoz",
+    "latlon": [
+     -29.9072,
+     -71.25448
+    ],
+    "from": "s620 Pedro Pablo Muñoz",
+    "to": "s401 Juan de Dios Pení",
+    "turn": "left"
+   },
+   {
+    "node": "n1884586021",
+    "label": "Cruz del Molino / motorway_link",
+    "latlon": [
+     -29.89697,
+     -71.25346
+    ],
+    "from": "s130 motorway_link",
+    "to": "s406 Cruz del Molino",
+    "turn": "right"
+   },
+   {
+    "node": "n1914594859",
+    "label": "Cruz del Molino",
+    "latlon": [
+     -29.89728,
+     -71.25531
+    ],
+    "from": "s533 Cruz del Molino",
+    "to": "s429 Cruz del Molino",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n2313761834",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "latlon": [
+     -29.90298,
+     -71.25656
+    ],
+    "from": "s11 Ruta 5 Norte",
+    "to": "s398 Eduardo de la Barra",
+    "turn": "left"
+   },
+   {
+    "node": "n2313761834",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "latlon": [
+     -29.90298,
+     -71.25656
+    ],
+    "from": "s11 Ruta 5 Norte",
+    "to": "s486 Ruta 5 Norte",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n2313761834",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "latlon": [
+     -29.90298,
+     -71.25656
+    ],
+    "from": "s398 Eduardo de la Barra",
+    "to": "s398 Eduardo de la Barra",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n2313761834",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "latlon": [
+     -29.90298,
+     -71.25656
+    ],
+    "from": "s398 Eduardo de la Barra",
+    "to": "s485 Ruta 5 Norte",
+    "turn": "left"
+   },
+   {
+    "node": "n2313761834",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "latlon": [
+     -29.90298,
+     -71.25656
+    ],
+    "from": "s629 Ruta 5 Norte",
+    "to": "s485 Ruta 5 Norte",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n3113347617",
+    "label": "Cruz del Molino / Gabriela Mistral",
+    "latlon": [
+     -29.89693,
+     -71.25464
+    ],
+    "from": "s429 Cruz del Molino",
+    "to": "s531 Cruz del Molino",
+    "turn": "u_turn"
+   },
+   {
+    "node": "n10792148255",
+    "label": "Cruz del Molino / tertiary_link",
+    "latlon": [
+     -29.89717,
+     -71.2535
+    ],
+    "from": "s648 Cruz del Molino",
+    "to": "s649 tertiary_link",
+    "turn": "right"
+   }
+  ]
+ },
+ "report_before": {
+  "osm_signal_nodes": 424,
+  "signalised_junctions": 52,
+  "signal_complexes": 44,
+  "signals_extended_across_median": 2,
+  "merged_junctions": 65,
+  "midblock_signals_ignored": 3,
+  "signals_dropped_one_axis": 8,
+  "stop_give_way_signs": 23,
+  "junctions_right_hand_rule": 25,
+  "streets": 667,
+  "intersections": 479,
+  "border_nodes": 64,
+  "total_km": 77.7
+ },
+ "report_after": {
+  "osm_signal_nodes": 424,
+  "signalised_junctions": 60,
+  "signal_complexes": 48,
+  "signals_extended_across_median": 2,
+  "merged_junctions": 65,
+  "midblock_signals_ignored": 3,
+  "signals_dropped_one_axis": 0,
+  "signals_split_fallback": 8,
+  "signals_snapped_far": 0,
+  "signals_forced_by_field": 0,
+  "turn_restrictions_osm": 25,
+  "turn_restrictions_matched": 24,
+  "turn_restrictions_unsupported": 0,
+  "banned_movements_osm": 30,
+  "banned_movements_field_riro": 3,
+  "banned_dropped_no_way_out": 0,
+  "riro_junctions": 1,
+  "junctions_with_bans": 17,
+  "stop_give_way_signs": 23,
+  "junctions_right_hand_rule": 23,
+  "streets": 667,
+  "intersections": 479,
+  "border_nodes": 64,
+  "total_km": 77.7
+ }
+}

@@ -5,6 +5,7 @@ cambios de pista, motos, detenciones, distracción. Etapa 4: el núcleo solo
 (demanda, rutas, elección de ruta, métricas)."""
 import json
 import random
+from pathlib import Path
 
 import pytest
 
@@ -27,7 +28,7 @@ from src.simulation.movements import movements_conflict  # noqa: E402
 from src.simulation.parallel import EnvSpec, build_sim  # noqa: E402
 from src.simulation.simulator import Simulator  # noqa: E402
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 
 
 def cross_sim(tmp_path, green=40.0, **cfg):
@@ -790,3 +791,24 @@ def cross_sim_metrics_keys() -> set:
         sim = cross_sim(Path(d))
     sim.step(1.0)
     return set(sim.metrics.window())
+
+
+def test_routes_never_use_banned_turns():
+    """Aguirre v2 bans movements (OSM turn restrictions, right-in/right-out):
+    they are left out of the export and no route uses them. v1 has none, so
+    the node router is used as before."""
+    from src.simulation.parallel import EnvSpec, build_sim
+    spec = dict(seed=3, config={"traffic_level": 1.0, "max_vehicles": 3000}, demand="eod",
+                demand_options={"static": True, "static_hour": 7}, start_hour=7.5,
+                randomize_signals=False, warmup_s=0.0, engine="rust")
+    old = build_sim(EnvSpec(city=AGUIRRE, **spec))
+    assert old.core.banned_turns == 0
+    sim = build_sim(EnvSpec(city="data/cities/la-serena-aguirre-ruta5.json", **spec))
+    net = json.loads(Path("data/cities/la-serena-aguirre-ruta5.json").read_text())
+    assert sim.core.banned_turns == sum(len(i.get("banned", [])) for i in net["intersections"]) > 0
+    for _ in range(4):
+        sim.step(60.0)
+        assert sim.core.route_pairs_without_movement() == 0
+    w = sim.metrics.window()
+    assert w["completed_trips"] > 100
+    assert w["aborted_trips"] == sum(sim.core.aborted_by_dir()) + w["aborted_offmap"]

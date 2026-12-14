@@ -7,7 +7,7 @@ from src.simulation.enums import VehicleType
 from src.simulation.parallel import EnvSpec, build_sim
 from src.simulation.population import LIMITS, sample_driver, sample_vehicle
 
-AGUIRRE = dict(city="data/cities/la-serena-aguirre-ruta5.json", demand="eod", start_hour=7.5,
+AGUIRRE = dict(city="data/cities/la-serena-aguirre-ruta5-v1.json", demand="eod", start_hour=7.5,
                randomize_signals=False)
 
 

@@ -184,7 +184,7 @@ impl Sim {
 
         let dp = self.choose_destination(sp, if border { entry } else { -1 });
         let ff = std::mem::take(&mut self.router.ff);
-        let planned = self.plan(dp, s, origin, first_leg, first_t, &ff);
+        let planned = self.plan(dp, s, d0, origin, first_leg, first_t, &ff);
         self.router.ff = ff;
         let Some((nodes, dest, dist, opt)) = planned else { return Spawn::Skip };
         let mut route = vec![d0];
@@ -206,13 +206,13 @@ impl Sim {
     /// The route part of _try_spawn: (nodes, destination street and
     /// progress, total distance, optimal time), or None if unroutable.
     #[allow(clippy::type_complexity)]
-    fn plan(&mut self, dp: Option<usize>, s: usize, origin: u32, first_leg: f64, first_t: f64,
+    fn plan(&mut self, dp: Option<usize>, s: usize, d0: u32, origin: u32, first_leg: f64, first_t: f64,
             ff: &[f64]) -> Option<(Vec<u32>, Option<(usize, f64)>, f64, f64)> {
         let net = &self.net;
         if let Some(d) = dp {
             if net.despawns.kind[d] == KIND_BORDER {
                 // leave the map through a border node
-                let nodes = self.router.find_route(origin, net.despawns.node[d] as u32, Some(ff))?;
+                let nodes = self.router.find_route(origin, net.despawns.node[d] as u32, Some(ff), Some(d0), None)?;
                 let (dist, t) = self.router.path_metrics(net, &nodes);
                 return Some((nodes, None, dist + first_leg, t + first_t));
             }
@@ -238,7 +238,8 @@ impl Sim {
             if net.dir_from(ds, dest_iid).is_none() {
                 continue; // one-way: it can't be entered from this end
             }
-            let Some(nodes) = self.router.find_route(origin, dest_iid as u32, Some(ff)) else { continue };
+            let fin = net.dir_from(ds, dest_iid);
+            let Some(nodes) = self.router.find_route(origin, dest_iid as u32, Some(ff), Some(d0), fin) else { continue };
             let (mut dist, mut t) = self.router.path_metrics(net, &nodes);
             let last = *nodes.last().unwrap() as i32;
             let leg = if last == net.streets.start[ds] {

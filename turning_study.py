@@ -41,7 +41,7 @@ from src.simulation.turning import (
     state_from_snapshot,
 )
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 OUT = Path("build/turning")
 PULSE = 180
 PULSES = 20

@@ -7,9 +7,16 @@
 //! forward edge from the start node, then the backward one from the end
 //! node if the street is two-way). An edge is a dir (2*street + backward),
 //! so Python's (street id, from node) keys are dir indices here.
+//!
+//! Banned movements: when the network leaves out some (in dir, out dir)
+//! movements at a node (OSM turn restrictions, right-in/right-out, see
+//! osm_import.py), `turns` is on and routes are searched on dirs instead of
+//! nodes, so they never use a missing movement; route choice skips them
+//! too. Without bans (every movement present) the node search is used, as
+//! before, so results do not change.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use crate::network::Network;
 use crate::rng::Rng;
@@ -61,11 +68,22 @@ pub struct Router {
     x: Vec<f64>,
     y: Vec<f64>,
     vmax_net: f64,
+    /// some movement is missing: search routes on dirs (see module doc)
+    pub turns: bool,
+    /// (in dir, out dir) pairs with no movement (only when `turns`)
+    banned: HashSet<(u32, u32)>,
+    /// per dir: node it leads to
+    dir_to: Vec<u32>,
     // A* scratch
     dist: Vec<f64>,
     prev: Vec<i64>,
     closed: Vec<bool>,
     touched: Vec<u32>,
+    // A* scratch on dirs (turns)
+    ddist: Vec<f64>,
+    dprev: Vec<i64>,
+    dclosed: Vec<bool>,
+    dtouched: Vec<u32>,
 }
 
 impl Router {
@@ -99,6 +117,23 @@ impl Router {
             }
         }
         let vmax = net.streets.vmax.iter().cloned().fold(0.0, f64::max);
+        let mut dir_to = vec![u32::MAX; 2 * ns];
+        for edges in adj.iter() {
+            for e in edges {
+                dir_to[e.dir as usize] = e.to;
+            }
+        }
+        // movements the network leaves out at a node
+        let mut banned = HashSet::new();
+        for (node, edges) in adj.iter().enumerate() {
+            for &(_, din) in &rev[node] {
+                for e in edges {
+                    if !net.mov_of.contains_key(&(din, e.dir)) {
+                        banned.insert((din, e.dir));
+                    }
+                }
+            }
+        }
         Router {
             adj,
             rev,
@@ -107,11 +142,119 @@ impl Router {
             x: net.nodes.x.clone(),
             y: net.nodes.y.clone(),
             vmax_net: if vmax > 0.0 { vmax } else { 1.0 },
+            turns: !banned.is_empty(),
+            banned,
+            dir_to,
             dist: vec![f64::INFINITY; nn],
             prev: vec![-1; nn],
             closed: vec![false; nn],
             touched: Vec::new(),
+            ddist: vec![f64::INFINITY; 2 * ns],
+            dprev: vec![-1; 2 * ns],
+            dclosed: vec![false; 2 * ns],
+            dtouched: Vec::new(),
         }
+    }
+
+    /// The movement from dir `din` into dir `dout` is not in the network.
+    #[inline]
+    pub fn is_banned(&self, din: u32, dout: u32) -> bool {
+        self.turns && self.banned.contains(&(din, dout))
+    }
+
+    /// Number of (in dir, out dir) pairs without a movement.
+    pub fn n_banned(&self) -> usize {
+        self.banned.len()
+    }
+
+    /// Route from the end of dir `from_dir` (at node `origin`) to `dest`,
+    /// never using a banned movement: A* on dirs. Same costs and heuristic
+    /// as find_route.
+    fn find_route_turns(&mut self, origin: u32, dest: u32, cost: Option<&[f64]>,
+                        from_dir: Option<u32>, final_dir: Option<u32>) -> Option<Vec<u32>> {
+        for &t in &self.dtouched {
+            let t = t as usize;
+            self.ddist[t] = f64::INFINITY;
+            self.dprev[t] = -1;
+            self.dclosed[t] = false;
+        }
+        self.dtouched.clear();
+        let (gx, gy) = (self.x[dest as usize], self.y[dest as usize]);
+        let scale = if cost.is_none() { 1.0 } else { 1.0 / self.vmax_net };
+        let h = |x: f64, y: f64| ((x - gx).powi(2) + (y - gy).powi(2)).sqrt() * scale;
+        let mut counter = 0u64;
+        let mut pq = BinaryHeap::new();
+        // Item.node holds a dir here
+        for e in &self.adj[origin as usize] {
+            if let Some(fd) = from_dir {
+                if self.banned.contains(&(fd, e.dir)) {
+                    continue;
+                }
+            }
+            let w = match cost {
+                None => e.len,
+                Some(c) => c[e.dir as usize],
+            };
+            let d = e.dir as usize;
+            if w < self.ddist[d] {
+                if self.ddist[d].is_infinite() {
+                    self.dtouched.push(e.dir);
+                }
+                self.ddist[d] = w;
+                self.dprev[d] = -2; // first dir of the route
+                counter += 1;
+                let to = e.to as usize;
+                pq.push(Item { key: w + h(self.x[to], self.y[to]), n: counter, node: e.dir });
+            }
+        }
+        let mut goal: Option<u32> = None;
+        while let Some(Item { node: dir, .. }) = pq.pop() {
+            let du = dir as usize;
+            if self.dclosed[du] {
+                continue;
+            }
+            self.dclosed[du] = true;
+            let at = self.dir_to[du];
+            if at == dest && final_dir.is_none_or(|f| !self.banned.contains(&(dir, f))) {
+                goal = Some(dir);
+                break;
+            }
+            let here = self.ddist[du];
+            for e in &self.adj[at as usize] {
+                if self.banned.contains(&(dir, e.dir)) {
+                    continue;
+                }
+                let w = match cost {
+                    None => e.len,
+                    Some(c) => c[e.dir as usize],
+                };
+                let nc = here + w;
+                let d = e.dir as usize;
+                if nc < self.ddist[d] {
+                    if self.ddist[d].is_infinite() {
+                        self.dtouched.push(e.dir);
+                    }
+                    self.ddist[d] = nc;
+                    self.dprev[d] = dir as i64;
+                    counter += 1;
+                    let to = e.to as usize;
+                    pq.push(Item { key: nc + h(self.x[to], self.y[to]), n: counter, node: e.dir });
+                }
+            }
+        }
+        let mut cur = goal?;
+        let mut path = vec![self.dir_to[cur as usize]];
+        loop {
+            let p = self.dprev[cur as usize];
+            if p < 0 {
+                break;
+            }
+            cur = p as u32;
+            path.push(self.dir_to[cur as usize]);
+        }
+        path.push(origin);
+        path.reverse();
+        Some(path)
     }
 
     /// Router.street_between: the first edge from `a` to `b`, as a dir.
@@ -122,7 +265,22 @@ impl Router {
 
     /// Router.find_route: nodes from `origin` to `dest` (A*). `cost` per dir
     /// in seconds (free-flow times, estimates), None = length in metres.
-    pub fn find_route(&mut self, origin: u32, dest: u32, cost: Option<&[f64]>) -> Option<Vec<u32>> {
+    /// `from_dir`: the dir the vehicle arrives at `origin` by (only used
+    /// when some movements are banned).
+    /// `final_dir`: the dir it leaves `dest` by afterwards (a destination
+    /// street), so the last movement is allowed too (only with bans).
+    pub fn find_route(&mut self, origin: u32, dest: u32, cost: Option<&[f64]>,
+                      from_dir: Option<u32>, final_dir: Option<u32>) -> Option<Vec<u32>> {
+        if self.turns {
+            let ok = |r: &Router| match (from_dir, final_dir) {
+                (Some(a), Some(b)) => !r.banned.contains(&(a, b)),
+                _ => true,
+            };
+            if origin == dest && ok(self) {
+                return Some(vec![origin]);
+            }
+            return self.find_route_turns(origin, dest, cost, from_dir, final_dir);
+        }
         if origin == dest {
             return Some(vec![origin]);
         }
@@ -340,12 +498,14 @@ impl RouteChoice {
 /// RouteChoice._best_next: the next node from `node` (not back along the
 /// street `came_by`) minimising edge + cost-to-go, with the erratic
 /// driver's lognormal error if `noise` is given.
-pub fn best_next(router: &Router, node: u32, came_by: u32, ctg: &[f64], w: &[f64],
+/// `came_dir`: the dir it arrives by (banned movements are skipped).
+pub fn best_next(router: &Router, node: u32, came_dir: u32, ctg: &[f64], w: &[f64],
                  mut noise: Option<(&mut Rng, f64)>) -> Option<(u32, f64)> {
+    let came_by = came_dir / 2;
     let mut best: Option<(u32, f64)> = None;
     let mut best_c = f64::INFINITY;
     for e in &router.adj[node as usize] {
-        if e.dir / 2 == came_by || ctg[e.to as usize].is_infinite() {
+        if e.dir / 2 == came_by || ctg[e.to as usize].is_infinite() || router.is_banned(came_dir, e.dir) {
             continue;
         }
         let mut c = w[e.dir as usize] + ctg[e.to as usize];
@@ -361,28 +521,34 @@ pub fn best_next(router: &Router, node: u32, came_by: u32, ctg: &[f64], w: &[f64
 }
 
 /// RouteChoice._follow: nodes from `start` to `target` along the table.
-pub fn follow(router: &Router, start: u32, target: u32, ctg: &[f64], w: &[f64]) -> Option<Vec<u32>> {
+/// `prev_dir`: the dir it arrives at `start` by (banned movements are
+/// skipped; the table does not know them, so a dead end gives None and the
+/// vehicle keeps its route).
+pub fn follow(router: &Router, start: u32, target: u32, ctg: &[f64], w: &[f64],
+              prev_dir: u32) -> Option<Vec<u32>> {
     let mut path = vec![start];
     let mut node = start;
+    let mut prev = prev_dir;
     while node != target {
-        let mut nb: Option<u32> = None;
+        let mut nb: Option<(u32, u32)> = None;
         let mut cb = f64::INFINITY;
         for e in &router.adj[node as usize] {
-            if ctg[e.to as usize].is_infinite() {
+            if ctg[e.to as usize].is_infinite() || router.is_banned(prev, e.dir) {
                 continue;
             }
             let c = w[e.dir as usize] + ctg[e.to as usize];
             if c < cb {
                 cb = c;
-                nb = Some(e.to);
+                nb = Some((e.to, e.dir));
             }
         }
-        let n = nb?;
+        let (n, d) = nb?;
         if path.contains(&n) {
             return None;
         }
         path.push(n);
         node = n;
+        prev = d;
     }
     Some(path)
 }

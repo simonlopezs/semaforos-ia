@@ -23,7 +23,7 @@ from src.simulation.mini_physics import (  # noqa: E402
 from src.simulation.parallel import EnvSpec, build_sim  # noqa: E402
 from src.simulation.turning import BINS, Topology, TurningMatrix  # noqa: E402
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 SPEC = EnvSpec(seed=5, city=AGUIRRE, config={"traffic_level": 1.0, "max_vehicles": 3000},
                demand="eod", demand_options={"static": True}, start_hour=7.5,
                randomize_signals=False, warmup_s=300.0, engine="rust")
