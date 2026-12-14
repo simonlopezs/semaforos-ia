@@ -1,0 +1,912 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 7.198176799440489,
+     "se": 0.061026865845036464
+    },
+    "tti_a_open": {
+     "mean": 10.100921590978919,
+     "se": 0.12415283604627673
+    },
+    "spillback_s": {
+     "mean": 46267.09999999965,
+     "se": 1047.357708712821
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 1819.6666666666667,
+     "se": 14.970341048590415
+    },
+    "tti_completed": {
+     "mean": 3.7969537845320964,
+     "se": 0.08210985838461926
+    },
+    "completed_trips": {
+     "mean": 8817.333333333334,
+     "se": 94.90404510756
+    },
+    "aborted_trips": {
+     "mean": 3969.6666666666665,
+     "se": 102.7818617807204
+    },
+    "completion_ratio": {
+     "mean": 0.5438121636960557,
+     "se": 0.004631214207356072
+    },
+    "entry_backlog": {
+     "mean": 2046.0,
+     "se": 18.58314648635514
+    },
+    "entry_wait_veh_h": {
+     "mean": 1203.2442962962768,
+     "se": 20.774177408600902
+    },
+    "delay_per_request_s": {
+     "mean": 643.9646039017679,
+     "se": 6.998660666895615
+    },
+    "robust": {
+     "mean": 7.198176799440489,
+     "p90": 7.272312690323307,
+     "J": 7.235244744881898,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed",
+      704
+     ],
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      601
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra",
+      484
+     ],
+     [
+      "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link",
+      431
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link",
+      349
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      327
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+      314
+     ],
+     [
+      "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio",
+      244
+     ],
+     [
+      "San Joaqu\u00edn \u2192 Avenida Juan Cisternas / San Joaqu\u00edn",
+      169
+     ],
+     [
+      "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      151
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 7.808898234169444,
+     "se": 0.027516303334207355
+    },
+    "tti_a_open": {
+     "mean": 11.049715499919449,
+     "se": 0.15594760410052041
+    },
+    "spillback_s": {
+     "mean": 51624.46666666597,
+     "se": 1388.9450941071186
+    },
+    "virtual_backlog": {
+     "mean": 1991.0,
+     "se": 10.692676621563628
+    },
+    "tti_completed": {
+     "mean": 4.233473282385307,
+     "se": 0.02591016235209312
+    },
+    "completed_trips": {
+     "mean": 7999.666666666667,
+     "se": 56.62841846438746
+    },
+    "aborted_trips": {
+     "mean": 4661.666666666667,
+     "se": 97.81842589432956
+    },
+    "completion_ratio": {
+     "mean": 0.4904957667890164,
+     "se": 0.0034230835058364807
+    },
+    "entry_backlog": {
+     "mean": 2297.6666666666665,
+     "se": 23.053078849568976
+    },
+    "entry_wait_veh_h": {
+     "mean": 1286.2098518518617,
+     "se": 20.663282525534072
+    },
+    "delay_per_request_s": {
+     "mean": 696.8707847154702,
+     "se": 5.578185706752624
+    },
+    "robust": {
+     "mean": 7.808898234169444,
+     "p90": 7.840227746923353,
+     "J": 7.824562990546399,
+     "J_pct_vs_webster": 8.14510450501864
+    },
+    "pct_vs_webster": {
+     "mean": 8.50285403636113,
+     "se": 1.1440286068951133,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  },
+  "punta-sube": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 5.393768828532504,
+     "se": 0.021460211222034252
+    },
+    "tti_a_open": {
+     "mean": 7.76545473072225,
+     "se": 0.05386155482451471
+    },
+    "spillback_s": {
+     "mean": 38231.23333333317,
+     "se": 520.3873311721131
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 920.3333333333334,
+     "se": 19.055474570608602
+    },
+    "tti_completed": {
+     "mean": 3.0597824088393906,
+     "se": 0.011314348159557994
+    },
+    "completed_trips": {
+     "mean": 8107.333333333333,
+     "se": 18.65773595887537
+    },
+    "aborted_trips": {
+     "mean": 2506.3333333333335,
+     "se": 9.76956725983523
+    },
+    "completion_ratio": {
+     "mean": 0.5652852421297395,
+     "se": 0.001041402725518422
+    },
+    "entry_backlog": {
+     "mean": 1131.0,
+     "se": 17.616280348965084
+    },
+    "entry_wait_veh_h": {
+     "mean": 524.0727962962928,
+     "se": 9.01870000488492
+    },
+    "delay_per_request_s": {
+     "mean": 452.69343769739925,
+     "se": 3.0947645586234427
+    },
+    "robust": {
+     "mean": 5.393768828532504,
+     "p90": 5.422097690399887,
+     "J": 5.407933259466196,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed",
+      601
+     ],
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      415
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra",
+      407
+     ],
+     [
+      "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link",
+      342
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link",
+      244
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      232
+     ],
+     [
+      "Luis Rojas \u2192 Avenida Juan Soldado / Luis Rojas",
+      188
+     ],
+     [
+      "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier",
+      148
+     ],
+     [
+      "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris",
+      113
+     ],
+     [
+      "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris",
+      109
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 6.075214474202379,
+     "se": 0.0743682239726542
+    },
+    "tti_a_open": {
+     "mean": 8.956087644699743,
+     "se": 0.13634900512226644
+    },
+    "spillback_s": {
+     "mean": 44864.233333333104,
+     "se": 634.8938948972038
+    },
+    "virtual_backlog": {
+     "mean": 1128.3333333333333,
+     "se": 64.0581333200121
+    },
+    "tti_completed": {
+     "mean": 3.4369392483459893,
+     "se": 0.017821858519787917
+    },
+    "completed_trips": {
+     "mean": 7524.0,
+     "se": 96.50043177796321
+    },
+    "aborted_trips": {
+     "mean": 2913.6666666666665,
+     "se": 62.35472003875177
+    },
+    "completion_ratio": {
+     "mean": 0.5213331305238919,
+     "se": 0.005767103994507361
+    },
+    "entry_backlog": {
+     "mean": 1346.0,
+     "se": 44.467216388406115
+    },
+    "entry_wait_veh_h": {
+     "mean": 631.4917037037047,
+     "se": 21.760877505877325
+    },
+    "delay_per_request_s": {
+     "mean": 506.99904794600616,
+     "se": 7.89292162594637
+    },
+    "robust": {
+     "mean": 6.075214474202379,
+     "p90": 6.182322257559291,
+     "J": 6.128768365880835,
+     "J_pct_vs_webster": 13.329216020794444
+    },
+    "pct_vs_webster": {
+     "mean": 12.633981595120673,
+     "se": 1.3051813104321734,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 7.282174130599904,
+   "tti_a_open": 10.003519211171648,
+   "spillback_s": 45965.69999999962,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1838.0,
+   "tti_completed": 3.7941150526341034,
+   "completed_trips": 8763,
+   "aborted_trips": 3973,
+   "completion_ratio": 0.5421306607275427,
+   "entry_backlog": 2082,
+   "entry_wait_veh_h": 1241.1519166666565,
+   "delay_per_request_s": 649.5769996790947,
+   "abort_top": [
+    {
+     "dir": 1266,
+     "n": 224,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 286,
+     "n": 178,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 728,
+     "n": 177,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 4,
+     "n": 165,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 1364,
+     "n": 122,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 1030,
+     "n": 119,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 70,
+     "n": 116,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1125,
+     "n": 115,
+     "label": "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris"
+    },
+    {
+     "dir": 1446,
+     "n": 94,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 36,
+     "n": 81,
+     "label": "San Joaqu\u00edn \u2192 Avenida Juan Cisternas / San Joaqu\u00edn"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 7.829302137861314,
+   "tti_a_open": 11.177416681651481,
+   "spillback_s": 50462.49999999927,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 2009.0,
+   "tti_completed": 4.253471577165273,
+   "completed_trips": 7962,
+   "aborted_trips": 4817,
+   "completion_ratio": 0.4887961200810363,
+   "entry_backlog": 2326,
+   "entry_wait_veh_h": 1302.4963611110943,
+   "delay_per_request_s": 707.9748182609212,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 7.079489338504641,
+   "tti_a_open": 9.951818932586038,
+   "spillback_s": 44622.59999999952,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1831.0,
+   "tti_completed": 3.6561759538394742,
+   "completed_trips": 9002,
+   "aborted_trips": 3790,
+   "completion_ratio": 0.5525411244782715,
+   "entry_backlog": 2036,
+   "entry_wait_veh_h": 1199.0199999999927,
+   "delay_per_request_s": 630.0534740628385,
+   "abort_top": [
+    {
+     "dir": 728,
+     "n": 253,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 1266,
+     "n": 228,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 4,
+     "n": 168,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 1446,
+     "n": 126,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 285,
+     "n": 120,
+     "label": "Luis Rojas \u2192 Avenida Juan Soldado / Luis Rojas"
+    },
+    {
+     "dir": 286,
+     "n": 103,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1030,
+     "n": 98,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 70,
+     "n": 90,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 36,
+     "n": 88,
+     "label": "San Joaqu\u00edn \u2192 Avenida Juan Cisternas / San Joaqu\u00edn"
+    },
+    {
+     "dir": 1208,
+     "n": 76,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 7.842959149188863,
+   "tti_a_open": 11.23229597814225,
+   "spillback_s": 50020.299999999464,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1972.0,
+   "tti_completed": 4.264875351085622,
+   "completed_trips": 8111,
+   "aborted_trips": 4481,
+   "completion_ratio": 0.49708892566035423,
+   "entry_backlog": 2315,
+   "entry_wait_veh_h": 1310.9600000000341,
+   "delay_per_request_s": 692.2535388254653,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 7.23286692921692,
+   "tti_a_open": 10.34742662917907,
+   "spillback_s": 48212.999999999796,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1790.0,
+   "tti_completed": 3.9405703471227116,
+   "completed_trips": 8687,
+   "aborted_trips": 4146,
+   "completion_ratio": 0.5367647058823529,
+   "entry_backlog": 2020,
+   "entry_wait_veh_h": 1169.5609722221816,
+   "delay_per_request_s": 652.2633379633705,
+   "abort_top": [
+    {
+     "dir": 1266,
+     "n": 252,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 728,
+     "n": 171,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 4,
+     "n": 151,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 286,
+     "n": 150,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1030,
+     "n": 132,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1364,
+     "n": 122,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 70,
+     "n": 121,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1143,
+     "n": 110,
+     "label": "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    },
+    {
+     "dir": 1446,
+     "n": 94,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1208,
+     "n": 75,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 7.754433415458156,
+   "tti_a_open": 10.739433839964608,
+   "spillback_s": 54390.599999999155,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1992.0,
+   "tti_completed": 4.182072918905024,
+   "completed_trips": 7926,
+   "aborted_trips": 4687,
+   "completion_ratio": 0.48560225462565865,
+   "entry_backlog": 2252,
+   "entry_wait_veh_h": 1245.173194444457,
+   "delay_per_request_s": 690.3839970600242,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 5.4277515893415424,
+   "tti_a_open": 7.837306826132954,
+   "spillback_s": 37192.099999999846,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 893.0,
+   "tti_completed": 3.0818461343708257,
+   "completed_trips": 8095,
+   "aborted_trips": 2525,
+   "completion_ratio": 0.5642294556353245,
+   "entry_backlog": 1140,
+   "entry_wait_veh_h": 540.540444444438,
+   "delay_per_request_s": 457.9170516036389,
+   "abort_top": [
+    {
+     "dir": 1266,
+     "n": 200,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 4,
+     "n": 148,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 728,
+     "n": 131,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 1143,
+     "n": 109,
+     "label": "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    },
+    {
+     "dir": 286,
+     "n": 107,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 990,
+     "n": 76,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 70,
+     "n": 75,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1030,
+     "n": 68,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 285,
+     "n": 64,
+     "label": "Luis Rojas \u2192 Avenida Juan Soldado / Luis Rojas"
+    },
+    {
+     "dir": 1100,
+     "n": 57,
+     "label": "Monse\u00f1or Subercaseaux \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 6.0265249340577,
+   "tti_a_open": 9.22876706703982,
+   "spillback_s": 44276.09999999973,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1168.0,
+   "tti_completed": 3.420007961039996,
+   "completed_trips": 7687,
+   "aborted_trips": 2868,
+   "completion_ratio": 0.53116362631288,
+   "entry_backlog": 1344,
+   "entry_wait_veh_h": 648.2154444444425,
+   "delay_per_request_s": 501.8971894320456,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 5.399482094633266,
+   "tti_a_open": 7.660022146970559,
+   "spillback_s": 38700.1999999999,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 911.0,
+   "tti_completed": 3.0531022623537405,
+   "completed_trips": 8144,
+   "aborted_trips": 2502,
+   "completion_ratio": 0.5673679810505783,
+   "entry_backlog": 1097,
+   "entry_wait_veh_h": 522.212611111113,
+   "delay_per_request_s": 452.95706051021693,
+   "abort_top": [
+    {
+     "dir": 1266,
+     "n": 208,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 728,
+     "n": 148,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 286,
+     "n": 128,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 4,
+     "n": 126,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 70,
+     "n": 98,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 285,
+     "n": 70,
+     "label": "Luis Rojas \u2192 Avenida Juan Soldado / Luis Rojas"
+    },
+    {
+     "dir": 1030,
+     "n": 64,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1208,
+     "n": 64,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1125,
+     "n": 49,
+     "label": "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris"
+    },
+    {
+     "dir": 118,
+     "n": 45,
+     "label": "Capit\u00e1n de Fragata Arturo Prat \u2192 Capit\u00e1n de Fragata Arturo Prat / Pedro Pablo Mu\u00f1oz"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 6.221271588434689,
+   "tti_a_open": 8.822505299611072,
+   "spillback_s": 46132.899999999725,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1214.0,
+   "tti_completed": 3.4725683703461976,
+   "completed_trips": 7353,
+   "aborted_trips": 3037,
+   "completion_ratio": 0.5111929922135706,
+   "entry_backlog": 1424,
+   "entry_wait_veh_h": 657.9270277777854,
+   "delay_per_request_s": 522.4872456611132,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 5.354072801622705,
+   "tti_a_open": 7.799035219063234,
+   "spillback_s": 38801.39999999975,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 957.0,
+   "tti_completed": 3.0443988297936055,
+   "completed_trips": 8083,
+   "aborted_trips": 2492,
+   "completion_ratio": 0.5642582897033159,
+   "entry_backlog": 1156,
+   "entry_wait_veh_h": 509.46533333332775,
+   "delay_per_request_s": 447.2062009783418,
+   "abort_top": [
+    {
+     "dir": 1266,
+     "n": 193,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 728,
+     "n": 136,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 4,
+     "n": 133,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Santiago Baltra"
+    },
+    {
+     "dir": 1030,
+     "n": 112,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 286,
+     "n": 107,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 990,
+     "n": 72,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 1125,
+     "n": 64,
+     "label": "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris"
+    },
+    {
+     "dir": 70,
+     "n": 59,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 285,
+     "n": 54,
+     "label": "Luis Rojas \u2192 Avenida Juan Soldado / Luis Rojas"
+    },
+    {
+     "dir": 1280,
+     "n": 49,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 5.977846900114746,
+   "tti_a_open": 8.816990567448336,
+   "spillback_s": 44183.69999999988,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1003.0,
+   "tti_completed": 3.418241413651774,
+   "completed_trips": 7532,
+   "aborted_trips": 2836,
+   "completion_ratio": 0.5216427730452248,
+   "entry_backlog": 1270,
+   "entry_wait_veh_h": 588.3326388888862,
+   "delay_per_request_s": 496.6127087448597,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 250.63404059410095
+}

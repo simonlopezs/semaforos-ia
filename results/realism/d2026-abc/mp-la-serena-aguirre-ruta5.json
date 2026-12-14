@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 6.616710318213375,
+     "se": 0.06330319156574711
+    },
+    "tti_a_open": {
+     "mean": 8.483892898777704,
+     "se": 0.27679861810834255
+    },
+    "spillback_s": {
+     "mean": 45159.03333333214,
+     "se": 510.5573631933913
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 673.3333333333334,
+     "se": 43.91405748099856
+    },
+    "tti_completed": {
+     "mean": 4.016116761579121,
+     "se": 0.07787034132457663
+    },
+    "completed_trips": {
+     "mean": 7641.666666666667,
+     "se": 117.16702228490368
+    },
+    "aborted_trips": {
+     "mean": 3078.0,
+     "se": 86.26316324673779
+    },
+    "completion_ratio": {
+     "mean": 0.6266000488103224,
+     "se": 0.009927717477109308
+    },
+    "entry_backlog": {
+     "mean": 889.6666666666666,
+     "se": 49.747138387828684
+    },
+    "entry_wait_veh_h": {
+     "mean": 496.4776296296308,
+     "se": 31.75126191014314
+    },
+    "delay_per_request_s": {
+     "mean": 443.74999928991184,
+     "se": 4.378571950866712
+    },
+    "robust": {
+     "mean": 6.616710318213375,
+     "p90": 6.688359533048209,
+     "J": 6.652534925630793,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+      862
+     ],
+     [
+      "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio",
+      665
+     ],
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      576
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      397
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link",
+      264
+     ],
+     [
+      "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes",
+      249
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte",
+      175
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+      161
+     ],
+     [
+      "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera",
+      157
+     ],
+     [
+      "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier",
+      81
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 7.633853889635684,
+     "se": 0.08958019074833837
+    },
+    "tti_a_open": {
+     "mean": 9.966864049714502,
+     "se": 0.24326838128872064
+    },
+    "spillback_s": {
+     "mean": 50202.16666666537,
+     "se": 566.1618300255407
+    },
+    "virtual_backlog": {
+     "mean": 732.0,
+     "se": 25.006665778014735
+    },
+    "tti_completed": {
+     "mean": 4.741257321293858,
+     "se": 0.0911458878820432
+    },
+    "completed_trips": {
+     "mean": 6613.0,
+     "se": 111.01351269102335
+    },
+    "aborted_trips": {
+     "mean": 3862.3333333333335,
+     "se": 36.498097362891556
+    },
+    "completion_ratio": {
+     "mean": 0.5421157893971841,
+     "se": 0.007990740163879642
+    },
+    "entry_backlog": {
+     "mean": 1004.6666666666666,
+     "se": 29.632939629930593
+    },
+    "entry_wait_veh_h": {
+     "mean": 609.9841481481513,
+     "se": 25.844395065288438
+    },
+    "delay_per_request_s": {
+     "mean": 518.1192352366046,
+     "se": 8.258771271609836
+    },
+    "robust": {
+     "mean": 7.633853889635684,
+     "p90": 7.76249805138366,
+     "J": 7.698175970509672,
+     "J_pct_vs_webster": 15.717933938989903
+    },
+    "pct_vs_webster": {
+     "mean": 15.387419909573092,
+     "se": 1.5213938610321833,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 6.49127636465002,
+   "tti_a_open": 7.968631012453188,
+   "spillback_s": 44175.99999999907,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 588.0,
+   "tti_completed": 4.019567755502007,
+   "completed_trips": 7525,
+   "aborted_trips": 3196,
+   "completion_ratio": 0.6183237469186524,
+   "entry_backlog": 798,
+   "entry_wait_veh_h": 438.64822222221966,
+   "delay_per_request_s": 435.20246878981993,
+   "abort_top": [
+    {
+     "dir": 348,
+     "n": 318,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 1182,
+     "n": 228,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 464,
+     "n": 220,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 72,
+     "n": 137,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1164,
+     "n": 108,
+     "label": "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes"
+    },
+    {
+     "dir": 166,
+     "n": 84,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 654,
+     "n": 81,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 1090,
+     "n": 81,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 1183,
+     "n": 79,
+     "label": "Avenida Estadio \u2192 Almirante Riveros / Avenida Estadio"
+    },
+    {
+     "dir": 418,
+     "n": 68,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 7.568505910848423,
+   "tti_a_open": 9.580188832164787,
+   "spillback_s": 49118.29999999858,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 778.0,
+   "tti_completed": 4.767604626929909,
+   "completed_trips": 6835,
+   "aborted_trips": 3790,
+   "completion_ratio": 0.5575950399738946,
+   "entry_backlog": 1059,
+   "entry_wait_veh_h": 621.8700277777803,
+   "delay_per_request_s": 515.708074176773,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 6.664540231573125,
+   "tti_a_open": 8.566220344153862,
+   "spillback_s": 45411.299999998635,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 734.0,
+   "tti_completed": 3.8795489932235547,
+   "completed_trips": 7524,
+   "aborted_trips": 3128,
+   "completion_ratio": 0.6151079136690647,
+   "entry_backlog": 969,
+   "entry_wait_veh_h": 502.67125000000334,
+   "delay_per_request_s": 446.374380185343,
+   "abort_top": [
+    {
+     "dir": 348,
+     "n": 276,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 1182,
+     "n": 225,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 464,
+     "n": 175,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 72,
+     "n": 138,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1090,
+     "n": 100,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 166,
+     "n": 91,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 406,
+     "n": 84,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 1164,
+     "n": 80,
+     "label": "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes"
+    },
+    {
+     "dir": 280,
+     "n": 79,
+     "label": "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera"
+    },
+    {
+     "dir": 573,
+     "n": 61,
+     "label": "Juan Antonio R\u00edos \u2192 Avenida Estadio / Juan Antonio R\u00edos"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 7.810996086517469,
+   "tti_a_open": 10.415936331743033,
+   "spillback_s": 50460.29999999864,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 692.0,
+   "tti_completed": 4.884295330165056,
+   "completed_trips": 6499,
+   "aborted_trips": 3907,
+   "completion_ratio": 0.5378186031115525,
+   "entry_backlog": 957,
+   "entry_wait_veh_h": 647.6054444444476,
+   "delay_per_request_s": 533.4761985790927,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 6.694314358416981,
+   "tti_a_open": 8.91682733972606,
+   "spillback_s": 45889.799999998715,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 698.0,
+   "tti_completed": 4.149233536011801,
+   "completed_trips": 7876,
+   "aborted_trips": 2910,
+   "completion_ratio": 0.6463684858432499,
+   "entry_backlog": 902,
+   "entry_wait_veh_h": 548.1134166666694,
+   "delay_per_request_s": 449.67314889457276,
+   "abort_top": [
+    {
+     "dir": 348,
+     "n": 268,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 1182,
+     "n": 212,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 464,
+     "n": 181,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 72,
+     "n": 122,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1090,
+     "n": 83,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 280,
+     "n": 78,
+     "label": "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera"
+    },
+    {
+     "dir": 406,
+     "n": 77,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 600,
+     "n": 65,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 134,
+     "n": 61,
+     "label": "Gregorio Cordovez \u2192 Gregorio Cordovez / Los Carrera"
+    },
+    {
+     "dir": 1164,
+     "n": 61,
+     "label": "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 7.5220596715411565,
+   "tti_a_open": 9.904466985235686,
+   "spillback_s": 51027.89999999889,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 726.0,
+   "tti_completed": 4.571872006786609,
+   "completed_trips": 6505,
+   "aborted_trips": 3890,
+   "completion_ratio": 0.5309337251061051,
+   "entry_backlog": 998,
+   "entry_wait_veh_h": 560.4769722222263,
+   "delay_per_request_s": 505.17343295394807,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 113.93653059005737
+}
