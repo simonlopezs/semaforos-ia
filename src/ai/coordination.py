@@ -179,7 +179,9 @@ def fit_greens(greens, total: float, lo: float, hi: float) -> list[float]:
     (as close as the bounds allow)."""
     g = np.maximum(np.asarray(greens, float), 1e-6)
     n = len(g)
-    total = min(max(total, lo * n), hi * n)
+    lo = np.broadcast_to(np.asarray(lo, float), (n,))    # a number or a floor per stage (pedestrian minimum greens)
+    hi = np.broadcast_to(np.asarray(hi, float), (n,))
+    total = min(max(total, float(lo.sum())), float(hi.sum()))
     free = np.ones(n, bool)
     out = np.zeros(n)
     left = total
@@ -192,7 +194,7 @@ def fit_greens(greens, total: float, lo: float, hi: float) -> list[float]:
             break
         # fix the worst violators at their bound, redo the rest
         fix = bad_lo if bad_lo.sum() >= bad_hi.sum() else bad_hi
-        out[fix] = lo if fix is bad_lo else hi
+        out[fix] = (lo if fix is bad_lo else hi)[fix]
         left -= out[fix].sum()
         free &= ~fix
         if not free.any():
@@ -221,6 +223,13 @@ class Coordination:
         self.c_min = getattr(env, "cycle_min_s", 40.0)
         self.c_max = getattr(env, "cycle_max_s", 120.0)
         n = len(self.s.ctrl_ids)
+        # per-stage floor: the minimum green and, with signal_realism.ped_min_green, the pedestrian floor
+        # (A57: the common cycle C must hold the floors, else Core.set_plan stretches the cycle above C)
+        self.floor = []
+        for iid, ns in zip(self.s.ctrl_ids, self.s.n_stages):
+            ped = list(getattr(sim.city.signal_controllers[iid], "ped_min_green", []) or [])
+            ped = ped if len(ped) == ns else [0.0] * ns
+            self.floor.append(np.maximum(self.min_green, np.asarray(ped, float)))
         self.cycle = np.zeros(self.s.n_groups)       # group cycle C (s)
         self.phase = np.full(n, np.nan)              # target phase (s on the clock mod C)
         self.touched = np.zeros(self.s.n_groups, bool)
@@ -249,7 +258,7 @@ class Coordination:
     # ---- limits of a group's cycle
     def group_limits(self, g: int) -> tuple[float, float]:
         m = np.nonzero(self.s.group == g)[0]
-        lo = max(self.c_min, max(self.s.lost[k] + self.min_green * self.s.n_stages[k] for k in m))
+        lo = max(self.c_min, max(self.s.lost[k] + float(self.floor[k].sum()) for k in m))
         hi = min(self.c_max, min(self.s.lost[k] + self.max_green * self.s.n_stages[k] for k in m))
         return lo, max(lo, hi)
 
@@ -276,7 +285,7 @@ class Coordination:
                 self.phase[k] = (self.phase[k] + d_phase[k]) % self.cycle[g]
                 total = self.cycle[g] - s.lost[k]
                 if abs(sum(new[k]) - total) > 1e-6:
-                    new[k] = fit_greens(new[k], total, self.min_green, self.max_green)
+                    new[k] = fit_greens(new[k], total, self.floor[k], self.max_green)
         self._install(new)
         return new
 
@@ -287,7 +296,7 @@ class Coordination:
             if g < 0 or not self.touched[g]:
                 continue
             g0 = greens[k][0]
-            lo = max(self.min_green, g0 - MAX_SHIFT_S)
+            lo = max(float(self.floor[k][0]), g0 - MAX_SHIFT_S)
             hi = min(self.max_green, g0 + MAX_SHIFT_S)
             self.core.set_sync(k, float(self.cycle[g]), float(self.phase[k]), float(lo), float(max(lo, hi)))
             self.sync_on[k] = True
@@ -313,7 +322,7 @@ class Coordination:
                 continue
             total = self.cycle[g] - s.lost[k]
             if abs(sum(new[k]) - total) > 1e-6:
-                new[k] = fit_greens(new[k], total, self.min_green, self.max_green)
+                new[k] = fit_greens(new[k], total, self.floor[k], self.max_green)
         if push:
             for k, g in enumerate(new):
                 if len(g) >= 2:

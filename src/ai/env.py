@@ -96,6 +96,10 @@ def base_spec(seed: int, setup: Setup | None = None, warm_plan=None) -> EnvSpec:
     dopts = {}
     if s.static_demand:
         dopts = {"static": True, **({"static_hour": s.static_hour} if s.static_hour is not None else {})}
+    from src.simulation.eod_demand import demand_growth_from_env   # SEMAFOROS_DEMAND (A57)
+    g = demand_growth_from_env()
+    if g is not None:
+        dopts["growth"] = g
     return EnvSpec(seed=int(seed), city=s.city,
                    config={"traffic_level": s.traffic_level, "max_vehicles": s.max_vehicles},
                    demand="eod", demand_options=dopts,

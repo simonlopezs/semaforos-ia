@@ -59,6 +59,30 @@ from src.simulation.models.spawn_point import DespawnPoint, SpawnKind, SpawnPoin
 DEFAULT_EOD = Path(__file__).resolve().parents[2] / "data/demand/eod2010-laboral.json"
 
 GROWTH_2010_2026 = 1.5
+
+# Demand scenarios by vehicle-fleet growth (docs/escenario-2026.md, A57). INE «Parque de vehículos en
+# circulación», motorized vehicles, communes La Serena + Coquimbo: 78.084 (2010) -> 168.923 (2025) = x2,163.
+# growth = fleet ratio ** elasticity of vehicle trips to the fleet (1,0 = upper bound; the default 1,5 is
+# the national fleet 2008-2024 with elasticity ~0,5). Only urban trips scale; intercity entries follow the TMDA.
+FLEET_2010 = 47887 + 30197
+FLEET_2025 = 99723 + 69200
+FLEET_RATIO_2010_2025 = FLEET_2025 / FLEET_2010
+DEMAND_SCENARIOS = {
+    "demanda-2026": FLEET_RATIO_2010_2025 ** 1.0,
+    "demanda-2026-e075": FLEET_RATIO_2010_2025 ** 0.75,
+    "demanda-2026-e05": FLEET_RATIO_2010_2025 ** 0.5,
+}
+
+
+def demand_growth_from_env() -> float | None:
+    """SEMAFOROS_DEMAND: a scenario name of DEMAND_SCENARIOS or a number (growth factor); unset = None
+    (the default GROWTH_2010_2026). Same pattern as SEMAFOROS_SIGNAL_REALISM: scripts that build their own
+    spec follow it without changes."""
+    import os
+    raw = os.environ.get("SEMAFOROS_DEMAND", "").strip()
+    if not raw:
+        return None
+    return DEMAND_SCENARIOS[raw] if raw in DEMAND_SCENARIOS else float(raw)
 URBAN_SEASON_WEIGHT = 0.3
 # Intercity vehicles per day and direction entering at a city limit, by road
 # class (MOP TMDA, two-way / 2): Ruta 5 Coquimbo–La Serena 12,149; Ruta 41 3,904
@@ -169,7 +193,7 @@ def apply_eod_demand(
     network_path: str | Path,
     eod_path: str | Path = DEFAULT_EOD,
     month: int | None = None,
-    growth: float = GROWTH_2010_2026,
+    growth: float | None = None,
     start_hour: float = 7.5,
     points_per_zone: int = 4,
     urban_season_weight: float = URBAN_SEASON_WEIGHT,
@@ -190,6 +214,8 @@ def apply_eod_demand(
     count (`_calibrate_entries`); by default data/demand/<network>-calibracion.json
     if it exists. `entry_capacity_path`: capacity-aware entry assignment (`_cap_entries`, A49);
     by default data/demand/<network>-capacidad.json if it exists; False turns it off."""
+    if growth is None:
+        growth = demand_growth_from_env() or GROWTH_2010_2026
     net = json.loads(Path(network_path).read_text())
     eod = json.loads(Path(eod_path).read_text())
     rng = random.Random(seed)

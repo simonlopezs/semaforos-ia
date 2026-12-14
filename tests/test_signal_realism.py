@@ -70,3 +70,13 @@ def test_core_set_plan_keeps_the_pedestrian_floor():
     core.set_plan(0, [5.0, 5.0], 5.0, 60.0)
     core.step(200.0)
     assert core.fixed_greens()[0] == pytest.approx([7 + 14 / 1.2] * 2)
+
+
+def test_webster_discounts_the_pedestrian_conflict():
+    """A57: with ped_conflict the saturation flow Webster uses drops by 0.55 x turning share (0.25)."""
+    from src.simulation.signal_realism import webster_params
+    ab = webster_params(None, {"webster_sat": "measured"})["sat_flow"]
+    abc = webster_params(None, {"webster_sat": "measured", "ped_conflict": True})["sat_flow"]
+    assert abc == pytest.approx(ab * (1 - 0.55 * 0.25))
+    more = webster_params(None, {"webster_sat": "measured", "ped_conflict": True, "ped_flow_h": 600.0})["sat_flow"]
+    assert more < abc

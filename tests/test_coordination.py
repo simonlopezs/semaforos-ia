@@ -57,6 +57,32 @@ def test_fit_greens_respects_total_and_bounds():
     assert fit_greens([10, 10], 100.0, 5.0, 30.0) == [30.0, 30.0]        # infeasible: the bound
 
 
+def test_fit_greens_per_stage_floors():
+    """Pedestrian minimum greens (A57): a floor per stage, the cycle never below their sum."""
+    g = fit_greens([30, 30], 60.0, np.array([12.0, 25.0]), 60.0)
+    assert sum(g) == pytest.approx(60.0) and g[0] >= 12 - 1e-9 and g[1] >= 25 - 1e-9
+    assert fit_greens([30, 30], 20.0, np.array([12.0, 25.0]), 60.0) == [12.0, 25.0]   # infeasible: the floors
+
+
+def test_group_limits_hold_the_pedestrian_floors():
+    """With ped_min_green the common cycle C cannot go below lost time + sum of floors."""
+    p = params()
+    spec = E.world_spec(SEED, 0.0, E.Setup(), p.world)
+    spec.config = {**spec.config, "signal_realism": {"ped_min_green": True}}
+    sim = build_sim(spec)
+    co = Coordination(sim, p.env)
+    for g in range(co.s.n_groups):
+        lo, _ = co.group_limits(g)
+        for k in np.nonzero(co.s.group == g)[0]:
+            assert lo >= co.s.lost[k] + co.floor[k].sum() - 1e-9
+    assert any(f.max() > p.env.min_green_s for f in co.floor)
+    for g in range(co.s.n_groups):               # the lowest cycle fits every member's floors
+        new = co.step([list(x) for x in [pend or fixed for fixed, pend, *_ in sim.core.signal_plans()]],
+                      d_cycle=np.full(co.s.n_groups, -200.0))
+        for k in np.nonzero(co.s.group == g)[0]:
+            assert all(a >= b - 1e-6 for a, b in zip(new[k], co.floor[k]))
+
+
 def test_groups_cover_the_signals(sim):
     s = build_structure(sim, 400.0)
     assert len(s.ctrl_ids) == len(sim.signalised_ids)

@@ -129,3 +129,18 @@ def test_entry_capacity_moves_the_excess_and_conserves_the_demand():
     assert i_old["entry_capacity"] == {} and i_new["entry_capacity"]["moved_veh_h_by_hour"]["7"] > 300
     assert old["Justo Donoso"] > 1200 and new["Justo Donoso"] <= 0.3 * 1800 + i_new["entry_capacity"]["unplaced_veh_h"] + 1
     assert abs(sum(old.values()) - sum(new.values())) < 1.0
+
+
+def test_demand_scenarios_by_fleet_growth(monkeypatch):
+    import pytest
+    """A57: demanda-2026 = INE fleet ratio (La Serena + Coquimbo, 2010 -> 2025) ** elasticity; the default stays 1.5."""
+    from src.simulation import eod_demand as E
+    assert E.FLEET_RATIO_2010_2025 == pytest.approx(168923 / 78084)
+    assert E.DEMAND_SCENARIOS["demanda-2026"] == pytest.approx(2.1633, abs=1e-3)
+    assert E.DEMAND_SCENARIOS["demanda-2026-e075"] == pytest.approx(E.FLEET_RATIO_2010_2025 ** 0.75)
+    monkeypatch.delenv("SEMAFOROS_DEMAND", raising=False)
+    assert E.demand_growth_from_env() is None and E.GROWTH_2010_2026 == 1.5
+    monkeypatch.setenv("SEMAFOROS_DEMAND", "demanda-2026")
+    assert E.demand_growth_from_env() == E.DEMAND_SCENARIOS["demanda-2026"]
+    monkeypatch.setenv("SEMAFOROS_DEMAND", "1.8")
+    assert E.demand_growth_from_env() == 1.8

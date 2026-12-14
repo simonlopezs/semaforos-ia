@@ -63,6 +63,13 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+def _growth_opt() -> dict:
+    """SEMAFOROS_DEMAND (docs/escenario-2026.md): explicit, so the run cache tells the demands apart."""
+    from src.simulation.eod_demand import demand_growth_from_env
+    g = demand_growth_from_env()
+    return {} if g is None else {"growth": g}
+
+
 def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
     config = {"traffic_level": args.traffic, "max_vehicles": 3000}
     realism = signal_realism_from_env()
@@ -72,8 +79,9 @@ def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
         return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
                        randomize_signals=False, warmup_s=args.warmup, engine=args.engine)
     return EnvSpec(seed=seed, city=args.city, config=config, demand="eod",
-                   demand_options={} if args.dynamic else {
-                       "static": True, **({"static_hour": args.static_hour} if args.static_hour is not None else {})},
+                   demand_options={**({} if args.dynamic else {
+                       "static": True, **({"static_hour": args.static_hour} if args.static_hour is not None else {})}),
+                       **_growth_opt()},
                    start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup,
                    engine=args.engine)
 

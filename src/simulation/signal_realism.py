@@ -17,6 +17,7 @@ the model is the one it was.
                    the crosswalk width of every movement is computed (export).
   webster_sat      saturation flow Webster and the x diagnostics use, veh/h/lane:
                    a number or "measured" (MEASURED_SAT, the vehicle mix).
+  ped_turn_share   (with ped_conflict) turning share Webster discounts: sat x (1 - 0.55 x share), 0.25 (A57).
   webster_lost     lost time per stage for Webster: a number or "measured"
                    (yellow + all-red + MEASURED_EXTRA_LOST).
 """
@@ -33,6 +34,14 @@ if TYPE_CHECKING:
 # effective lost = yellow + all-red + ~2-3.4 s per stage (9.4 s with 4 + 2).
 MEASURED_SAT = 1646.0
 MEASURED_EXTRA_LOST = 2.5
+
+# Webster with the pedestrian conflict (A57): turning vehicles lose capacity while the crosswalk is busy.
+# Measured in the saturated cross (scripts/capacidad_semaforos.py, 300 ped/h): 20 % right turns -> -11 %
+# of the lane's capacity, i.e. a loss of 0.55 x turning share. Webster takes the network-wide turning
+# share of a lane's flow (ped_turn_share, 0.25 assumed: left + right of the arrivals of a signalised
+# approach in the one-way grid) and lowers the saturation flow by 0.55 x share.
+PED_CONFLICT_LOSS = 0.55
+PED_TURN_SHARE = 0.25
 
 PED_WALK_S = 7.0
 PED_SPEED_MS = 1.2
@@ -130,6 +139,12 @@ def webster_params(sim=None, opts: dict | None = None) -> dict:
     out = {}
     if "webster_sat" in opts:
         out["sat_flow"] = MEASURED_SAT if opts["webster_sat"] == "measured" else float(opts["webster_sat"])
+    if opts.get("ped_conflict") and "sat_flow" in out:
+        share = float(opts.get("ped_turn_share", PED_TURN_SHARE))
+        scale = float(opts.get("ped_flow_h", 300.0)) / 300.0
+        # 300 ped/h -> 0.55; 600 -> 0.65 (measured -11 % / -13 % at 20 % turns): slow growth with the flow
+        loss = PED_CONFLICT_LOSS * (1.0 + 0.18 * math.log2(max(scale, 0.25)))
+        out["sat_flow"] = out["sat_flow"] * (1.0 - loss * share)
     ig = opts.get("intergreen")
     if "webster_lost" in opts:
         if opts["webster_lost"] == "measured":
