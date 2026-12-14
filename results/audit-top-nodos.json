@@ -1,0 +1,1259 @@
+[
+ {
+  "seed": 3001,
+  "top_nodes": [
+   {
+    "node": "736fa354-e756-4325-a4fd-e3532e4707cc",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     40,
+     308
+    ],
+    "xy_m": [
+     39.84,
+     307.83
+    ],
+    "delay_s": 753555.2979208943,
+    "share": 0.16757752938590803,
+    "spill_s": 795.0
+   },
+   {
+    "node": "32cb98ca-f7be-4eba-bec8-cd978db5742a",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     -18,
+     15
+    ],
+    "xy_m": [
+     -17.55,
+     15.23
+    ],
+    "delay_s": 370711.16931033495,
+    "share": 0.08243968563446875,
+    "spill_s": 950.0
+   },
+   {
+    "node": "5fe4a49a-ada4-4654-a894-0cd6ede77da3",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -190,
+     -514
+    ],
+    "xy_m": [
+     -189.53,
+     -514.43
+    ],
+    "delay_s": 230857.20503124577,
+    "share": 0.05133860801829749,
+    "spill_s": 1265.0
+   },
+   {
+    "node": "844b8800-3f07-4e4d-ba87-a40d794707e2",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -262,
+     -706
+    ],
+    "xy_m": [
+     -261.84,
+     -706.43
+    ],
+    "delay_s": 187578.4224151162,
+    "share": 0.04171416308950326,
+    "spill_s": 845.0
+   },
+   {
+    "node": "01be3e18-b9d9-49ca-b297-b21d896a7a4e",
+    "label": "Avenida Amun\u00e1tegui / Avenida Estadio",
+    "kind": "priority",
+    "xy": [
+     356,
+     -460
+    ],
+    "xy_m": [
+     356.49,
+     -459.91
+    ],
+    "delay_s": 159596.8890818845,
+    "share": 0.03549155907178903,
+    "spill_s": 40.0
+   },
+   {
+    "node": "fa7c46ae-b878-4ded-9997-0c66b9abc8dd",
+    "label": "Huanhual\u00ed / Ruta 5 Norte / trunk_link",
+    "kind": "signalized",
+    "xy": [
+     -324,
+     -870
+    ],
+    "xy_m": [
+     -323.7,
+     -869.94
+    ],
+    "delay_s": 157206.30006690708,
+    "share": 0.034959933851964664,
+    "spill_s": 1490.0
+   },
+   {
+    "node": "4f4daf29-5081-4387-988a-bc9a76fa68b6",
+    "label": "Avenida Amun\u00e1tegui / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -171,
+     -465
+    ],
+    "xy_m": [
+     -170.96,
+     -465.12
+    ],
+    "delay_s": 137364.7164596215,
+    "share": 0.03054751240235541,
+    "spill_s": 5805.0
+   },
+   {
+    "node": "141e009c-c76f-49e3-88a8-46bc87597b53",
+    "label": "Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+    "kind": "priority",
+    "xy": [
+     -81,
+     -464
+    ],
+    "xy_m": [
+     -81.09,
+     -464.35
+    ],
+    "delay_s": 135551.196419729,
+    "share": 0.03014421723793216,
+    "spill_s": 0.0
+   },
+   {
+    "node": "04f87c4e-7a35-451f-9501-a4a7ce0ae924",
+    "label": "Brasil / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     77,
+     394
+    ],
+    "xy_m": [
+     77.03,
+     393.92
+    ],
+    "delay_s": 131543.0246406708,
+    "share": 0.029252869879693024,
+    "spill_s": 735.0
+   },
+   {
+    "node": "8006da57-c78b-416d-ac8b-27a793ca40f0",
+    "label": "Eduardo de la Barra / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     68,
+     306
+    ],
+    "xy_m": [
+     68.45,
+     306.04
+    ],
+    "delay_s": 124080.63708025866,
+    "share": 0.027593365296360806,
+    "spill_s": 260.0
+   },
+   {
+    "node": "73b18b0b-bd6d-45dc-8095-b25189000074",
+    "label": "Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+    "kind": "signalized",
+    "xy": [
+     658,
+     -23
+    ],
+    "xy_m": [
+     657.89,
+     -23.22
+    ],
+    "delay_s": 99612.7227943414,
+    "share": 0.02215212875197835,
+    "spill_s": 5.0
+   },
+   {
+    "node": "0dcbd6e6-9b2c-4541-b69a-95cbd9af4cf6",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     25,
+     -51
+    ],
+    "xy_m": [
+     25.47,
+     -51.38
+    ],
+    "delay_s": 79012.52802845351,
+    "share": 0.01757100543792211,
+    "spill_s": 150.0
+   },
+   {
+    "node": "5186882c-a8c9-4269-9fa3-eacadd07dfa1",
+    "label": "Camino Lateral Ruta 5 / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     -276,
+     -880
+    ],
+    "xy_m": [
+     -276.45,
+     -879.59
+    ],
+    "delay_s": 76684.05078783016,
+    "share": 0.01705319279127021,
+    "spill_s": 625.0
+   },
+   {
+    "node": "67b48bea-1ebb-4d68-a600-d0e55f51e073",
+    "label": "Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -56,
+     -272
+    ],
+    "xy_m": [
+     -55.84,
+     -271.76
+    ],
+    "delay_s": 69464.2274778934,
+    "share": 0.015447630258274787,
+    "spill_s": 145.0
+   },
+   {
+    "node": "389d21a4-5518-4505-8423-9cf63bdbef02",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -248,
+     -669
+    ],
+    "xy_m": [
+     -247.8,
+     -669.14
+    ],
+    "delay_s": 64532.29790774473,
+    "share": 0.014350855310568724,
+    "spill_s": 1405.0
+   },
+   {
+    "node": "f25c2de3-52dd-484d-a264-1b0c59ca31f7",
+    "label": "Juan de Dios Pen\u00ed / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     17,
+     -160
+    ],
+    "xy_m": [
+     16.59,
+     -159.61
+    ],
+    "delay_s": 63745.3089696362,
+    "share": 0.014175842723879815,
+    "spill_s": 250.0
+   },
+   {
+    "node": "3262f169-b567-47a6-8dee-78dbe30472cf",
+    "label": "Alberto Solari Magnasco / Huanhual\u00ed",
+    "kind": "signalized",
+    "xy": [
+     -234,
+     -883
+    ],
+    "xy_m": [
+     -234.43,
+     -882.98
+    ],
+    "delay_s": 61964.16221970493,
+    "share": 0.013779746813399526,
+    "spill_s": 2730.0
+   },
+   {
+    "node": "6f41e4d0-14e1-407e-b314-ca4809a34b0f",
+    "label": "Avenida Francisco de Aguirre / Pedro Blanquier",
+    "kind": "priority",
+    "xy": [
+     130,
+     9
+    ],
+    "xy_m": [
+     130.17,
+     9.32
+    ],
+    "delay_s": 50044.55365407467,
+    "share": 0.011129034171359138,
+    "spill_s": 40.0
+   },
+   {
+    "node": "ca9c6086-fa2d-4421-b7fe-8acbf8a79623",
+    "label": "Avenida Estadio / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     244,
+     -959
+    ],
+    "xy_m": [
+     243.68,
+     -958.71
+    ],
+    "delay_s": 46507.03430968387,
+    "share": 0.010342351689630904,
+    "spill_s": 2125.0
+   },
+   {
+    "node": "8a295cb0-3d8b-44f9-a438-c40dcb0339b9",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     26,
+     -20
+    ],
+    "xy_m": [
+     26.2,
+     -20.35
+    ],
+    "delay_s": 45793.6022375648,
+    "share": 0.01018369686448371,
+    "spill_s": 3680.0
+   },
+   {
+    "node": "06c28361-18ba-400e-b60d-abd9d9a32ae8",
+    "label": "Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+    "kind": "priority",
+    "xy": [
+     358,
+     -21
+    ],
+    "xy_m": [
+     358.42,
+     -21.2
+    ],
+    "delay_s": 45545.612249034384,
+    "share": 0.010128548224821792,
+    "spill_s": 20.0
+   },
+   {
+    "node": "8a51675d-56bb-43f5-992a-0ccde929ffb5",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -338,
+     -841
+    ],
+    "xy_m": [
+     -338.18,
+     -841.3
+    ],
+    "delay_s": 44471.530018293546,
+    "share": 0.009889691106994523,
+    "spill_s": 0.0
+   },
+   {
+    "node": "462119b4-7f86-4730-a6a6-fadbe7036b84",
+    "label": "Avenida Francisco de Aguirre / trunk_link",
+    "kind": "priority",
+    "xy": [
+     50,
+     14
+    ],
+    "xy_m": [
+     50.46,
+     14.01
+    ],
+    "delay_s": 43466.63229316068,
+    "share": 0.00966621941416998,
+    "spill_s": 2255.0
+   },
+   {
+    "node": "83b30de1-5318-4876-835f-b0b0194a6e98",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     28,
+     14
+    ],
+    "xy_m": [
+     27.7,
+     14.28
+    ],
+    "delay_s": 41574.68717083777,
+    "share": 0.009245483881943817,
+    "spill_s": 4640.0
+   },
+   {
+    "node": "ee7ed28c-a8ba-46d7-a65a-76ea220739a4",
+    "label": "Avenida Amun\u00e1tegui / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -113,
+     -460
+    ],
+    "xy_m": [
+     -113.48,
+     -459.56
+    ],
+    "delay_s": 40302.55206334642,
+    "share": 0.008962583265430792,
+    "spill_s": 2020.0
+   }
+  ],
+  "network_delay_s": 4496756.221924961,
+  "entry_wait_s": 6867428.599999929,
+  "win": {
+   "tti_b_open": 11.113071355352965,
+   "tti_a_open": 13.990376181009914,
+   "tti_b": 7.8296854028198135,
+   "pti": 19.060966920605065,
+   "spillback_s": 60007.199999998644,
+   "virtual_backlog": 3085.0,
+   "entry_backlog": 3285,
+   "completed_trips": 7807,
+   "entry_wait_veh_h": 1907.6190555555359,
+   "delay_veh_h": 3156.7180060258715
+  }
+ },
+ {
+  "seed": 3002,
+  "top_nodes": [
+   {
+    "node": "528e397f-2f26-4514-9bea-1da3b1c38608",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     40,
+     308
+    ],
+    "xy_m": [
+     39.84,
+     307.83
+    ],
+    "delay_s": 723491.1711211725,
+    "share": 0.1562847101333334,
+    "spill_s": 755.0
+   },
+   {
+    "node": "e0ddc5ca-b266-452e-a847-8ab10dbc0bba",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     -18,
+     15
+    ],
+    "xy_m": [
+     -17.55,
+     15.23
+    ],
+    "delay_s": 369364.72991703695,
+    "share": 0.07978820205795291,
+    "spill_s": 805.0
+   },
+   {
+    "node": "c7c5f9f7-91c0-404e-be69-1583fa3ff541",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -190,
+     -514
+    ],
+    "xy_m": [
+     -189.53,
+     -514.43
+    ],
+    "delay_s": 216003.50965659163,
+    "share": 0.04665992791888431,
+    "spill_s": 515.0
+   },
+   {
+    "node": "7fa5d6de-354b-42b2-997a-e270a301c95c",
+    "label": "Avenida Amun\u00e1tegui / Avenida Estadio",
+    "kind": "priority",
+    "xy": [
+     356,
+     -460
+    ],
+    "xy_m": [
+     356.49,
+     -459.91
+    ],
+    "delay_s": 166512.88438643538,
+    "share": 0.03596922658983053,
+    "spill_s": 15.0
+   },
+   {
+    "node": "0273a69f-c114-4b64-b36b-8795be6c5f8d",
+    "label": "Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+    "kind": "priority",
+    "xy": [
+     -81,
+     -464
+    ],
+    "xy_m": [
+     -81.09,
+     -464.35
+    ],
+    "delay_s": 158101.310375461,
+    "share": 0.03415220316432969,
+    "spill_s": 0.0
+   },
+   {
+    "node": "cc2174d5-dae2-49aa-8817-e01ab5c82812",
+    "label": "Huanhual\u00ed / Ruta 5 Norte / trunk_link",
+    "kind": "signalized",
+    "xy": [
+     -324,
+     -870
+    ],
+    "xy_m": [
+     -323.7,
+     -869.94
+    ],
+    "delay_s": 149134.91579434453,
+    "share": 0.032215330353733654,
+    "spill_s": 1780.0
+   },
+   {
+    "node": "720e38ff-9a67-4902-a9f2-8dd6e6cbc316",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -262,
+     -706
+    ],
+    "xy_m": [
+     -261.84,
+     -706.43
+    ],
+    "delay_s": 147964.14916001676,
+    "share": 0.031962427579818466,
+    "spill_s": 340.0
+   },
+   {
+    "node": "ff6b2362-6b99-48d5-aef1-4044edaed671",
+    "label": "Eduardo de la Barra / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     68,
+     306
+    ],
+    "xy_m": [
+     68.45,
+     306.04
+    ],
+    "delay_s": 135920.37753668576,
+    "share": 0.02936079616785877,
+    "spill_s": 360.0
+   },
+   {
+    "node": "57371318-b1a9-4acc-832f-7e87c4e22534",
+    "label": "Avenida Amun\u00e1tegui / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -171,
+     -465
+    ],
+    "xy_m": [
+     -170.96,
+     -465.12
+    ],
+    "delay_s": 132313.9429942857,
+    "share": 0.028581753382581385,
+    "spill_s": 5155.0
+   },
+   {
+    "node": "cb1a7848-efcc-4abe-af28-efd1c521cf30",
+    "label": "Brasil / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     77,
+     394
+    ],
+    "xy_m": [
+     77.03,
+     393.92
+    ],
+    "delay_s": 101656.34450314616,
+    "share": 0.02195926221085512,
+    "spill_s": 575.0
+   },
+   {
+    "node": "bc2fd3af-e7c5-4738-a68c-a798b0397d1b",
+    "label": "Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -56,
+     -272
+    ],
+    "xy_m": [
+     -55.84,
+     -271.76
+    ],
+    "delay_s": 97728.06392709423,
+    "share": 0.02111069595924587,
+    "spill_s": 200.0
+   },
+   {
+    "node": "569c1ffc-fb64-4375-99ae-2a2a68e45a13",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     25,
+     -51
+    ],
+    "xy_m": [
+     25.47,
+     -51.38
+    ],
+    "delay_s": 92259.67061507258,
+    "share": 0.019929442755644265,
+    "spill_s": 210.0
+   },
+   {
+    "node": "b5ec9872-fb5a-4cd9-ac44-dfd83f450daf",
+    "label": "Avenida Francisco de Aguirre / Pedro Blanquier",
+    "kind": "priority",
+    "xy": [
+     130,
+     9
+    ],
+    "xy_m": [
+     130.17,
+     9.32
+    ],
+    "delay_s": 86216.24076321918,
+    "share": 0.018623973220826876,
+    "spill_s": 245.0
+   },
+   {
+    "node": "753b6065-5e33-4950-9f3b-77063cfd24f6",
+    "label": "Avenida El Santo / Huanhual\u00ed",
+    "kind": "signalized",
+    "xy": [
+     35,
+     -919
+    ],
+    "xy_m": [
+     34.94,
+     -918.98
+    ],
+    "delay_s": 82002.6623989019,
+    "share": 0.01771377846023163,
+    "spill_s": 2340.0
+   },
+   {
+    "node": "120b2769-e90c-41db-b953-d6eb3b648b7e",
+    "label": "Juan de Dios Pen\u00ed / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     17,
+     -160
+    ],
+    "xy_m": [
+     16.59,
+     -159.61
+    ],
+    "delay_s": 76641.33431996057,
+    "share": 0.016555652918148527,
+    "spill_s": 270.0
+   },
+   {
+    "node": "6fb5ce3c-1b97-44da-b945-d74d2fdba28f",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -338,
+     -841
+    ],
+    "xy_m": [
+     -338.18,
+     -841.3
+    ],
+    "delay_s": 66496.96158385422,
+    "share": 0.014364319539345841,
+    "spill_s": 0.0
+   },
+   {
+    "node": "d9dafaad-d434-45bb-9134-28c1905db1da",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -248,
+     -669
+    ],
+    "xy_m": [
+     -247.8,
+     -669.14
+    ],
+    "delay_s": 64006.13570664007,
+    "share": 0.013826264597210517,
+    "spill_s": 1005.0
+   },
+   {
+    "node": "8afd756c-b7d4-4fb4-9b95-d2907540c7be",
+    "label": "Camino Lateral Ruta 5 / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     -276,
+     -880
+    ],
+    "xy_m": [
+     -276.45,
+     -879.59
+    ],
+    "delay_s": 60442.23328215414,
+    "share": 0.013056409373557785,
+    "spill_s": 420.0
+   },
+   {
+    "node": "56f0bff3-2c70-49f7-b63a-1de37d2b63d7",
+    "label": "Avenida Estadio / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     244,
+     -959
+    ],
+    "xy_m": [
+     243.68,
+     -958.71
+    ],
+    "delay_s": 57053.68494738858,
+    "share": 0.012324433206590947,
+    "spill_s": 2125.0
+   },
+   {
+    "node": "64e4f744-da3a-470b-9aa3-ae3fb0d8bdbf",
+    "label": "Alberto Solari Magnasco / Huanhual\u00ed",
+    "kind": "signalized",
+    "xy": [
+     -234,
+     -883
+    ],
+    "xy_m": [
+     -234.43,
+     -882.98
+    ],
+    "delay_s": 53053.01540350296,
+    "share": 0.011460229875627698,
+    "spill_s": 1260.0
+   },
+   {
+    "node": "df3ef52b-470b-4480-bc56-07ef7d4e7b4b",
+    "label": "Juan Antonio R\u00edos / Wenceslao Vargas",
+    "kind": "priority",
+    "xy": [
+     318,
+     -842
+    ],
+    "xy_m": [
+     318.38,
+     -841.7
+    ],
+    "delay_s": 49755.54610421781,
+    "share": 0.010747928116901695,
+    "spill_s": 0.0
+   },
+   {
+    "node": "8a34f455-40ff-4641-b416-3c78519fcfe5",
+    "label": "Cruz del Molino / Gabriela Mistral",
+    "kind": "priority",
+    "xy": [
+     225,
+     976
+    ],
+    "xy_m": [
+     224.9,
+     976.14
+    ],
+    "delay_s": 49627.99891662769,
+    "share": 0.010720376052638142,
+    "spill_s": 2030.0
+   },
+   {
+    "node": "6d585f68-f94c-497f-833f-624c479a5bf1",
+    "label": "Avenida Francisco de Aguirre / Pedro Pablo Mu\u00f1oz",
+    "kind": "signalized",
+    "xy": [
+     254,
+     8
+    ],
+    "xy_m": [
+     253.83,
+     7.79
+    ],
+    "delay_s": 47192.38410070303,
+    "share": 0.01019424750995896,
+    "spill_s": 190.0
+   },
+   {
+    "node": "3848f292-754b-4287-aa50-2749a0dfa61b",
+    "label": "Almirante Riveros / Avenida Estadio",
+    "kind": "priority",
+    "xy": [
+     296,
+     -751
+    ],
+    "xy_m": [
+     296.05,
+     -751.03
+    ],
+    "delay_s": 42421.90179967795,
+    "share": 0.009163753326517109,
+    "spill_s": 450.0
+   },
+   {
+    "node": "aa35fb55-b4b0-47ff-a9fe-16bbfa8556d8",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     26,
+     -20
+    ],
+    "xy_m": [
+     26.2,
+     -20.35
+    ],
+    "delay_s": 41840.48086265464,
+    "share": 0.009038157871817467,
+    "spill_s": 3210.0
+   }
+  ],
+  "network_delay_s": 4629315.11664788,
+  "entry_wait_s": 5340752.399999991,
+  "win": {
+   "tti_b_open": 9.629121054327307,
+   "tti_a_open": 11.208751263191466,
+   "tti_b": 7.142257896255577,
+   "pti": 16.808002783569915,
+   "spillback_s": 58166.89999999899,
+   "virtual_backlog": 2391.0,
+   "entry_backlog": 2669,
+   "completed_trips": 8590,
+   "entry_wait_veh_h": 1483.5423333333308,
+   "delay_veh_h": 2769.463198992448
+  }
+ },
+ {
+  "seed": 3003,
+  "top_nodes": [
+   {
+    "node": "c325eb08-b8c7-49f7-ae5d-998c7bc10ea4",
+    "label": "Eduardo de la Barra / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     40,
+     308
+    ],
+    "xy_m": [
+     39.84,
+     307.83
+    ],
+    "delay_s": 712822.2040441369,
+    "share": 0.15665403526714156,
+    "spill_s": 490.0
+   },
+   {
+    "node": "26692305-7cb0-46ba-812f-cc4e756a4da1",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     -18,
+     15
+    ],
+    "xy_m": [
+     -17.55,
+     15.23
+    ],
+    "delay_s": 345137.9624027458,
+    "share": 0.07584956561050299,
+    "spill_s": 500.0
+   },
+   {
+    "node": "6fee47fd-900d-4429-a8b3-776d8a6aeaa5",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -190,
+     -514
+    ],
+    "xy_m": [
+     -189.53,
+     -514.43
+    ],
+    "delay_s": 209580.24393417715,
+    "share": 0.046058597415026416,
+    "spill_s": 725.0
+   },
+   {
+    "node": "2678090e-79de-4757-9d00-c47be85a698c",
+    "label": "Huanhual\u00ed / Ruta 5 Norte / trunk_link",
+    "kind": "signalized",
+    "xy": [
+     -324,
+     -870
+    ],
+    "xy_m": [
+     -323.7,
+     -869.94
+    ],
+    "delay_s": 154619.81662267292,
+    "share": 0.03398016794200112,
+    "spill_s": 780.0
+   },
+   {
+    "node": "79800421-eb9f-4006-94ac-5c5fcfaeeb7b",
+    "label": "Avenida Amun\u00e1tegui / Avenida Estadio",
+    "kind": "priority",
+    "xy": [
+     356,
+     -460
+    ],
+    "xy_m": [
+     356.49,
+     -459.91
+    ],
+    "delay_s": 153445.60913591192,
+    "share": 0.03372211714055525,
+    "spill_s": 65.0
+   },
+   {
+    "node": "83755989-eae3-4d45-9c66-72793441face",
+    "label": "Brasil / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     77,
+     394
+    ],
+    "xy_m": [
+     77.03,
+     393.92
+    ],
+    "delay_s": 152700.19876549032,
+    "share": 0.03355830133656651,
+    "spill_s": 340.0
+   },
+   {
+    "node": "8cad3ad8-dc4d-4a1d-baee-29c482f03f13",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -262,
+     -706
+    ],
+    "xy_m": [
+     -261.84,
+     -706.43
+    ],
+    "delay_s": 150097.0368441965,
+    "share": 0.032986215033543334,
+    "spill_s": 600.0
+   },
+   {
+    "node": "1865a6aa-6233-4c35-b34e-e247d4f1015b",
+    "label": "Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+    "kind": "priority",
+    "xy": [
+     -81,
+     -464
+    ],
+    "xy_m": [
+     -81.09,
+     -464.35
+    ],
+    "delay_s": 136176.06270058654,
+    "share": 0.02992685919126796,
+    "spill_s": 0.0
+   },
+   {
+    "node": "3fcef128-308a-4a03-8036-c33ba6d276d0",
+    "label": "Avenida Amun\u00e1tegui / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -171,
+     -465
+    ],
+    "xy_m": [
+     -170.96,
+     -465.12
+    ],
+    "delay_s": 124652.86575745276,
+    "share": 0.027394453087644224,
+    "spill_s": 5265.0
+   },
+   {
+    "node": "36739188-ae98-403a-a71c-88142087788a",
+    "label": "Eduardo de la Barra / Parque Pedro de Valdivia",
+    "kind": "priority",
+    "xy": [
+     68,
+     306
+    ],
+    "xy_m": [
+     68.45,
+     306.04
+    ],
+    "delay_s": 103910.67559882677,
+    "share": 0.022836026357679513,
+    "spill_s": 305.0
+   },
+   {
+    "node": "6435220e-5c77-4452-a290-d229325c6769",
+    "label": "Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+    "kind": "signalized",
+    "xy": [
+     658,
+     -23
+    ],
+    "xy_m": [
+     657.89,
+     -23.22
+    ],
+    "delay_s": 93949.85391669095,
+    "share": 0.020646977107768107,
+    "spill_s": 5.0
+   },
+   {
+    "node": "a7f29603-bbcc-4f52-b0e3-2cde211f1056",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     25,
+     -51
+    ],
+    "xy_m": [
+     25.47,
+     -51.38
+    ],
+    "delay_s": 92509.3697728754,
+    "share": 0.020330407768896802,
+    "spill_s": 505.0
+   },
+   {
+    "node": "4f692c69-fff0-4d58-8f66-b2565c51105c",
+    "label": "Avenida El Santo / Huanhual\u00ed",
+    "kind": "signalized",
+    "xy": [
+     35,
+     -919
+    ],
+    "xy_m": [
+     34.94,
+     -918.98
+    ],
+    "delay_s": 82506.72794522569,
+    "share": 0.01813216787577445,
+    "spill_s": 1685.0
+   },
+   {
+    "node": "0c9f6587-780d-41ec-81bc-cf476ebef281",
+    "label": "Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -56,
+     -272
+    ],
+    "xy_m": [
+     -55.84,
+     -271.76
+    ],
+    "delay_s": 79020.78618939416,
+    "share": 0.017366076640598194,
+    "spill_s": 265.0
+   },
+   {
+    "node": "8a6e12dd-03d2-40d6-a32f-ccea3619a237",
+    "label": "Ruta 5 Norte / trunk_link",
+    "kind": "priority",
+    "xy": [
+     -338,
+     -841
+    ],
+    "xy_m": [
+     -338.18,
+     -841.3
+    ],
+    "delay_s": 75035.2715395021,
+    "share": 0.016490196303285857,
+    "spill_s": 125.0
+   },
+   {
+    "node": "3e451d77-c3fc-4204-9693-49d01145bb10",
+    "label": "Juan de Dios Pen\u00ed / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     17,
+     -160
+    ],
+    "xy_m": [
+     16.59,
+     -159.61
+    ],
+    "delay_s": 69770.55995398914,
+    "share": 0.015333192060559985,
+    "spill_s": 265.0
+   },
+   {
+    "node": "a79ebddc-7fcf-4040-9e54-6535bfac3771",
+    "label": "Camino Lateral Ruta 5 / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     -276,
+     -880
+    ],
+    "xy_m": [
+     -276.45,
+     -879.59
+    ],
+    "delay_s": 64619.676051895505,
+    "share": 0.014201203264647608,
+    "spill_s": 770.0
+   },
+   {
+    "node": "8eb97475-83be-49ec-9d48-84335ef3dbd5",
+    "label": "Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+    "kind": "priority",
+    "xy": [
+     358,
+     -21
+    ],
+    "xy_m": [
+     358.42,
+     -21.2
+    ],
+    "delay_s": 60324.63834090087,
+    "share": 0.013257300303664375,
+    "spill_s": 135.0
+   },
+   {
+    "node": "7fad4477-2164-4bf0-b15f-a7048d6f0fee",
+    "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+    "kind": "priority",
+    "xy": [
+     -248,
+     -669
+    ],
+    "xy_m": [
+     -247.8,
+     -669.14
+    ],
+    "delay_s": 58411.606156530106,
+    "share": 0.012836881004746128,
+    "spill_s": 1150.0
+   },
+   {
+    "node": "86dfb5f1-5446-4266-b009-3eac64a8deb8",
+    "label": "Avenida Estadio / Huanhual\u00ed",
+    "kind": "priority",
+    "xy": [
+     244,
+     -959
+    ],
+    "xy_m": [
+     243.68,
+     -958.71
+    ],
+    "delay_s": 53202.99658926989,
+    "share": 0.011692206074289235,
+    "spill_s": 2225.0
+   },
+   {
+    "node": "d84b858a-e2c0-426a-8b8f-5844e77ff878",
+    "label": "Ruta 5 Norte / unclassified",
+    "kind": "priority",
+    "xy": [
+     -149,
+     -334
+    ],
+    "xy_m": [
+     -148.52,
+     -334.36
+    ],
+    "delay_s": 44132.50580931969,
+    "share": 0.00969882122394215,
+    "spill_s": 0.0
+   },
+   {
+    "node": "dbdb5120-0283-4a0d-84f4-3deb9e08f38e",
+    "label": "Juan Antonio R\u00edos / Wenceslao Vargas",
+    "kind": "priority",
+    "xy": [
+     318,
+     -842
+    ],
+    "xy_m": [
+     318.38,
+     -841.7
+    ],
+    "delay_s": 42354.25987350093,
+    "share": 0.009308023350414973,
+    "spill_s": 0.0
+   },
+   {
+    "node": "8550b39e-4d58-4b1f-9389-d4364465f9bc",
+    "label": "Almirante Riveros / Avenida Estadio",
+    "kind": "priority",
+    "xy": [
+     296,
+     -751
+    ],
+    "xy_m": [
+     296.05,
+     -751.03
+    ],
+    "delay_s": 41386.52542305326,
+    "share": 0.00909534828800871,
+    "spill_s": 305.0
+   },
+   {
+    "node": "c586d0e2-1be7-43a1-bf85-fe1a2c229305",
+    "label": "Avenida Francisco de Aguirre / Ruta 5 Norte",
+    "kind": "signalized",
+    "xy": [
+     26,
+     -20
+    ],
+    "xy_m": [
+     26.2,
+     -20.35
+    ],
+    "delay_s": 39162.71900519016,
+    "share": 0.008606631400354562,
+    "spill_s": 3090.0
+   },
+   {
+    "node": "0175c697-3665-4277-9501-0fad4484367d",
+    "label": "Avenida Estadio / Juan Antonio R\u00edos",
+    "kind": "priority",
+    "xy": [
+     275,
+     -833
+    ],
+    "xy_m": [
+     275.15,
+     -833.28
+    ],
+    "delay_s": 37536.3478827586,
+    "share": 0.008249210436577906,
+    "spill_s": 905.0
+   }
+  ],
+  "network_delay_s": 4550295.833928337,
+  "entry_wait_s": 5142964.799999896,
+  "win": {
+   "tti_b_open": 9.313395186054219,
+   "tti_a_open": 10.88022250795747,
+   "tti_b": 6.986552065354885,
+   "pti": 16.5863915764589,
+   "spillback_s": 52765.89999999884,
+   "virtual_backlog": 2316.0,
+   "entry_backlog": 2555,
+   "completed_trips": 8910,
+   "entry_wait_veh_h": 1428.6013333333046,
+   "delay_veh_h": 2692.5723982467703
+  }
+ }
+]

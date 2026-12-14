@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -52,6 +53,7 @@ CMA_JSON = Path("results/cmaes-fixed-plan-aguirre-rust.json")
 WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 SCEN = {"c0": 1.0, "punta-sube": 1.0}
 CHUNK_S = 5.0
+TOP_N = int(os.environ.get("DIAG_TOP_N", "10"))   # nodes listed per episode (scripts/audit_top_nodos.py sets 25)
 SAT_MEASURED = 1646.0     # veh/h per lane, measured with the vehicle mix (turning.py)
 
 
@@ -240,10 +242,10 @@ def run_job(j: dict) -> dict:
            "spawned_win": sim.core.total_spawned - col.c0[2]}
     if j.get("detail"):
         # top nodes, flows, plans
-        order = np.argsort(-col.node_delay)[:10]
+        order = np.argsort(-col.node_delay)[:TOP_N]
         tot = col.node_delay.sum()
         out["top_nodes"] = [{"node": topo.ids["nodes"][k], "label": topo.node_label(int(k)), "kind": str(topo.kind[k]),
-                             "xy": [round(topo.nodes["x"][k]), round(topo.nodes["y"][k])],
+                             "xy": [round(topo.nodes["x"][k]), round(topo.nodes["y"][k])], "xy_m": [float(topo.nodes["x"][k]), float(topo.nodes["y"][k])],
                              "delay_s": float(col.node_delay[k]), "share": float(col.node_delay[k] / max(tot, 1e-9)),
                              "spill_s": float(col.node_spill_s[k])} for k in order]
         by_kind = {}

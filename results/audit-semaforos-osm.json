@@ -1,0 +1,784 @@
+{
+ "bbox": [
+  -29.91475,
+  -71.26733,
+  -29.89677,
+  -71.24661
+ ],
+ "osm_junction_signal_nodes": 104,
+ "osm_junction_signal_clusters": 49,
+ "osm_crossing_signal_nodes": 81,
+ "model_signalised_nodes": 52,
+ "model_complexes": 44,
+ "clusters_modelled": 44,
+ "clusters_not_modelled": [
+  {
+   "lat": -29.90995,
+   "lon": -71.25882,
+   "osm_nodes": 5,
+   "ids": [
+    9970278278,
+    9970278279,
+    9970278280,
+    9970278281,
+    9970278282
+   ],
+   "modelled": false,
+   "model_nodes": [],
+   "nearest_node": "n583085235",
+   "nearest_dist_m": 8,
+   "nearest_label": "Avenida Amunátegui / Ruta 5 Norte",
+   "nearest_border": false,
+   "nearest_signal": false
+  },
+  {
+   "lat": -29.90209,
+   "lon": -71.25994,
+   "osm_nodes": 3,
+   "ids": [
+    13413066225,
+    13413066229,
+    13413066230
+   ],
+   "modelled": false,
+   "model_nodes": [],
+   "nearest_node": "n991536434",
+   "nearest_dist_m": 3,
+   "nearest_label": "Avenida Libertad / Avenida Puerta del Mar",
+   "nearest_border": false,
+   "nearest_signal": false
+  },
+  {
+   "lat": -29.90261,
+   "lon": -71.26003,
+   "osm_nodes": 4,
+   "ids": [
+    13413066226,
+    13413066227,
+    13413066228,
+    13413108401
+   ],
+   "modelled": false,
+   "model_nodes": [],
+   "nearest_node": "n1914594735",
+   "nearest_dist_m": 2,
+   "nearest_label": "Avenida Libertad / Avenida Puerta del Mar",
+   "nearest_border": false,
+   "nearest_signal": false
+  },
+  {
+   "lat": -29.91245,
+   "lon": -71.24899,
+   "osm_nodes": 1,
+   "ids": [
+    13685873565
+   ],
+   "modelled": false,
+   "model_nodes": [],
+   "nearest_node": "n583093521",
+   "nearest_dist_m": 18,
+   "nearest_label": "José Baró / Larraín Alcalde",
+   "nearest_border": false,
+   "nearest_signal": false
+  },
+  {
+   "lat": -29.90998,
+   "lon": -71.25724,
+   "osm_nodes": 3,
+   "ids": [
+    13785775396,
+    13785775397,
+    13785775398
+   ],
+   "modelled": false,
+   "model_nodes": [],
+   "nearest_node": "n10587505832",
+   "nearest_dist_m": 42,
+   "nearest_label": "Alberto Solari Magnasco / Avenida Amunátegui",
+   "nearest_border": false,
+   "nearest_signal": false
+  }
+ ],
+ "model_signals_without_osm_node": [],
+ "crossing_signals_without_controller": [
+  {
+   "id": 9753608503,
+   "lat": -29.9099038,
+   "lon": -71.258714
+  },
+  {
+   "id": 9753608504,
+   "lat": -29.9098663,
+   "lon": -71.25895
+  },
+  {
+   "id": 9753608735,
+   "lat": -29.9100544,
+   "lon": -71.257194
+  },
+  {
+   "id": 9753608736,
+   "lat": -29.9100508,
+   "lon": -71.2572841
+  },
+  {
+   "id": 10587505820,
+   "lat": -29.9099216,
+   "lon": -71.2586103
+  },
+  {
+   "id": 10587505821,
+   "lat": -29.9100121,
+   "lon": -71.2586137
+  },
+  {
+   "id": 13685873566,
+   "lat": -29.9124739,
+   "lon": -71.2489928
+  },
+  {
+   "id": 13785775399,
+   "lat": -29.910003,
+   "lon": -71.2573972
+  },
+  {
+   "id": 13785775400,
+   "lat": -29.9099107,
+   "lon": -71.2573951
+  }
+ ],
+ "hot_unsignalised_nodes": [
+  {
+   "label": "Eduardo de la Barra / Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.90298,
+   "lon": -71.25656,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Ruta 5 Norte / trunk_link",
+   "kind": "priority",
+   "lat": -29.91041,
+   "lon": -71.25893,
+   "osm_signals_within_80m": [
+    {
+     "id": 9970278278,
+     "tag": "traffic_signals",
+     "dist_m": 41
+    },
+    {
+     "id": 9970278280,
+     "tag": "traffic_signals",
+     "dist_m": 45
+    },
+    {
+     "id": 9970278281,
+     "tag": "traffic_signals",
+     "dist_m": 54
+    },
+    {
+     "id": 10587505821,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 54
+    },
+    {
+     "id": 9753608503,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 60
+    },
+    {
+     "id": 9753608504,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 61
+    },
+    {
+     "id": 9970278279,
+     "tag": "traffic_signals",
+     "dist_m": 62
+    },
+    {
+     "id": 10587505820,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 63
+    },
+    {
+     "id": 9970278282,
+     "tag": "traffic_signals",
+     "dist_m": 65
+    }
+   ]
+  },
+  {
+   "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.91215,
+   "lon": -71.25968,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Avenida Amunátegui / Avenida Estadio",
+   "kind": "priority",
+   "lat": -29.90992,
+   "lon": -71.25328,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Avenida Amunátegui / Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.90997,
+   "lon": -71.25874,
+   "osm_signals_within_80m": [
+    {
+     "id": 9753608503,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 8
+    },
+    {
+     "id": 9970278280,
+     "tag": "traffic_signals",
+     "dist_m": 10
+    },
+    {
+     "id": 9970278278,
+     "tag": "traffic_signals",
+     "dist_m": 12
+    },
+    {
+     "id": 9970278279,
+     "tag": "traffic_signals",
+     "dist_m": 12
+    },
+    {
+     "id": 10587505821,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 13
+    },
+    {
+     "id": 10587505820,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 14
+    },
+    {
+     "id": 9970278281,
+     "tag": "traffic_signals",
+     "dist_m": 17
+    },
+    {
+     "id": 9753608504,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 23
+    },
+    {
+     "id": 9970278282,
+     "tag": "traffic_signals",
+     "dist_m": 24
+    }
+   ]
+  },
+  {
+   "label": "Alberto Solari Magnasco / Avenida Amunátegui",
+   "kind": "priority",
+   "lat": -29.90996,
+   "lon": -71.25781,
+   "osm_signals_within_80m": [
+    {
+     "id": 13785775399,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 40
+    },
+    {
+     "id": 13785775400,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 40
+    },
+    {
+     "id": 13785775396,
+     "tag": "traffic_signals",
+     "dist_m": 44
+    },
+    {
+     "id": 9753608736,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 52
+    },
+    {
+     "id": 9753608735,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 60
+    },
+    {
+     "id": 13785775398,
+     "tag": "traffic_signals",
+     "dist_m": 60
+    },
+    {
+     "id": 13785775397,
+     "tag": "traffic_signals",
+     "dist_m": 63
+    },
+    {
+     "id": 10587505820,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 77
+    },
+    {
+     "id": 10587505821,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 78
+    },
+    {
+     "id": 9970278279,
+     "tag": "traffic_signals",
+     "dist_m": 79
+    }
+   ]
+  },
+  {
+   "label": "Brasil / Parque Pedro de Valdivia",
+   "kind": "priority",
+   "lat": -29.9022,
+   "lon": -71.25617,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Eduardo de la Barra / Parque Pedro de Valdivia",
+   "kind": "priority",
+   "lat": -29.90299,
+   "lon": -71.25626,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Ruta 5 Norte / trunk_link",
+   "kind": "priority",
+   "lat": -29.90622,
+   "lon": -71.25671,
+   "osm_signals_within_80m": [
+    {
+     "id": 13290833603,
+     "tag": "traffic_signals",
+     "dist_m": 24
+    },
+    {
+     "id": 9330942812,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 29
+    },
+    {
+     "id": 9970144673,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 34
+    },
+    {
+     "id": 13290833604,
+     "tag": "traffic_signals",
+     "dist_m": 35
+    },
+    {
+     "id": 13290833606,
+     "tag": "traffic_signals",
+     "dist_m": 56
+    },
+    {
+     "id": 8512198333,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 65
+    },
+    {
+     "id": 9330942809,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 66
+    },
+    {
+     "id": 13290833605,
+     "tag": "traffic_signals",
+     "dist_m": 67
+    },
+    {
+     "id": 13290833602,
+     "tag": "traffic_signals",
+     "dist_m": 68
+    },
+    {
+     "id": 13290833607,
+     "tag": "traffic_signals",
+     "dist_m": 73
+    },
+    {
+     "id": 9330942803,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 75
+    },
+    {
+     "id": 9330942807,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 75
+    },
+    {
+     "id": 13290833601,
+     "tag": "traffic_signals",
+     "dist_m": 78
+    }
+   ]
+  },
+  {
+   "label": "Camino Lateral Ruta 5 / Huanhualí",
+   "kind": "priority",
+   "lat": -29.91372,
+   "lon": -71.25983,
+   "osm_signals_within_80m": [
+    {
+     "id": 6981554041,
+     "tag": "traffic_signals",
+     "dist_m": 30
+    },
+    {
+     "id": 6981554045,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 34
+    },
+    {
+     "id": 6981554042,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 36
+    },
+    {
+     "id": 7787602204,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 37
+    },
+    {
+     "id": 7223415549,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 38
+    },
+    {
+     "id": 6981554040,
+     "tag": "traffic_signals",
+     "dist_m": 44
+    },
+    {
+     "id": 6981554043,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 45
+    },
+    {
+     "id": 6981554053,
+     "tag": "traffic_signals",
+     "dist_m": 46
+    },
+    {
+     "id": 6179875339,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 48
+    },
+    {
+     "id": 3625848400,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 49
+    },
+    {
+     "id": 9965000293,
+     "tag": "traffic_signals",
+     "dist_m": 50
+    },
+    {
+     "id": 6981554049,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 52
+    },
+    {
+     "id": 6981554046,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 53
+    },
+    {
+     "id": 6981554048,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 54
+    },
+    {
+     "id": 9965000301,
+     "tag": "traffic_signals",
+     "dist_m": 57
+    },
+    {
+     "id": 6981554050,
+     "tag": "traffic_signals",
+     "dist_m": 58
+    },
+    {
+     "id": 2691117298,
+     "tag": "traffic_signals",
+     "dist_m": 72
+    },
+    {
+     "id": 3625848399,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 72
+    }
+   ]
+  },
+  {
+   "label": "Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.90822,
+   "lon": -71.25755,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Alberto Solari Magnasco / Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.91181,
+   "lon": -71.25954,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Juan de Dios Pení / Ruta 5 Norte",
+   "kind": "priority",
+   "lat": -29.9072,
+   "lon": -71.2568,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Avenida Francisco de Aguirre / Pedro Blanquier",
+   "kind": "priority",
+   "lat": -29.90568,
+   "lon": -71.25562,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Avenida Estadio / Huanhualí",
+   "kind": "priority",
+   "lat": -29.91443,
+   "lon": -71.25444,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Andrés Bello / Avenida Francisco de Aguirre",
+   "kind": "priority",
+   "lat": -29.90595,
+   "lon": -71.25326,
+   "osm_signals_within_80m": [
+    {
+     "id": 989536598,
+     "tag": "traffic_signals",
+     "dist_m": 48
+    }
+   ]
+  },
+  {
+   "label": "Ruta 5 Norte / trunk_link",
+   "kind": "priority",
+   "lat": -29.91337,
+   "lon": -71.26047,
+   "osm_signals_within_80m": [
+    {
+     "id": 2691117298,
+     "tag": "traffic_signals",
+     "dist_m": 24
+    },
+    {
+     "id": 9965000301,
+     "tag": "traffic_signals",
+     "dist_m": 25
+    },
+    {
+     "id": 3625848399,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 28
+    },
+    {
+     "id": 3625848400,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 35
+    },
+    {
+     "id": 9965000293,
+     "tag": "traffic_signals",
+     "dist_m": 38
+    },
+    {
+     "id": 7223415549,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 40
+    }
+   ]
+  },
+  {
+   "label": "Avenida Francisco de Aguirre / trunk_link",
+   "kind": "priority",
+   "lat": -29.90563,
+   "lon": -71.25645,
+   "osm_signals_within_80m": [
+    {
+     "id": 13290833605,
+     "tag": "traffic_signals",
+     "dist_m": 11
+    },
+    {
+     "id": 9330942809,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 17
+    },
+    {
+     "id": 9330942807,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 24
+    },
+    {
+     "id": 13290833606,
+     "tag": "traffic_signals",
+     "dist_m": 25
+    },
+    {
+     "id": 9970144673,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 36
+    },
+    {
+     "id": 9330942812,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 44
+    },
+    {
+     "id": 13290833603,
+     "tag": "traffic_signals",
+     "dist_m": 48
+    },
+    {
+     "id": 13290833604,
+     "tag": "traffic_signals",
+     "dist_m": 48
+    },
+    {
+     "id": 13290833607,
+     "tag": "traffic_signals",
+     "dist_m": 56
+    },
+    {
+     "id": 13290833608,
+     "tag": "traffic_signals",
+     "dist_m": 64
+    },
+    {
+     "id": 9330942806,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 65
+    },
+    {
+     "id": 9330942800,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 80
+    },
+    {
+     "id": 13290833602,
+     "tag": "traffic_signals",
+     "dist_m": 80
+    }
+   ]
+  },
+  {
+   "label": "Avenida Amunátegui / trunk_link",
+   "kind": "priority",
+   "lat": -29.90992,
+   "lon": -71.25815,
+   "osm_signals_within_80m": [
+    {
+     "id": 10587505820,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 45
+    },
+    {
+     "id": 10587505821,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 46
+    },
+    {
+     "id": 9970278279,
+     "tag": "traffic_signals",
+     "dist_m": 47
+    },
+    {
+     "id": 9753608503,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 55
+    },
+    {
+     "id": 9970278278,
+     "tag": "traffic_signals",
+     "dist_m": 64
+    },
+    {
+     "id": 9970278280,
+     "tag": "traffic_signals",
+     "dist_m": 67
+    },
+    {
+     "id": 13785775400,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 72
+    },
+    {
+     "id": 9970278281,
+     "tag": "traffic_signals",
+     "dist_m": 73
+    },
+    {
+     "id": 13785775399,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 73
+    },
+    {
+     "id": 9970278282,
+     "tag": "traffic_signals",
+     "dist_m": 77
+    },
+    {
+     "id": 13785775396,
+     "tag": "traffic_signals",
+     "dist_m": 77
+    },
+    {
+     "id": 9753608504,
+     "tag": "crossing=traffic_signals",
+     "dist_m": 78
+    }
+   ]
+  },
+  {
+   "label": "Juan Antonio Ríos / Wenceslao Vargas",
+   "kind": "priority",
+   "lat": -29.91337,
+   "lon": -71.25367,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Cruz del Molino / Gabriela Mistral",
+   "kind": "priority",
+   "lat": -29.89693,
+   "lon": -71.25464,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Almirante Riveros / Avenida Estadio",
+   "kind": "priority",
+   "lat": -29.91255,
+   "lon": -71.2539,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Ruta 5 Norte / unclassified",
+   "kind": "priority",
+   "lat": -29.90878,
+   "lon": -71.25851,
+   "osm_signals_within_80m": []
+  },
+  {
+   "label": "Avenida Estadio / Juan Antonio Ríos",
+   "kind": "priority",
+   "lat": -29.9133,
+   "lon": -71.25412,
+   "osm_signals_within_80m": []
+  }
+ ]
+}
