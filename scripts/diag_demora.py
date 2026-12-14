@@ -51,12 +51,13 @@ from src.ai.env import Setup, plan_from_json, run_episode          # noqa: E402
 from src.ai.params import AIParams                                 # noqa: E402
 from src.ai.scenarios import setup_for                             # noqa: E402
 from src.simulation.control import (SAT_FLOW_LANE, signal_groups,  # noqa: E402
-                                    stage_lane_flows, webster_greens)
+                                    stage_lane_flows, webster_greens, MIN_CYCLE_S)
 from src.simulation.fast_export import export_network             # noqa: E402
 
 CMA_JSON = Path("results/cmaes-fixed-plan-aguirre-rust.json")
 WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 SCEN = {"c0": 1.0, "punta-sube": 1.0}
+FLOW_SC = "c0"            # scenario whose fixed-plan flows calibrate Webster and its diagnostics (--flows-sc)
 CHUNK_S = 5.0
 TOP_N = int(os.environ.get("DIAG_TOP_N", "10"))   # nodes listed per episode (scripts/audit_top_nodos.py sets 25)
 SAT_MEASURED = 1646.0     # veh/h per lane, measured with the vehicle mix (turning.py)
@@ -212,7 +213,7 @@ def run_job(j: dict) -> dict:
     setup = setup_for(sc, j.get("level", 1.0))
     if j.get("city"):
         setup = replace(setup, city=j["city"])
-    if j.get("static_hour") is not None:
+    if j.get("static_hour") is not None and setup.static_demand and setup.static_hour is None:
         setup = replace(setup, static_hour=int(j["static_hour"]))
     if j.get("max_vehicles"):
         setup = replace(setup, max_vehicles=int(j["max_vehicles"]))
@@ -289,7 +290,7 @@ def plan_variants(flows_mean, groups, webster, cma_json: Path | None = CMA_JSON)
     def wc(c):
         return webster_greens(flows_mean, groups, min_green=5.0, min_cycle=c, max_cycle=c, max_green=60.0)
     plans = {"webster": webster,
-             "webster_C90": wc(90.0), "webster_C120": wc(120.0), "webster_C40": wc(40.0),
+             "webster_C60": wc(60.0), "webster_C90": wc(90.0), "webster_C120": wc(120.0), "webster_C40": wc(40.0),
              "equal_C60": [[(60.0 - 6.0 * len(g)) / len(g)] * len(g) for g in webster],
              "swapped": [list(reversed(g)) for g in webster],
              "min5": [[5.0] * len(g) for g in webster]}
@@ -380,7 +381,7 @@ def summarize(res: dict, plans: dict) -> dict:
     return out
 
 
-REASONABLE = ("webster", "webster_C40", "webster_C90", "webster_C120", "webster_unconstrained", "cma")
+REASONABLE = ("webster", "webster_C40", "webster_C60", "webster_C90", "webster_C120", "webster_unconstrained", "cma")
 
 
 def filter_metrics(summ: dict) -> dict:
@@ -404,7 +405,7 @@ def filter_metrics(summ: dict) -> dict:
             "M5_best": min(ttis, key=ttis.get),
             "M6_equal_greens": (sens["equal_C60"]["tti_b_open"] - w) / w if "equal_C60" in sens else None,
             "M6b_swapped": (sens["swapped"]["tti_b_open"] - w) / w if "swapped" in sens else None,
-            "M7_x_p90": summ["webster"]["x_webster"]["p90"] if sc == "c0" else None,
+            "M7_x_p90": summ["webster"]["x_webster"]["p90"] if sc == FLOW_SC else None,
             "M8_hot_signalised": sum(1 for t in top[:10] if t["kind"] == "signalized"),
         }
         m = out[sc]
@@ -424,8 +425,8 @@ def plan_cycles(plan):
 
 def webster_diag(res: dict, plans: dict) -> dict:
     """Y, unclamped cycle and degree of saturation per group, from the flows of the fixed plan."""
-    fx = [r for r in res["fixed"] if r["sc"] == "c0"]
-    wb = [r for r in res["webster"] if r["sc"] == "c0"]
+    fx = [r for r in res["fixed"] if r["sc"] == FLOW_SC]
+    wb = [r for r in res["webster"] if r["sc"] == FLOW_SC]
     groups, nodes = fx[0]["groups"], fx[0]["controller_nodes"]
     flows = [[mean([r["stage_flows"][k][s] for r in fx]) for s in range(len(fx[0]["stage_flows"][k]))]
              for k in range(len(fx[0]["stage_flows"]))]
@@ -440,7 +441,7 @@ def webster_diag(res: dict, plans: dict) -> dict:
         L = 6.0 * n
         c0 = None if Y >= 0.95 else (1.5 * L + 5.0) / (1.0 - Y)
         rows.append({"group": g, "label": nodes[g[0]], "n_stages": n, "y": y, "Y": Y, "L": L, "C_unclamped": c0})
-    shared = max(max(60.0, min(120.0, r["C_unclamped"] if r["C_unclamped"] else 120.0)) for r in rows)
+    shared = max(max(MIN_CYCLE_S, min(120.0, r["C_unclamped"] if r["C_unclamped"] else 120.0)) for r in rows)
     # degree of saturation of every stage under the Webster plan, flows measured under that plan
     # (and under the fixed plan), cycle C = sum(green) + 6 n
     xs, xs_f = [], []
@@ -461,7 +462,7 @@ def webster_diag(res: dict, plans: dict) -> dict:
     return {"groups": rows, "shared_cycle": shared, "n_groups": len(rows),
             "Y": {"mean": float(Ys.mean()), "max": float(Ys.max()), "min": float(Ys.min()), "p50": float(np.median(Ys))},
             "C_unclamped": {"mean": float(np.nanmean(c0s)), "max": float(np.nanmax(c0s)), "min": float(np.nanmin(c0s)),
-                            "n_below_60": int((c0s < 60).sum()), "n": int(len(c0s))},
+                            "n_below_60": int((c0s < 60).sum()), "n_below_min_cycle": int((c0s < MIN_CYCLE_S).sum()), "n": int(len(c0s))},
             "stage_lane_flow_veh_h": {"mean": float(allq.mean()), "max": float(allq.max()), "p90": float(np.percentile(allq, 90))},
             "x_webster": {"mean": float(xv.mean()), "p90": float(np.percentile(xv, 90)), "max": float(xv.max()),
                           "n_over_0.9": int((xv > 0.9).sum()), "n_over_1": int((xv > 1.0).sum()), "n": int(len(xv))},
@@ -471,6 +472,7 @@ def webster_diag(res: dict, plans: dict) -> dict:
 
 
 def main():
+    global SCEN, FLOW_SC
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/diag-demora.json")
     ap.add_argument("--seeds", default="3001,3002,3003")
@@ -480,10 +482,14 @@ def main():
     ap.add_argument("--webster", default=str(WEBSTER_JSON), help="compare_controls.py output with webster_greens")
     ap.add_argument("--cma", default=str(CMA_JSON), help="CMA plan JSON ('' = none)")
     ap.add_argument("--static-hour", type=int, default=None, help="static scenarios: this hour of the table")
+    ap.add_argument("--scenarios", default=",".join(SCEN), help="comma list; the first runs the demand sweep")
+    ap.add_argument("--flows-sc", default=None, help="scenario whose fixed-plan flows calibrate Webster (default: the first)")
     ap.add_argument("--no-extras", action="store_true", help="skip the demand sweep and max_vehicles runs")
     ap.add_argument("--resummarize", action="store_true", help="only recompute the summary from --out")
     ap.add_argument("--stage3", action="store_true", help="add the plan from unconstrained demand flows to --out")
     a = ap.parse_args()
+    SCEN = {sc: 1.0 for sc in a.scenarios.split(",")}
+    FLOW_SC = a.flows_sc or next(iter(SCEN))
     seeds = [int(s) for s in a.seeds.split(",")]
     t0 = time.time()
     base = {"city": a.city, "static_hour": a.static_hour}
@@ -496,7 +502,7 @@ def main():
         if a.stage3:
             with ProcessPoolExecutor(a.processes) as ex:
                 # flows at demand x0.6 / 0.6 ~ the demand the plan would see without upstream throttling
-                jobs = [{"sc": "c0", "seed": s, "name": "webster_x0.6_flows", "plan": plans["webster"], "level": 0.6, "detail": True}
+                jobs = [{"sc": FLOW_SC, "seed": s, "name": "webster_x0.6_flows", "plan": plans["webster"], "level": 0.6, "detail": True}
                         for s in seeds]
                 lo = list(ex.map(run_job, J(jobs), chunksize=1))
                 n_ctrl = len(lo[0]["stage_flows"])
@@ -518,7 +524,7 @@ def main():
         jobs = [{"sc": sc, "seed": s, "name": "fixed", "detail": True} for sc in SCEN for s in seeds]
         res["fixed"] = list(ex.map(run_job, J(jobs), chunksize=1))
         print(f"stage 1 {time.time() - t0:.0f}s", flush=True)
-        c0 = [r for r in res["fixed"] if r["sc"] == "c0"]
+        c0 = [r for r in res["fixed"] if r["sc"] == FLOW_SC]
         n_ctrl = len(c0[0]["stage_flows"])
         flows_mean = [[float(np.mean([r["stage_flows"][k][s] for r in c0])) for s in range(len(c0[0]["stage_flows"][k]))]
                       for k in range(n_ctrl)]
@@ -536,10 +542,10 @@ def main():
         # extras (c0, webster): demand sweep and the max_vehicles cap
         for lv in (() if a.no_extras else (0.4, 0.6, 0.8, 1.2)):
             for s in seeds:
-                jobs.append({"sc": "c0", "seed": s, "name": f"webster_x{lv}", "plan": webster, "level": lv})
+                jobs.append({"sc": FLOW_SC, "seed": s, "name": f"webster_x{lv}", "plan": webster, "level": lv})
         for s in ([] if a.no_extras else seeds):
-            jobs.append({"sc": "c0", "seed": s, "name": "webster_maxveh6000", "plan": webster, "max_vehicles": 6000})
-            jobs.append({"sc": "c0", "seed": s, "name": "fixed_maxveh6000", "max_vehicles": 6000})
+            jobs.append({"sc": FLOW_SC, "seed": s, "name": "webster_maxveh6000", "plan": webster, "max_vehicles": 6000})
+            jobs.append({"sc": FLOW_SC, "seed": s, "name": "fixed_maxveh6000", "max_vehicles": 6000})
         for i, r in enumerate(ex.map(run_job, J(jobs), chunksize=1)):
             res.setdefault(r["name"], []).append(r)
             if i % 6 == 0:

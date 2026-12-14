@@ -26,13 +26,16 @@ WEBSTER_JSON = Path("results/controls-la-serena-aguirre-ruta5-rust-g5-60.json")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", default="7,8,9")
+    ap.add_argument("--city", default=AGUIRRE)
+    ap.add_argument("--webster", default=str(WEBSTER_JSON), help="plain Webster plan to compare hour 7 with")
+    ap.add_argument("--min-cycle", type=float, default=None, help="Webster cycle floor (default control.MIN_CYCLE_S)")
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--processes", type=int, default=2)
     ap.add_argument("--out", default="results/webster-tod-aguirre.json")
     a = ap.parse_args()
     hours = [int(h) for h in a.hours.split(",")]
     seeds = list(range(1, a.seeds + 1))
-    specs = [EnvSpec(seed=s, city=AGUIRRE, config={"traffic_level": 1.0, "max_vehicles": 3000},
+    specs = [EnvSpec(seed=s, city=a.city, config={"traffic_level": 1.0, "max_vehicles": 3000},
                      demand="eod", demand_options={"static": True, "static_hour": h},
                      start_hour=7.5, randomize_signals=False, warmup_s=900.0, engine="rust")
              for h in hours for s in seeds]
@@ -43,8 +46,9 @@ def main():
         flows = [[statistics.mean(r["stage_lane_flows"][k][s] for r in rs)
                   for s in range(len(rs[0]["stage_lane_flows"][k]))]
                  for k in range(len(rs[0]["stage_lane_flows"]))]
-        plans[str(h)] = webster_greens(flows, rs[0]["groups"], min_green=5.0, max_green=60.0)
-    ref = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
+        plans[str(h)] = webster_greens(flows, rs[0]["groups"], min_green=5.0, max_green=60.0,
+                                       **({"min_cycle": a.min_cycle} if a.min_cycle is not None else {}))
+    ref = json.loads(Path(a.webster).read_text())["webster_greens"]
     if "7" in plans:
         diff = max(abs(x - y) for p, q in zip(plans["7"], ref) for x, y in zip(p, q))
         print(f"hour 7 vs existing Webster plan: max |diff| = {diff:.6f} s")

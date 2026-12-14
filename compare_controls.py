@@ -53,6 +53,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--min-green", type=float, default=None,
                    help="green limits for webster/actuated/max_pressure/pulse (default: each one's own)")
     p.add_argument("--max-green", type=float, default=None)
+    p.add_argument("--min-cycle", type=float, default=None,
+                   help="floor of the Webster cycle in s (default: control.MIN_CYCLE_S = 40; 60 reproduces the v1 plans)")
     p.add_argument("--pulses", default="60,180,300,600",
                    help="pulse lengths (s) for the pulse_webster control")
     p.add_argument("--out", default=None)
@@ -168,6 +170,7 @@ def main() -> None:
     ]
     greens = webster_greens(flows, fixed_runs[0]["groups"],
                             **({"min_green": args.min_green} if args.min_green is not None else {}),
+                            **({"min_cycle": args.min_cycle} if args.min_cycle is not None else {}),
                             max_green=args.max_green)
 
     # 2. The other strategies, all in one batch

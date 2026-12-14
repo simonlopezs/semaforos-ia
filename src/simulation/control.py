@@ -353,10 +353,14 @@ def stage_lane_flows(sim: Simulator, since: tuple[float, dict] | None = None) ->
     return out
 
 
+# Minimum common cycle of a Webster plan (s). A46 (owner, 13-12-2026): 40 s, was 60 s.
+MIN_CYCLE_S = 40.0
+
+
 def webster_greens(
     flows: list[list[float]], groups: list[list[int]],
     lost_per_stage: float = 6.0, min_green: float = 10.0,
-    min_cycle: float = 60.0, max_cycle: float = 120.0, common_cycle: bool = True,
+    min_cycle: float = MIN_CYCLE_S, max_cycle: float = 120.0, common_cycle: bool = True,
     max_green: float | None = None,
 ) -> list[list[float]]:
     """

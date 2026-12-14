@@ -5,6 +5,8 @@ static ones: 15 min of warm-up on the network's own plan + 60 min controlled.
 
     punta-sube  EOD hourly demand following the clock, controlled window
                 7:00-8:00 (warm-up from 6:45): demand rising into the peak.
+    punta-tarde       static demand frozen at hour 18 (A47).
+    punta-tarde-sube  same as punta-sube, window 17:30-18:30 (warm-up from 17:15).
     punta-baja  same, window 8:15-9:15 (warm-up from 8:00): demand falling.
     pico        static busiest-hour demand x1.0 with a surge x1.3 from minute
                 20 to minute 40 of the controlled hour.
@@ -27,6 +29,9 @@ DYNAMIC = {
     "punta-baja": {"start_hour": 8.0, "static_demand": False},
     "pico": {"start_hour": 7.5, "static_demand": True},
     "incidente": {"start_hour": 7.5, "static_demand": True},
+    # A47: evening peak of the corrected corridor (busiest hour of the table is 18)
+    "punta-tarde": {"start_hour": 17.5, "static_demand": True, "static_hour": 18},
+    "punta-tarde-sube": {"start_hour": 17.25, "static_demand": False},
 }
 WARMUP_S = 900.0
 SURGE = {"factor": 1.3, "start_s": 1200.0, "end_s": 2400.0}          # A36
@@ -77,7 +82,7 @@ def tod_schedule(name: str, plans: dict, window_s: float = 3600.0, start_hour: f
     scenarios use the busiest hour's plan all along."""
     s = setup_for(name)
     if s.static_demand:
-        return [(0.0, plans[str(PEAK_HOUR)])]
+        return [(0.0, plans[str(s.static_hour if s.static_hour is not None else PEAK_HOUR)])]
     t_start = (s.start_hour if start_hour is None else start_hour) + WARMUP_S / 3600.0
     out, last, t = [], None, 0.0
     while t < window_s:

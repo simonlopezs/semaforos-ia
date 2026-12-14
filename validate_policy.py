@@ -79,6 +79,12 @@ def job(j):
     kind, name, seed, sc = j["kind"], j["name"], j["seed"], j["sc"]
     c, tl = SCENARIOS[sc]
     setup = setup_for(sc, tl)
+    # options travel in the job (workers are spawned: module globals set in main() are not inherited)
+    if j.get("city"):
+        setup = replace(setup, city=j["city"])
+    if j.get("static_hour") is not None and setup.static_demand and setup.static_hour is None:
+        setup = replace(setup, static_hour=j["static_hour"])
+    webster_json, webster_tod_json = Path(j["webster"]), Path(j["webster_tod"])
     if kind == "mpc":
         d = int(name.split("-")[1])
         pred = "greybox" if name.startswith("mpcg-") else "physics"
@@ -100,10 +106,10 @@ def job(j):
             if kind == "cma":
                 plan = plan_from_json(json.loads(CMA_JSON.read_text()))
             elif kind == "webster":
-                plan = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
+                plan = json.loads(webster_json.read_text())["webster_greens"]
             sched = None
             if kind == "webster-tod":    # plans per clock hour, switched at the hour (A38)
-                sched = tod_schedule(sc, json.loads(WEBSTER_TOD_JSON.read_text())["plans"])
+                sched = tod_schedule(sc, json.loads(webster_tod_json.read_text())["plans"])
             r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, plan=plan,
                             plan_schedule=sched)
     return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS}, "abort_top": r["abort_top"]}
@@ -112,6 +118,11 @@ def job(j):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--city", default=None, help="network JSON (default: Aguirre v1)")
+    ap.add_argument("--static-hour", type=int, default=None,
+                    help="static scenarios without their own hour (c0): this hour of the table")
+    ap.add_argument("--webster", default=str(WEBSTER_JSON), help="compare_controls.py output with the plain Webster plan")
+    ap.add_argument("--webster-tod", default=str(WEBSTER_TOD_JSON), help="webster_tod.py output (plans per hour)")
     ap.add_argument("--processes", type=int, default=14)
     ap.add_argument("--seeds", default=",".join(str(s) for s in range(3001, 3011)))
     ap.add_argument("--nets", default="imitation-webster,e2-d,e2-head-long")
@@ -129,14 +140,15 @@ def main():
         for r in json.loads(Path(a.reuse).read_text())["runs"]:
             old[(r["control"], r["seed"], r["sc"])] = r
     rows = [old[(n, s, sc)] for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) in old]
-    jobs = [{"kind": k, "name": n, "seed": s, "sc": sc}
+    jobs = [{"kind": k, "name": n, "seed": s, "sc": sc, "city": a.city, "static_hour": a.static_hour,
+             "webster": a.webster, "webster_tod": a.webster_tod}
             for sc in scs for s in seeds for k, n in ctrls if (n, s, sc) not in old]
     # webster-tod with a single plan equal to the plain Webster plan (static scenarios, 7:00-8:00)
     # is the same run: copy the webster rows instead of running it again
     alias = set()
     if "webster" in [n for _, n in ctrls] and "webster-tod" in [n for _, n in ctrls]:
-        tp = json.loads(WEBSTER_TOD_JSON.read_text())["plans"]
-        wp = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
+        tp = json.loads(Path(a.webster_tod).read_text())["plans"]
+        wp = json.loads(Path(a.webster).read_text())["webster_greens"]
         for sc in scs:
             sch = tod_schedule(sc, tp)
             if len(sch) == 1 and max(abs(x - y) for p_, q_ in zip(sch[0][1], wp) for x, y in zip(p_, q_)) < 1e-6:

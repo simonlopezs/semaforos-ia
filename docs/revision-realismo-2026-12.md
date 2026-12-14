@@ -560,6 +560,8 @@ Bello / Aguirre, Pedro Blanquier / Aguirre). Por el filtro, Aguirre v2 pasa M1 y
 
 ### 8.7 Decisiones del dueño
 
+(Resueltas el 13-12-2026 las decisiones 1, 3 y 5, y fijado seguir en Aguirre v2 sin E4: ver 8.8.)
+
 1. **Eduardo de la Barra / Ruta 5**: OSM tiene una abertura del bandejón con viraje a la izquierda; el modelo aplica «solo
    derecha» por Street View. ¿Se confirma en terreno o se vuelve a OSM? (Con la demanda v2 el cruce ya no está entre los 10 con más demora.)
 2. **TMDA**: K = 0,10, D = 0,6, sin crecimiento 2018 → 2026 y el tramo interurbano aplicado al urbano (A39–A41). ¿Se acepta, o se
@@ -574,3 +576,120 @@ Bello / Aguirre, Pedro Blanquier / Aguirre). Por el filtro, Aguirre v2 pasa M1 y
    ahora (la red ya no se llena) o después de la decisión 6?
 8. **E4**: Aguirre v2 y Coquimbo centro no pasan M5 / M7. ¿Se sigue buscando sector (norte de La Serena, centro-este), se cambia
    el criterio o se replantea el objetivo (ciclos cortos, cruces sin semáforo)?
+
+### 8.8 v2 con ciclo 40 s y punta tarde (14-12-2026)
+
+Decisiones del dueño del 13-12-2026 sobre las de 8.7: (1) **Eduardo de la Barra / Ruta 5 Norte, solo derecha: confirmado por el
+dueño** (conocimiento del terreno; contradice la abertura de OSM; ya no es «probable», `verificacion-terreno.json` y A43);
+(3) escenario de la tarde; (5) **ciclo mínimo 40 s**; (4) seguir en Aguirre v2, sin E4 por ahora. Nada se entrenó.
+
+**Qué cambió** (A46, A47):
+
+- `control.MIN_CYCLE_S = 40` (antes 60 fijo): es el piso del ciclo común de `webster_greens`, y el único piso de ciclo del repo.
+  `set_plan` y los controladores adaptativos (max-pressure, actuado, la red) solo acotan el verde por etapa (5–60 s), y no hay
+  fase peatonal modelada, así que no hay otro mínimo que ajustar; el verde mínimo de 5 s por etapa se respeta (con 4 etapas el
+  piso efectivo sube a 44 s). `compare_controls.py --min-cycle 60` reproduce los planes de v1.
+- `punta-tarde` (estática, hora 18) y `punta-tarde-sube` (ventana 17:30–18:30, calentamiento desde 17:15) en
+  `src/ai/scenarios.py`. La tabla de la EOD sí lo soporta: 17 h = 6.123, **18 h = 11.266**, 19 h = 7.673 veh/h, así que la
+  ventana sube de 6.123 a 11.266 veh/h. El salto de la 18 es brusco (+84 % sobre la 17): puede ser ruido de la muestra de la
+  encuesta, no una punta real.
+- Scripts: `validate_policy.py` y `scripts/webster_tod.py` ganan `--city`; `validate_policy.py` además `--static-hour`,
+  `--webster` y `--webster-tod`; `scripts/diag_demora.py` gana `--scenarios` y `--flows-sc`. Las opciones viajan en cada trabajo
+  (los procesos del pool son `spawn`, no heredan variables de módulo).
+
+**Planes de Webster** (semillas 1–5, `static_hour` 7 / 17 / 18 / 19; `results/controls-la-serena-aguirre-ruta5-v2-rust-g5-60-c40.json`,
+`...-c40-h18.json`, `results/webster-tod-aguirre-v2.json`):
+
+| Hora de la tabla | Ciclo común | Verde medio | Grupos con ciclo propio > 40 s |
+|---|---|---|---|
+| 7 (c0, punta-sube) | **40 s** en los 60 nodos (era 60) | 14,0 s | ninguno (máx. 38,96 s) |
+| 17 | 40 s | 14,0 s | ninguno |
+| 18 (punta-tarde) | **49 s** | 18,6 s | 1 grupo pide 48,4 s |
+| 19 | 58 s | 26,1 s | – |
+
+El plan de la 7 de `controls-…-c40.json` y el de `webster-tod-aguirre-v2.json` son idénticos (diferencia 0 s); el de la 18 también.
+`punta-sube` usa el plan de la 7; `punta-tarde` el de la 18; `punta-tarde-sube` el de la 17 hasta las 18:00 y luego el de la 18.
+
+**Descomposición de la demora (Webster, media de 3 semillas 3001–3003, % del total)** — `results/diag-demora-v2-c40.json`,
+`results/diag-demora-v2-c40-tarde.json`:
+
+| Escenario | TTI B abierto | Total veh·h | a. espera de entrada | d1 | d2 | b. semáforo | c. sin semáforo | Semáforos / total | Semáforos / red |
+|---|---|---|---|---|---|---|---|---|---|
+| c0 (hora 7, ciclo 40) | 3,67 | 557 | 11,2 % | 12,2 | 9,1 | 30,1 | 37,0 | **37,8 %** | 42,6 % |
+| (c0 con piso 60 s, 8.2) | 3,83 | 602 | 14,8 % | 11,0 | 9,2 | 27,6 | 37,0 | 33,8 % | 39,6 % |
+| punta-sube | 3,10 | 382 | 13,7 % | 11,3 | 9,3 | 33,1 | 32,0 | **40,3 %** | 46,6 % |
+| (punta-sube con piso 60 s) | 3,12 | 377 | 8,3 % | 12,1 | 10,8 | 34,0 | 34,2 | 42,9 % | 46,8 % |
+| **punta-tarde (hora 18, ciclo 49)** | **7,80** | **1.672** | **53,9 %** | 4,5 | 5,4 | 18,3 | 17,8 | **22,4 %** | 48,6 % |
+
+Viajes (Webster, 10 semillas 3001–3010, `results/validation-v2-c40.json`): c0 7.648 terminados (85 % de las solicitudes), 800
+abortados, cola final 167; punta-sube 6.813 (86 %), 340, 103; **punta-tarde 7.612 (68 %), 1.672 abortados, cola final 1.555 veh,
+530 s de demora por solicitud** (c0: 233 s). El ciclo de 40 s mejora el Webster de la mañana poco (TTI −4 % en c0, −1 % en
+punta-sube con las mismas semillas) y deja sin cambios el reparto de la demora.
+
+**La tarde no es un problema de semáforos.** A los 60 min la cola de entrada tiene 1.425 vehículos en una semilla (3001), y el
+99 % está en **4 entradas**: Av. Francisco de Aguirre (578 en cola, 124 m de tramo, el más viejo espera 2.975 s, o sea toda la
+ventana), Pedro Blanquier (532, 65 m), Camino Lateral Ruta 5 (184, 15 m) y Eduardo de la Barra (127). Son entradas cuya demanda
+de la hora 18 supera lo que el tramo deja salir; el primer nodo de varias es un cruce **sin semáforo**. Abortos: Aguirre / José
+Manuel Balmaceda, Juan Lagarrigue / Pedro Blanquier, Huanhualí, Amunátegui / Ruta 5. Y la hora 18 de la EOD es 1,8 veces la 17 y
+1,5 veces la 19: sospechosa. La Ruta 5 conserva el mismo factor TMDA que de mañana (A41), sin invertir el sentido punta.
+
+**Sensibilidad al plan (TTI B abierto, media de 3 semillas pareadas, % contra Webster del escenario)**:
+
+| Plan | Ciclos | c0 | % | punta-sube | % | punta-tarde | % |
+|---|---|---|---|---|---|---|---|
+| Webster (40 s / 40 s / 49 s) | 40 / 40 / 49 | 3,67 (0,10) | 0 | 3,10 (0,17) | 0 | 7,80 (0,25) | 0 |
+| Webster ciclo 40 | 40 | 3,83 (0,03) | +4,3 | 3,01 (0,05) | −2,8 | 8,11 (0,16) | +4,0 |
+| Webster ciclo 60 | 60 | 3,94 (0,15) | +7,2 | 3,14 (0,04) | +1,6 | 7,65 (0,16) | −1,7 |
+| Webster ciclo 90 | 77–90 | 3,87 (0,09) | +5,4 | 3,58 (0,19) | +15,5 | 8,27 (0,42) | +6,0 |
+| Webster ciclo 120 | 77–120 | 4,00 (0,17) | +9,0 | 3,55 (0,04) | +14,6 | 8,14 (0,31) | +4,5 |
+| Plan fijo de la red (30 s) | – | 4,19 (0,11) | +14,2 | 3,36 (0,03) | +8,5 | 8,14 (0,29) | +4,4 |
+| Verdes iguales, ciclo 60 | 60 | 4,22 (0,29) | +14,8 | 3,32 (0,28) | +7,7 | 8,07 (0,07) | +3,6 |
+| Todos los verdes en 5 s | 22 | 6,55 (0,15) | +78,2 | 4,86 (0,16) | +56,7 | 10,02 (0,52) | +28,4 |
+| Verdes intercambiados | 40 / 40 / 49 | 7,21 (0,20) | +96,7 | 5,74 (0,17) | +85,2 | 10,08 (0,11) | +29,4 |
+
+Los planes «Webster ciclo N» se calculan con los flujos de las semillas 3001–3003 y el Webster de referencia con los de 1–5: el
+«Webster ciclo 40» (el mismo ciclo de 40 s) difiere +4,3 % en c0 y −2,8 % en punta-sube **solo por la estimación de los flujos**,
+así que **±4 % es el ruido de comparar planes**, y los «mejores» de −1,7 % y −2,8 % no se distinguen de él.
+
+**Filtro M1–M8**:
+
+| Métrica | c0 | punta-sube | punta-tarde | Criterio |
+|---|---|---|---|---|
+| M1 espera de entrada | 11 % ✔ | 14 % ✔ | **54 %** ✗ | ≤ 25 % |
+| M2 demora en semáforos / total | 37,8 % ✗ | **40,3 %** ✔ | 22,4 % ✗ | ≥ 40 % |
+| M3 semáforos / red | 43 % | 47 % | 49 % | – |
+| M4 rango razonable | 8,9 % | 18,6 % | 7,9 % | – |
+| M5 holgura sobre Webster | **0 %** ✗ | **3,1 %** ✗ | **1,8 %** (ruido) ✗ | ≥ 5 % |
+| M6 verdes iguales | +14,9 % | +7,1 % | +3,5 % | – |
+| M7 x p90 (Webster) | **0,40** ✗ | – | **0,45** ✗ | ≥ 0,6 |
+| M8 nodos calientes con semáforo | 5 ✔ | 5 ✔ | 6 ✔ | ≥ 5 |
+| Pasa | M1, M8 | M1, M2, M8 | M8 | |
+
+**Referencia adaptativa: max-pressure** (`validate_policy.py`, semillas retenidas 3001–3010, TTI B abierto, % pareado contra el
+Webster del escenario; `webster-tod` es el plan de la hora, ver arriba):
+
+| Escenario | Webster (referencia) | Plan fijo de la red | Webster de la mañana (plan de la 7) | max-pressure | Abortados (ref. / MP) |
+|---|---|---|---|---|---|
+| c0 | 3,79 (0,05) | +11,3 ± 2,9 % | = | **+19,5 ± 2,6 %** (0 de 10) | 800 / 1.482 |
+| punta-sube | 2,93 | +17,6 ± 3,2 % | = | **+23,6 ± 2,6 %** (0 de 10) | 340 / 729 |
+| punta-tarde | 7,81 (Webster de la 18) | +2,1 ± 1,1 % | +10,1 ± 1,0 % | **+10,3 ± 1,2 %** (0 de 10) | 1.672 / 2.599 |
+| punta-tarde-sube | 3,68 (plan de la 17, luego el de la 18) | −0,6 ± 1,8 % | +17,0 ± 2,7 % | **+25,8 ± 1,8 %** (0 de 10) | 565 / 1.169 |
+
+max-pressure pierde contra el Webster del escenario en **40 de 40** pares, por 10–26 %, y aborta casi el doble. En la tarde
+dinámica, usar el plan de la mañana cuesta +17 % contra el plan de la hora: es lo que un controlador adaptativo debe superar
+primero, pero un plan por horario ya lo recupera.
+
+**Veredicto.** No hay margen para justificar entrenar en Aguirre v2, en ningún escenario: la holgura contra el mejor plan es
+0–3 % (el ruido de comparar planes es ±4 %), max-pressure queda 10–26 % **detrás** de Webster, la demora en semáforos es
+34–40 % en la mañana y 22 % en la tarde, y M5 y M7 fallan en los tres (M2 pasa solo en punta-sube, por décimas). El ciclo de
+40 s lo confirma: Webster ya vive en el piso y bajar el ciclo mejora la mañana 1–4 %. De los tres, el mejor candidato es
+**`punta-sube`** (pasa M1, M2 y M8; holgura 3 %), pero el techo realista es ≈ 3–5 %, menos que el ruido entre semillas. **La
+tarde es el peor**: 54 % de la demora es espera de entrada en 4 entradas saturadas y 22 % es semáforos; ahí un mejor control
+no mueve la métrica, y la hora 18 puede ser un artefacto de la encuesta. Lo que sigue concentrando demora y abortos está fuera de
+la red de semáforos: los cruces **sin semáforo** (37 % de la demora de la mañana: Amunátegui / Estadio, Andrés Bello / Aguirre,
+Pedro Blanquier / Aguirre) y las entradas cortas. Recomendación: **no entrenar en Aguirre v2**; elegir otro sector para E4 (con
+semáforos más cargados, x p90 ≥ 0,6) o cambiar el objetivo (cruces sin semáforo, entradas), y si se quiere un banco de pruebas de
+la red de todos modos, `punta-sube` con `punta-tarde-sube` como prueba de estrés (rival: el Webster por horario).
+
+Límites: 3 semillas en la descomposición y en la sensibilidad (10 en max-pressure); un solo recorte; max-pressure es una
+referencia adaptativa simple (no el mejor adaptativo posible); la tarde usa la EOD sin inversión del sentido de la Ruta 5.
