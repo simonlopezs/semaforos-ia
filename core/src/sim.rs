@@ -58,6 +58,8 @@ pub const PRIORITY_HORIZON_M: f64 = 80.0;
 pub const YIELD_DEADLOCK_S: f64 = 8.0;
 pub const IMPATIENCE_S: f64 = 60.0;
 pub const IMPATIENCE_MIN: f64 = 0.6;
+/// signal_realism.ped_conflict: turning vehicles look at the crosswalk from this close (m).
+pub const PED_LOOKAHEAD_M: f64 = 20.0;
 /// _place_on_street: smallest gap to a vehicle ahead of the spot.
 const PLACE_MIN_GAP_M: f64 = 1.0;
 // lane changes (MOBIL), simulator.py
@@ -203,6 +205,16 @@ fn critical_gap(turn: u8, gap_acceptance: f64) -> f64 {
     base * (0.75 + 0.5 * gap_acceptance)
 }
 
+/// A uniform number in [0, 1) from (key, k): splitmix64 of both.
+#[inline]
+fn hash_unit(key: u64, k: u64) -> f64 {
+    let mut z = key.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ k.wrapping_add(0xD1B5_4A32_D192_ED03);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64
+}
+
 #[inline]
 fn light_of(controllers: &[Controller], ctrl: i32, grant: u64) -> Option<Light> {
     if ctrl >= 0 { Some(controllers[ctrl as usize].light(grant)) } else { None }
@@ -335,6 +347,46 @@ impl<'a> View<'a> {
             }
         }
         best
+    }
+
+    /// signal_realism.ped_conflict (A55): is the crosswalk that turning
+    /// movement `mv` crosses on its exit street in use right now? Only during
+    /// the first walk + width / speed seconds of the green. The pedestrians
+    /// that gathered during the red cross first (2 s + width / speed, if any
+    /// arrived: probability 1 - exp(-flow * red)); then, second by second,
+    /// the crosswalk is busy with HCM's occupancy (Exhibit 16-? : v_pedg / 2000,
+    /// 0.4 + v_pedg / 10000 above 1,000 ped/h, at most 0.9; v_pedg = flow * C / walk
+    /// window). Draws hash (node, exit dir, green start, second): every
+    /// vehicle sees the same pedestrians and the simulation's random stream
+    /// is untouched.
+    fn crosswalk_busy(&self, mv: usize) -> bool {
+        let Some(p) = self.net.behaviour.peds.as_ref() else { return false };
+        let w = p.xwalk.get(mv).copied().unwrap_or(0.0);
+        if w <= 0.0 {
+            return false;
+        }
+        let m = &self.net.movements;
+        let ci = m.ctrl[mv];
+        if ci < 0 {
+            return false;
+        }
+        let c = &self.controllers[ci as usize];
+        let t = c.time_in_interval;
+        let window = p.walk + w / p.speed;
+        if t >= window {
+            return false;
+        }
+        let cycle = c.cycle_length().max(window + 1.0);
+        let green_start = ((self.time - t) * 10.0).round() as i64 as u64;
+        let key = (m.node[mv] as u64) << 44 ^ (m.to_dir[mv] as u64) << 24 ^ green_start;
+        let platoon = 2.0 + w / p.speed;
+        if t < platoon {
+            let red = cycle - window;
+            return hash_unit(key, u64::MAX) < 1.0 - (-p.flow / 3600.0 * red).exp();
+        }
+        let v = p.flow * cycle / window;
+        let occ = if v <= 1000.0 { v / 2000.0 } else { 0.4 + v / 10000.0 }.min(0.9);
+        hash_unit(key, t.floor() as u64) < occ
     }
 
     /// RightOfWay._other_has_priority: does `other` go before `me`?
@@ -531,6 +583,9 @@ impl<'a> View<'a> {
                 if let Some((r, t)) = self.must_yield(i, mv as usize, light) {
                     reason = Some(r);
                     threat = t;
+                } else if dtl < PED_LOOKAHEAD_M && light == Some(Light::Green) && self.crosswalk_busy(mv as usize) {
+                    // pedestrians on the exit street's crosswalk (A55): wait at the line
+                    reason = Some(YieldReason::Box);
                 }
             }
             if let Some(r) = reason {

@@ -200,6 +200,9 @@ class Simulator(RightOfWay):
 
         if randomize_signals:
             randomize_signal_timings(city, seed=seed)
+        if config.signal_realism:
+            from src.simulation.signal_realism import apply_to_city
+            apply_to_city(city, config.signal_realism)
         for ctrl in city.signal_controllers.values():
             ctrl.apply_offset()
         self._sync_heads()

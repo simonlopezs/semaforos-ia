@@ -267,9 +267,10 @@ class ActuatedPolicy(Policy):
 
 def _set_green_limits(sim: Simulator, min_green: float | None, max_green: float | None) -> None:
     for ctrl in sim.city.signal_controllers.values():
-        for st in ctrl.stages:
+        floor = getattr(ctrl, "ped_min_green", None) or [0.0] * len(ctrl.stages)  # signal_realism
+        for st, f in zip(ctrl.stages, floor):
             if min_green is not None:
-                st.min_green = min_green
+                st.min_green = max(min_green, f)
             if max_green is not None:
                 st.max_green = max_green
 
@@ -361,7 +362,8 @@ def webster_greens(
     flows: list[list[float]], groups: list[list[int]],
     lost_per_stage: float = 6.0, min_green: float = 10.0,
     min_cycle: float = MIN_CYCLE_S, max_cycle: float = 120.0, common_cycle: bool = True,
-    max_green: float | None = None,
+    max_green: float | None = None, sat_flow: float = SAT_FLOW_LANE,
+    stage_min_greens: list[list[float]] | None = None,
 ) -> list[list[float]]:
     """
     Webster's plan from stage_lane_flows (averaged over runs): cycle
@@ -371,22 +373,42 @@ def webster_greens(
     a block apart need the same cycle to keep any progression; this is what
     a network plan does), each with its own split. `max_green` caps every green. Members of a group get
     the same greens (they run as one). Returns greens per signalised index.
+    `sat_flow`, `lost_per_stage` and `stage_min_greens` (per signalised index and
+    stage, e.g. pedestrian minimum greens; the group's largest counts and the
+    cycle grows to fit them): signal_realism.webster_params. Defaults: as before.
     """
     plans = []
     for group in groups:
         n = len(flows[group[0]])
-        y = [max(flows[k][s] for k in group) / SAT_FLOW_LANE for s in range(n)]
+        y = [max(flows[k][s] for k in group) / sat_flow for s in range(n)]
         Y = sum(y)
         L = lost_per_stage * n
         cycle = max_cycle if Y >= 0.95 else (1.5 * L + 5.0) / (1.0 - Y)
-        plans.append((group, y, L, min(max_cycle, max(min_cycle, cycle))))
-    shared = max((c for *_, c in plans), default=min_cycle)
+        floor = [min_green] * n
+        if stage_min_greens is not None:
+            for k in group:
+                if len(stage_min_greens[k]) == n:
+                    floor = [max(a, b) for a, b in zip(floor, stage_min_greens[k])]
+            # the cycle that gives every stage its floor and the others Webster's
+            # degree of saturation (C = L + sum max(floor, y C / x_w), fixed point)
+            if 0 < Y < 0.95:
+                x_w = Y * cycle / (cycle - L)
+                for _ in range(50):
+                    new_c = L + sum(max(f, yi * cycle / x_w) for f, yi in zip(floor, y))
+                    if abs(new_c - cycle) < 1e-6:
+                        break
+                    cycle = new_c
+            cycle = max(cycle, sum(floor) + L)
+        plans.append((group, y, L, min(max_cycle, max(min_cycle, cycle)), floor))
+    shared = max((p[3] for p in plans), default=min_cycle)
     greens: list[list[float]] = [[] for _ in flows]
-    for group, y, L, cycle in plans:
+    for group, y, L, cycle, floor in plans:
         n = len(y)
-        effective = max((shared if common_cycle else cycle) - L, min_green * n)
+        effective = max((shared if common_cycle else cycle) - L, sum(floor))
         Y = sum(y)
-        if Y > 0:
+        if stage_min_greens is not None:
+            g = _split_with_floors(effective, y, floor)
+        elif Y > 0:
             g = [max(min_green, effective * yi / Y) for yi in y]
             g = [gi * effective / sum(g) for gi in g]  # min greens keep the cycle
         else:
@@ -396,6 +418,26 @@ def webster_greens(
         for k in group:
             greens[k] = g
     return greens
+
+
+def _split_with_floors(effective: float, y: list[float], floor: list[float]) -> list[float]:
+    """`effective` green split in proportion to y, no stage below its floor (the
+    floored stages take their floor, the rest share what is left by y)."""
+    n = len(y)
+    fixed: dict[int, float] = {}
+    while True:
+        free = [s for s in range(n) if s not in fixed]
+        left = effective - sum(fixed.values())
+        ys = sum(y[s] for s in free)
+        g = {s: (left * y[s] / ys if ys > 0 else left / len(free)) for s in free}
+        low = [s for s in free if g[s] < floor[s]]
+        if not low or len(free) == len(low):
+            for s in low:
+                g[s] = floor[s]
+            g.update(fixed)
+            return [g[s] for s in range(n)]
+        for s in low:
+            fixed[s] = floor[s]
 
 
 def apply_fixed_greens(sim: Simulator, greens: list[list[float]]) -> None:

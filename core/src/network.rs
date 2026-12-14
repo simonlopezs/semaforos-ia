@@ -219,6 +219,25 @@ pub struct Behaviour {
     pub moto_filter_share: f64,
     pub moto_filter_speed: f64,
     pub moto_filter_range: f64,
+    /// signal_realism.ped_conflict (A55): None = no pedestrians (the default).
+    pub peds: Option<Peds>,
+    /// signal_realism.ped_min_green (A54): floor of each stage's green per
+    /// controller (empty = none); `Core.set_plan` never goes below it.
+    pub ped_min_green: Vec<Vec<f64>>,
+}
+
+/// Pedestrians crossing the exit street of turning movements at signals.
+#[derive(Debug, Clone)]
+pub struct Peds {
+    /// pedestrians per hour on each crosswalk (both directions)
+    pub flow: f64,
+    /// walk interval (s) and walking speed (m/s): the crosswalk is in use
+    /// for the first walk + width / speed seconds of the green
+    pub walk: f64,
+    pub speed: f64,
+    /// per movement: width (m) of the crosswalk it crosses on its exit street
+    /// while its green runs (0 = none: through movements, unsignalised nodes)
+    pub xwalk: Vec<f64>,
 }
 
 impl Default for Behaviour {
@@ -235,6 +254,8 @@ impl Default for Behaviour {
             moto_filter_share: 0.6,
             moto_filter_speed: 4.0,
             moto_filter_range: 25.0,
+            peds: None,
+            ped_min_green: Vec::new(),
         }
     }
 }

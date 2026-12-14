@@ -172,6 +172,7 @@ def export_network(sim: Simulator, demand: bool = False) -> dict:
                                  "turn", "in_heading", "out_heading", "entry_x", "entry_y",
                                  "exit_x", "exit_y", "ctrl", "grant")}
     mov_keys: list[tuple[str, str, str]] = []
+    mov_rows: list[tuple] = []   # (node, from Street, to Street, turn): signal_realism
     conflict_rows: list[list[int]] = []
     node_mov_rows: list[list[int]] = []
     for nid in node_ids:
@@ -195,6 +196,7 @@ def export_network(sim: Simulator, demand: bool = False) -> dict:
                 mv = build_movement(nid, it.position, it.stop_line_distance, a, b)
                 m = len(mov_keys)
                 mov_keys.append((nid, a.id, b.id))
+                mov_rows.append((nid, a, b, mv.turn_name))
                 movements["node"].append(n_ix[nid])
                 movements["from_street"].append(s_ix[a.id])
                 movements["to_street"].append(s_ix[b.id])
@@ -321,6 +323,9 @@ def export_network(sim: Simulator, demand: bool = False) -> dict:
         "bounds": [city.bounds.min_x, city.bounds.min_y, city.bounds.max_x, city.bounds.max_y],
         "time": sim.time,
     }
+    if cfg.signal_realism:
+        from src.simulation.signal_realism import export_config
+        config.update(export_config(sim, ctrl_nodes, mov_rows))
 
     return {
         "version": 1,

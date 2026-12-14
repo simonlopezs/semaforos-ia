@@ -10,6 +10,8 @@ stress_level   → placeholder for future: rush-hour aggressiveness modifier
 from __future__ import annotations
 
 import copy
+import json
+import os
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -36,6 +38,42 @@ DEFAULT_DRIVER_TYPES: dict[str, dict] = {
                  "stopped_gap_m": (1.6, 0.4), "headway_s": (1.6, 0.25),
                  "startup_s": (1.2, 0.3), "yellow_reaction_s": (1.1, 0.25)},
 }
+
+
+# Signal capacity realism (docs/capacidad-semaforos.md, A53-A56). Every option is off by
+# default: an empty dict reproduces the model as it was. Keys:
+#   intergreen        [yellow s, all-red s] for every controller (Chilean practice 3 + 2)
+#   ped_min_green     True: each stage's green >= ped_walk_s + widest street crossed in
+#                     parallel / ped_speed_ms (controller floor, also used by Webster)
+#   ped_conflict      True: turning vehicles yield to pedestrians crossing the exit street
+#                     while the parallel walk + clearance runs
+#   ped_flow_h        pedestrians per hour per crosswalk (both directions), default 300
+#   ped_walk_s, ped_speed_ms, lane_width_m, ped_extra_m: 7 s, 1.2 m/s, 3.5 m, 0 m
+#   webster_sat       veh/h/lane Webster and the x diagnostics use: a number or "measured"
+#   webster_lost      lost time per stage Webster uses: a number or "measured" (else 6 s)
+# Presets by name: SIGNAL_REALISM_PRESETS. The environment variable
+# SEMAFOROS_SIGNAL_REALISM (a preset name or a JSON dict) sets the default, so that
+# scripts that build their own configs (scripts/diag_demora.py, compare_controls.py,
+# validate_policy.py and their worker processes) run with the flags unchanged.
+SIGNAL_REALISM_PRESETS: dict[str, dict] = {
+    "off": {},
+    # (a) Webster with the lost time the core actually loses per stage
+    "a": {"webster_lost": "measured"},
+    # (a) + (b) and the saturation flow measured with the vehicle mix
+    "ab": {"webster_lost": "measured", "webster_sat": "measured"},
+    # (a) + (b) + (c) pedestrians: minimum greens and turning conflict
+    "abc": {"webster_lost": "measured", "webster_sat": "measured",
+            "ped_min_green": True, "ped_conflict": True, "ped_flow_h": 300.0},
+}
+
+
+def signal_realism_from_env() -> dict:
+    raw = os.environ.get("SEMAFOROS_SIGNAL_REALISM", "").strip()
+    if not raw:
+        return {}
+    if raw in SIGNAL_REALISM_PRESETS:
+        return copy.deepcopy(SIGNAL_REALISM_PRESETS[raw])
+    return json.loads(raw)
 
 
 class Weather(Enum):
@@ -106,3 +144,6 @@ class SimulationConfig:
     moto_filter_share: float = 0.6           # share of motorcycles that filter
     moto_filter_speed_ms: float = 4.0        # speed while filtering
     moto_filter_range_m: float = 25.0        # starts when a slow vehicle is this close
+
+    # --- Signal capacity realism (see SIGNAL_REALISM_PRESETS; {} = off) ---
+    signal_realism: dict = field(default_factory=signal_realism_from_env)

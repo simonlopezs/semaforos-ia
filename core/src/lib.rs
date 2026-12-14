@@ -75,7 +75,24 @@ fn parse_behaviour(cfg: &Bound<'_, PyDict>) -> PyResult<Behaviour> {
         moto_filter_share: x("moto_filter_share")?,
         moto_filter_speed: x("moto_filter_speed_ms")?,
         moto_filter_range: x("moto_filter_range_m")?,
+        peds: parse_peds(cfg)?,
+        ped_min_green: match cfg.get_item("ped_min_green")? {
+            Some(v) if !v.is_none() => v.extract()?,
+            _ => Vec::new(),
+        },
     })
+}
+
+/// signal_realism.ped_conflict, exported by fast_export as config["peds"]
+/// (absent or None = off).
+fn parse_peds(cfg: &Bound<'_, PyDict>) -> PyResult<Option<Peds>> {
+    let Some(p) = cfg.get_item("peds")? else { return Ok(None) };
+    if p.is_none() {
+        return Ok(None);
+    }
+    let p = p.cast_into::<PyDict>()?;
+    let x = |k: &str| -> PyResult<f64> { item(&p, k)?.extract() };
+    Ok(Some(Peds { flow: x("flow")?, walk: x("walk")?, speed: x("speed")?, xwalk: f64s(&p, "xwalk")? }))
 }
 
 fn parse_route(cfg: &Bound<'_, PyDict>) -> PyResult<RouteCfg> {
@@ -681,6 +698,14 @@ impl Core {
     #[pyo3(signature = (controller, greens, min_green = 5.0, max_green = 60.0))]
     fn set_plan(&mut self, controller: usize, greens: Vec<f64>, min_green: f64, max_green: f64) -> PyResult<()> {
         let c = self.sim.controllers.get_mut(controller).ok_or_else(|| PyIndexError::new_err("controller"))?;
+        // pedestrian minimum greens (A54), when on: never below them
+        if let Some(floor) = self.sim.net.behaviour.ped_min_green.get(controller) {
+            if floor.len() == greens.len() {
+                let g: Vec<f64> = greens.iter().zip(floor).map(|(g, f)| g.clamp(min_green, max_green).max(*f)).collect();
+                let hi = floor.iter().fold(max_green, |a, b| a.max(*b));
+                return c.set_plan(&g, min_green, hi).map_err(PyValueError::new_err);
+            }
+        }
         c.set_plan(&greens, min_green, max_green).map_err(PyValueError::new_err)
     }
 
