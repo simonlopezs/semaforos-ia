@@ -1,0 +1,29 @@
+{
+ "doc": "Misma regla que en el corredor Aguirre (A39–A42 de docs/supuestos-modelo.md): las entradas de la Ruta 5 se escalan al TMDA (12.149 veh/día, K = 0,10, D = 0,60). Sentido punta: la entrada que viene del sur (desde Coquimbo, 'trunk'), como en Aguirre (A40).",
+ "tmda": [
+  {
+   "road": "Ruta 5",
+   "tmda_veh_day": 12149,
+   "k": 0.1,
+   "d_peak": 0.6,
+   "entries": [
+    {
+     "name": "Ruta 5 Norte, entrada sur (desde Coquimbo)",
+     "latlon": [
+      -29.9117,
+      -71.25949
+     ],
+     "direction": "peak"
+    },
+    {
+     "name": "Ruta 5 Norte, entrada norte",
+     "latlon": [
+      -29.8937,
+      -71.25582
+     ],
+     "direction": "counter"
+    }
+   ]
+  }
+ ]
+}

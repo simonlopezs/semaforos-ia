@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "punta-tarde": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 6.7952585630573195,
+     "se": 0.21393434761290264
+    },
+    "tti_a_open": {
+     "mean": 9.761121081692076,
+     "se": 0.44592805337184993
+    },
+    "spillback_s": {
+     "mean": 33351.99999999959,
+     "se": 918.2729459879655
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 1192.6666666666667,
+     "se": 98.44852010625203
+    },
+    "tti_completed": {
+     "mean": 3.827418253393608,
+     "se": 0.048991572495820514
+    },
+    "completed_trips": {
+     "mean": 7797.333333333333,
+     "se": 94.69483149101175
+    },
+    "aborted_trips": {
+     "mean": 2798.3333333333335,
+     "se": 32.178322585934225
+    },
+    "completion_ratio": {
+     "mean": 0.6279510035904042,
+     "se": 0.00771870351131158
+    },
+    "entry_backlog": {
+     "mean": 1439.0,
+     "se": 101.04124570359045
+    },
+    "entry_wait_veh_h": {
+     "mean": 845.7690370370411,
+     "se": 62.53170922581913
+    },
+    "delay_per_request_s": {
+     "mean": 547.9748234164891,
+     "se": 15.421526400066679
+    },
+    "robust": {
+     "mean": 6.7952585630573195,
+     "p90": 7.103789579966912,
+     "J": 6.949524071512116,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n",
+      885
+     ],
+     [
+      "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      623
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      456
+     ],
+     [
+      "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue",
+      303
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      271
+     ],
+     [
+      "Ruta 5 Norte \u2192 Ruta 5 Norte / unclassified",
+      238
+     ],
+     [
+      "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link",
+      211
+     ],
+     [
+      "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier",
+      179
+     ],
+     [
+      "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad",
+      165
+     ],
+     [
+      "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      160
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 7.276977026586395,
+     "se": 0.2569524215511671
+    },
+    "tti_a_open": {
+     "mean": 9.42209302007862,
+     "se": 0.5018986794775608
+    },
+    "spillback_s": {
+     "mean": 37952.19999999925,
+     "se": 1401.741154184015
+    },
+    "virtual_backlog": {
+     "mean": 1330.0,
+     "se": 74.95998932764064
+    },
+    "tti_completed": {
+     "mean": 3.87505377124277,
+     "se": 0.07030894384220146
+    },
+    "completed_trips": {
+     "mean": 7174.666666666667,
+     "se": 171.18638315525502
+    },
+    "aborted_trips": {
+     "mean": 3376.6666666666665,
+     "se": 146.8676653014921
+    },
+    "completion_ratio": {
+     "mean": 0.5819748907782469,
+     "se": 0.018154642028995943
+    },
+    "entry_backlog": {
+     "mean": 1545.6666666666667,
+     "se": 87.76736928443916
+    },
+    "entry_wait_veh_h": {
+     "mean": 887.3420185185183,
+     "se": 64.17085523653581
+    },
+    "delay_per_request_s": {
+     "mean": 597.6338187758788,
+     "se": 22.238559779305366
+    },
+    "robust": {
+     "mean": 7.276977026586395,
+     "p90": 7.646325499804533,
+     "J": 7.4616512631954635,
+     "J_pct_vs_webster": 7.369241208656119
+    },
+    "pct_vs_webster": {
+     "mean": 7.3180827379444535,
+     "se": 5.235958675936296,
+     "wins": 1,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.679816457802607,
+   "tti_a_open": 9.740144070020154,
+   "spillback_s": 35154.899999999696,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1133.0,
+   "tti_completed": 3.8115770573511725,
+   "completed_trips": 7896,
+   "aborted_trips": 2829,
+   "completion_ratio": 0.6313769390692467,
+   "entry_backlog": 1375,
+   "entry_wait_veh_h": 789.9898888888716,
+   "delay_per_request_s": 539.2237018495427,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 288,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 858,
+     "n": 204,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 264,
+     "n": 142,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 284,
+     "n": 99,
+     "label": "Avenida El Santo \u2192 Avenida Amun\u00e1tegui / Avenida El Santo"
+    },
+    {
+     "dir": 694,
+     "n": 91,
+     "label": "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier"
+    },
+    {
+     "dir": 686,
+     "n": 81,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 68,
+     "n": 80,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 994,
+     "n": 77,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui / Avenida Juan Cisternas"
+    },
+    {
+     "dir": 722,
+     "n": 76,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    },
+    {
+     "dir": 1000,
+     "n": 72,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 7.784240098683347,
+   "tti_a_open": 9.910564066815605,
+   "spillback_s": 40749.499999999105,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1477.0,
+   "tti_completed": 3.87960963616441,
+   "completed_trips": 6879,
+   "aborted_trips": 3647,
+   "completion_ratio": 0.5489147781678902,
+   "entry_backlog": 1719,
+   "entry_wait_veh_h": 1015.2840000000048,
+   "delay_per_request_s": 641.4224742812781,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.496176370861363,
+   "tti_a_open": 8.999453217297235,
+   "spillback_s": 32147.499999999578,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1060.0,
+   "tti_completed": 3.751599285451068,
+   "completed_trips": 7888,
+   "aborted_trips": 2832,
+   "completion_ratio": 0.6392738471513089,
+   "entry_backlog": 1305,
+   "entry_wait_veh_h": 776.7196666666686,
+   "delay_per_request_s": 526.7372267801077,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 312,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 858,
+     "n": 242,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 264,
+     "n": 191,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 722,
+     "n": 121,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    },
+    {
+     "dir": 68,
+     "n": 103,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1136,
+     "n": 99,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / unclassified"
+    },
+    {
+     "dir": 1128,
+     "n": 97,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 694,
+     "n": 88,
+     "label": "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier"
+    },
+    {
+     "dir": 1084,
+     "n": 85,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 712,
+     "n": 81,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.952023876786562,
+   "tti_a_open": 8.418414358115331,
+   "spillback_s": 36392.39999999932,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1282.0,
+   "tti_completed": 3.7510611074478617,
+   "completed_trips": 7472,
+   "aborted_trips": 3142,
+   "completion_ratio": 0.6115066699402569,
+   "entry_backlog": 1483,
+   "entry_wait_veh_h": 814.6055833333357,
+   "delay_per_request_s": 568.9885014701349,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 7.209782860507988,
+   "tti_a_open": 10.543765957758842,
+   "spillback_s": 32753.599999999515,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1385.0,
+   "tti_completed": 3.9190784173785835,
+   "completed_trips": 7608,
+   "aborted_trips": 2734,
+   "completion_ratio": 0.6132022245506569,
+   "entry_backlog": 1637,
+   "entry_wait_veh_h": 970.5975555555833,
+   "delay_per_request_s": 577.963541619817,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 285,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 858,
+     "n": 177,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1136,
+     "n": 139,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / unclassified"
+    },
+    {
+     "dir": 264,
+     "n": 123,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1128,
+     "n": 114,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 722,
+     "n": 106,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    },
+    {
+     "dir": 68,
+     "n": 88,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1000,
+     "n": 88,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 712,
+     "n": 84,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 808,
+     "n": 74,
+     "label": "unclassified \u2192 Ruta 5 Norte / unclassified"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 7.094667104289276,
+   "tti_a_open": 9.937300635304922,
+   "spillback_s": 36714.69999999932,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1231.0,
+   "tti_completed": 3.9944905701160387,
+   "completed_trips": 7173,
+   "aborted_trips": 3341,
+   "completion_ratio": 0.5855032242265937,
+   "entry_backlog": 1435,
+   "entry_wait_veh_h": 832.1364722222147,
+   "delay_per_request_s": 582.4904805762235,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 34.5491623878479
+}

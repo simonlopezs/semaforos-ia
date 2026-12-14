@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "punta-tarde": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.722856336946704,
+     "se": 0.07134479934927529
+    },
+    "tti_a_open": {
+     "mean": 5.03109295011413,
+     "se": 0.5090928362540319
+    },
+    "spillback_s": {
+     "mean": 19585.86666666657,
+     "se": 1463.5299624917773
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "tti_completed": {
+     "mean": 2.4595468757358034,
+     "se": 0.050597510123348795
+    },
+    "completed_trips": {
+     "mean": 3796.3333333333335,
+     "se": 9.404490653110589
+    },
+    "aborted_trips": {
+     "mean": 976.0,
+     "se": 14.224392195567914
+    },
+    "completion_ratio": {
+     "mean": 0.665307865898894,
+     "se": 0.002098220321214205
+    },
+    "entry_backlog": {
+     "mean": 59.333333333333336,
+     "se": 8.96908269804914
+    },
+    "entry_wait_veh_h": {
+     "mean": 29.954796296295015,
+     "se": 7.2340550520771405
+    },
+    "delay_per_request_s": {
+     "mean": 344.97268845775494,
+     "se": 10.256676582687533
+    },
+    "robust": {
+     "mean": 3.722856336946704,
+     "p90": 3.815277562566867,
+     "J": 3.7690669497567857,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      712
+     ],
+     [
+      "Jos\u00e9 Miguel Infante \u2192 Anfi\u00f3n Mu\u00f1oz / Jos\u00e9 M. Infante / Jos\u00e9 Miguel Infante",
+      227
+     ],
+     [
+      "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed",
+      190
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante",
+      122
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      102
+     ],
+     [
+      "Cantournet \u2192 Cantournet / Justo Donoso",
+      87
+     ],
+     [
+      "Jos\u00e9 M. Infante \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante",
+      78
+     ],
+     [
+      "Jos\u00e9 M. Infante \u2192 Jos\u00e9 M. Infante / M\u00e1ximo Mera",
+      53
+     ],
+     [
+      "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla",
+      44
+     ],
+     [
+      "Avenida Colo Colo \u2192 Avenida Colo Colo / Avenida Francisco de Aguirre / Benavente",
+      42
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.754347345448492,
+     "se": 0.2845800868764004
+    },
+    "tti_a_open": {
+     "mean": 5.182324591002341,
+     "se": 0.365700700392846
+    },
+    "spillback_s": {
+     "mean": 21337.79999999994,
+     "se": 1996.1473425910472
+    },
+    "virtual_backlog": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "tti_completed": {
+     "mean": 2.621698745341528,
+     "se": 0.036612105571822734
+    },
+    "completed_trips": {
+     "mean": 3860.3333333333335,
+     "se": 197.42199584758646
+    },
+    "aborted_trips": {
+     "mean": 747.0,
+     "se": 151.88921401249442
+    },
+    "completion_ratio": {
+     "mean": 0.6753603049990611,
+     "se": 0.03695874717717554
+    },
+    "entry_backlog": {
+     "mean": 19.333333333333332,
+     "se": 1.666666666666667
+    },
+    "entry_wait_veh_h": {
+     "mean": 24.9737314814823,
+     "se": 6.114740790900502
+    },
+    "delay_per_request_s": {
+     "mean": 333.2460986578446,
+     "se": 32.6752864640874
+    },
+    "robust": {
+     "mean": 3.754347345448492,
+     "p90": 4.164071186840635,
+     "J": 3.9592092661445637,
+     "J_pct_vs_webster": 5.0448113265817
+    },
+    "pct_vs_webster": {
+     "mean": 1.1593151120153646,
+     "se": 9.442379219402959,
+     "wins": 2,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.5887939984437374,
+   "tti_a_open": 4.04020927553076,
+   "spillback_s": 20534.79999999985,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.3715682959626014,
+   "completed_trips": 3789,
+   "aborted_trips": 953,
+   "completion_ratio": 0.6667253211332043,
+   "entry_backlog": 42,
+   "entry_wait_veh_h": 18.43902777777649,
+   "delay_per_request_s": 326.1113146845441,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 231,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 66,
+     "n": 77,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Anfi\u00f3n Mu\u00f1oz / Jos\u00e9 M. Infante / Jos\u00e9 Miguel Infante"
+    },
+    {
+     "dir": 326,
+     "n": 77,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 26,
+     "n": 40,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante"
+    },
+    {
+     "dir": 884,
+     "n": 36,
+     "label": "Jos\u00e9 M. Infante \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante"
+    },
+    {
+     "dir": 158,
+     "n": 33,
+     "label": "Anfi\u00f3n Mu\u00f1oz \u2192 Anfi\u00f3n Mu\u00f1oz / Domingo Faustino Sarmiento"
+    },
+    {
+     "dir": 914,
+     "n": 26,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 130,
+     "n": 25,
+     "label": "Avenida Juan Cisternas \u2192 Anfi\u00f3n Mu\u00f1oz / Avenida Juan Cisternas"
+    },
+    {
+     "dir": 862,
+     "n": 23,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 392,
+     "n": 23,
+     "label": "Anfi\u00f3n Mu\u00f1oz \u2192 Anfi\u00f3n Mu\u00f1oz / Jos\u00e9 M. Infante / Jos\u00e9 Miguel Infante"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 4.297898405363039,
+   "tti_a_open": 5.893349116050156,
+   "spillback_s": 25002.999999999975,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.6917713436282646,
+   "completed_trips": 3468,
+   "aborted_trips": 1038,
+   "completion_ratio": 0.6023970818134445,
+   "entry_backlog": 16,
+   "entry_wait_veh_h": 35.828472222222835,
+   "delay_per_request_s": 396.41560602530996,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.7475707455837206,
+   "tti_a_open": 5.729361573996348,
+   "spillback_s": 16713.399999999867,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.4602331493548872,
+   "completed_trips": 3815,
+   "aborted_trips": 973,
+   "completion_ratio": 0.6611785095320624,
+   "entry_backlog": 72,
+   "entry_wait_veh_h": 43.297861111109405,
+   "delay_per_request_s": 347.41877241319975,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 279,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 66,
+     "n": 63,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Anfi\u00f3n Mu\u00f1oz / Jos\u00e9 M. Infante / Jos\u00e9 Miguel Infante"
+    },
+    {
+     "dir": 26,
+     "n": 55,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante"
+    },
+    {
+     "dir": 326,
+     "n": 52,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 144,
+     "n": 47,
+     "label": "Cantournet \u2192 Cantournet / Justo Donoso"
+    },
+    {
+     "dir": 328,
+     "n": 42,
+     "label": "Avenida Colo Colo \u2192 Avenida Colo Colo / Avenida Francisco de Aguirre / Benavente"
+    },
+    {
+     "dir": 914,
+     "n": 37,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 270,
+     "n": 30,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 804,
+     "n": 29,
+     "label": "Jos\u00e9 M. Infante \u2192 Jos\u00e9 M. Infante / M\u00e1ximo Mera"
+    },
+    {
+     "dir": 298,
+     "n": 17,
+     "label": "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.336381318231417,
+   "tti_a_open": 4.678339770782235,
+   "spillback_s": 20875.79999999983,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.5682583148626117,
+   "completed_trips": 4095,
+   "aborted_trips": 526,
+   "completion_ratio": 0.7220948686298713,
+   "entry_backlog": 21,
+   "entry_wait_veh_h": 24.425000000001862,
+   "delay_per_request_s": 287.16192978782516,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.8322042668126537,
+   "tti_a_open": 5.323708000815283,
+   "spillback_s": 21509.399999999987,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.546839181889922,
+   "completed_trips": 3785,
+   "aborted_trips": 1002,
+   "completion_ratio": 0.6680197670314154,
+   "entry_backlog": 64,
+   "entry_wait_veh_h": 28.12749999999914,
+   "delay_per_request_s": 361.387978275521,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 202,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 66,
+     "n": 87,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Anfi\u00f3n Mu\u00f1oz / Jos\u00e9 M. Infante / Jos\u00e9 Miguel Infante"
+    },
+    {
+     "dir": 326,
+     "n": 61,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 884,
+     "n": 42,
+     "label": "Jos\u00e9 M. Infante \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante"
+    },
+    {
+     "dir": 144,
+     "n": 40,
+     "label": "Cantournet \u2192 Cantournet / Justo Donoso"
+    },
+    {
+     "dir": 914,
+     "n": 39,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 348,
+     "n": 34,
+     "label": "Anfi\u00f3n Mu\u00f1oz \u2192 Anfi\u00f3n Mu\u00f1oz / Cuarto Centenario"
+    },
+    {
+     "dir": 26,
+     "n": 27,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Jos\u00e9 M. Infante"
+    },
+    {
+     "dir": 298,
+     "n": 27,
+     "label": "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla"
+    },
+    {
+     "dir": 804,
+     "n": 24,
+     "label": "Jos\u00e9 M. Infante \u2192 Jos\u00e9 M. Infante / M\u00e1ximo Mera"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.6287623127510193,
+   "tti_a_open": 4.975284886174632,
+   "spillback_s": 18134.600000000028,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 0.0,
+   "tti_completed": 2.6050665775337074,
+   "completed_trips": 4018,
+   "aborted_trips": 677,
+   "completion_ratio": 0.7015889645538677,
+   "entry_backlog": 21,
+   "entry_wait_veh_h": 14.667722222222201,
+   "delay_per_request_s": 316.1607601603986,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 14.037116765975952
+}

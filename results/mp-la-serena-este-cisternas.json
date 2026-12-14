@@ -1,0 +1,912 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 4.917938538607854,
+     "se": 0.06701568080502547
+    },
+    "tti_a_open": {
+     "mean": 8.141603201242082,
+     "se": 0.08065874090948236
+    },
+    "spillback_s": {
+     "mean": 12210.36666666653,
+     "se": 1025.746182596421
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 830.0,
+     "se": 19.73153144926499
+    },
+    "tti_completed": {
+     "mean": 2.697581556472849,
+     "se": 0.06080357941682096
+    },
+    "completed_trips": {
+     "mean": 4464.333333333333,
+     "se": 31.756014303505477
+    },
+    "aborted_trips": {
+     "mean": 457.6666666666667,
+     "se": 13.531855420122959
+    },
+    "completion_ratio": {
+     "mean": 0.6320704330562436,
+     "se": 0.0039024170008356827
+    },
+    "entry_backlog": {
+     "mean": 930.3333333333334,
+     "se": 20.002777584903335
+    },
+    "entry_wait_veh_h": {
+     "mean": 542.9565092592582,
+     "se": 18.74608658171706
+    },
+    "delay_per_request_s": {
+     "mean": 449.9122511727243,
+     "se": 9.436858664201354
+    },
+    "robust": {
+     "mean": 4.917938538607854,
+     "p90": 5.014540773123734,
+     "J": 4.9662396558657935,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      122
+     ],
+     [
+      "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn",
+      79
+     ],
+     [
+      "Justo Donoso \u2192 Brasil / Justo Donoso",
+      68
+     ],
+     [
+      "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso",
+      60
+     ],
+     [
+      "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla",
+      59
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      40
+     ],
+     [
+      "Justo Donoso \u2192 Justo Donoso",
+      37
+     ],
+     [
+      "Gabriel coll \u2192 Gabriel coll / General Manuel Baquedano",
+      29
+     ],
+     [
+      "Cantournet \u2192 Cantournet / Justo Donoso",
+      28
+     ],
+     [
+      "Gabriel coll \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar",
+      28
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 4.987384512716059,
+     "se": 0.09621408516285589
+    },
+    "tti_a_open": {
+     "mean": 7.623281164830723,
+     "se": 0.6949514138368873
+    },
+    "spillback_s": {
+     "mean": 13142.799999999892,
+     "se": 1078.0119727226097
+    },
+    "virtual_backlog": {
+     "mean": 858.6666666666666,
+     "se": 39.754804042334875
+    },
+    "tti_completed": {
+     "mean": 2.2905091273540106,
+     "se": 0.10878677548297301
+    },
+    "completed_trips": {
+     "mean": 4346.0,
+     "se": 92.11044095721903
+    },
+    "aborted_trips": {
+     "mean": 562.0,
+     "se": 33.53108010985231
+    },
+    "completion_ratio": {
+     "mean": 0.6076243049218426,
+     "se": 0.012211837242736895
+    },
+    "entry_backlog": {
+     "mean": 959.0,
+     "se": 39.87898360456712
+    },
+    "entry_wait_veh_h": {
+     "mean": 544.9919259259293,
+     "se": 11.470381294678889
+    },
+    "delay_per_request_s": {
+     "mean": 448.6095131457403,
+     "se": 7.033386897380777
+    },
+    "robust": {
+     "mean": 4.987384512716059,
+     "p90": 5.123305647655482,
+     "J": 5.055345080185771,
+     "J_pct_vs_webster": 1.7942232049702245
+    },
+    "pct_vs_webster": {
+     "mean": 1.48615919585251,
+     "se": 3.0855128322284537,
+     "wins": 2,
+     "n": 3
+    }
+   }
+  },
+  "punta-sube": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.498160201243575,
+     "se": 0.08793656900928624
+    },
+    "tti_a_open": {
+     "mean": 5.7020966983114825,
+     "se": 0.4576700912964468
+    },
+    "spillback_s": {
+     "mean": 9931.89999999993,
+     "se": 911.1442384898952
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 354.0,
+     "se": 46.5008960487143
+    },
+    "tti_completed": {
+     "mean": 2.3660648299409814,
+     "se": 0.09421033629055128
+    },
+    "completed_trips": {
+     "mean": 4254.333333333333,
+     "se": 12.600705447623866
+    },
+    "aborted_trips": {
+     "mean": 301.6666666666667,
+     "se": 44.280670475702806
+    },
+    "completion_ratio": {
+     "mean": 0.6499521309541835,
+     "se": 0.002717557029473868
+    },
+    "entry_backlog": {
+     "mean": 439.6666666666667,
+     "se": 60.83401826098436
+    },
+    "entry_wait_veh_h": {
+     "mean": 201.19167592592257,
+     "se": 20.597791959443107
+    },
+    "delay_per_request_s": {
+     "mean": 275.78304406267745,
+     "se": 11.714138603734503
+    },
+    "robust": {
+     "mean": 3.498160201243575,
+     "p90": 3.6071618479634617,
+     "J": 3.5526610246035184,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      67
+     ],
+     [
+      "Justo Donoso \u2192 Justo Donoso",
+      58
+     ],
+     [
+      "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso",
+      43
+     ],
+     [
+      "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn",
+      39
+     ],
+     [
+      "Justo Donoso \u2192 Brasil / Justo Donoso",
+      31
+     ],
+     [
+      "Justo Donoso \u2192 Justo Donoso / secondary_link",
+      30
+     ],
+     [
+      "Cantournet \u2192 Cantournet / Justo Donoso",
+      22
+     ],
+     [
+      "Gabriel coll \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar",
+      20
+     ],
+     [
+      "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed",
+      19
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      18
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.4533614698454405,
+     "se": 0.16591308184088044
+    },
+    "tti_a_open": {
+     "mean": 6.0715981293477554,
+     "se": 0.4192147723987436
+    },
+    "spillback_s": {
+     "mean": 9569.266666666606,
+     "se": 1036.921664243622
+    },
+    "virtual_backlog": {
+     "mean": 423.6666666666667,
+     "se": 33.56751074741435
+    },
+    "tti_completed": {
+     "mean": 2.0283908975569007,
+     "se": 0.07901781352286903
+    },
+    "completed_trips": {
+     "mean": 4187.0,
+     "se": 75.1021526544568
+    },
+    "aborted_trips": {
+     "mean": 308.6666666666667,
+     "se": 35.27195927519637
+    },
+    "completion_ratio": {
+     "mean": 0.6479106028754517,
+     "se": 0.013953492756299537
+    },
+    "entry_backlog": {
+     "mean": 523.6666666666666,
+     "se": 33.56751074741435
+    },
+    "entry_wait_veh_h": {
+     "mean": 243.8320555555523,
+     "se": 15.481332820775645
+    },
+    "delay_per_request_s": {
+     "mean": 274.11322641837063,
+     "se": 14.350639382905522
+    },
+    "robust": {
+     "mean": 3.4533614698454405,
+     "p90": 3.6922546371371463,
+     "J": 3.5728080534912934,
+     "J_pct_vs_webster": 0.567096853548632
+    },
+    "pct_vs_webster": {
+     "mean": -0.9330547582510356,
+     "se": 7.244698558008309,
+     "wins": 2,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 5.046953401025399,
+   "tti_a_open": 8.249882986337186,
+   "spillback_s": 14103.099999999868,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 862.0,
+   "tti_completed": 2.750005293120327,
+   "completed_trips": 4465,
+   "aborted_trips": 467,
+   "completion_ratio": 0.6290504367427444,
+   "entry_backlog": 963,
+   "entry_wait_veh_h": 578.3698888888902,
+   "delay_per_request_s": 468.2829094632109,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 44,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 298,
+     "n": 41,
+     "label": "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla"
+    },
+    {
+     "dir": 270,
+     "n": 35,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 144,
+     "n": 28,
+     "label": "Cantournet \u2192 Cantournet / Justo Donoso"
+    },
+    {
+     "dir": 520,
+     "n": 21,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 1136,
+     "n": 20,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 1134,
+     "n": 14,
+     "label": "Justo Donoso \u2192 Justo Donoso / secondary_link"
+    },
+    {
+     "dir": 1122,
+     "n": 14,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 58,
+     "n": 12,
+     "label": "Gabriel coll \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar"
+    },
+    {
+     "dir": 914,
+     "n": 11,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 4.897889161222561,
+   "tti_a_open": 6.843614965633642,
+   "spillback_s": 11017.59999999994,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 780.0,
+   "tti_completed": 2.5076494913766982,
+   "completed_trips": 4494,
+   "aborted_trips": 526,
+   "completion_ratio": 0.6304713804713805,
+   "entry_backlog": 880,
+   "entry_wait_veh_h": 523.6005000000067,
+   "delay_per_request_s": 445.6343620731116,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.821971953281088,
+   "tti_a_open": 8.1910206047201,
+   "spillback_s": 10578.699999999828,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 794.0,
+   "tti_completed": 2.766396209113681,
+   "completed_trips": 4519,
+   "aborted_trips": 431,
+   "completion_ratio": 0.6398131105762423,
+   "entry_backlog": 894,
+   "entry_wait_veh_h": 535.911277777774,
+   "delay_per_request_s": 444.4755337471671,
+   "abort_top": [
+    {
+     "dir": 1136,
+     "n": 26,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 174,
+     "n": 24,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 270,
+     "n": 23,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 58,
+     "n": 16,
+     "label": "Gabriel coll \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar"
+    },
+    {
+     "dir": 520,
+     "n": 15,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 189,
+     "n": 15,
+     "label": "General San Mart\u00edn \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 906,
+     "n": 13,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 862,
+     "n": 12,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 914,
+     "n": 12,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 104,
+     "n": 11,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 5.179659769263713,
+   "tti_a_open": 7.016639043385685,
+   "spillback_s": 14519.999999999918,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 908.0,
+   "tti_completed": 2.1700547417926033,
+   "completed_trips": 4177,
+   "aborted_trips": 629,
+   "completion_ratio": 0.5887244538407329,
+   "entry_backlog": 1008,
+   "entry_wait_veh_h": 562.8649722222243,
+   "delay_per_request_s": 462.0036814279254,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.884890261517075,
+   "tti_a_open": 7.983906012668959,
+   "spillback_s": 11949.299999999896,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 834.0,
+   "tti_completed": 2.5763431671845405,
+   "completed_trips": 4409,
+   "aborted_trips": 475,
+   "completion_ratio": 0.6273477518497439,
+   "entry_backlog": 934,
+   "entry_wait_veh_h": 514.5883611111103,
+   "delay_per_request_s": 436.97831030779486,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 54,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 190,
+     "n": 29,
+     "label": "Gabriel coll \u2192 Gabriel coll / General Manuel Baquedano"
+    },
+    {
+     "dir": 270,
+     "n": 21,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 520,
+     "n": 18,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 298,
+     "n": 18,
+     "label": "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla"
+    },
+    {
+     "dir": 914,
+     "n": 17,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 104,
+     "n": 15,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 1136,
+     "n": 14,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 78,
+     "n": 12,
+     "label": "Avenida 18 de Septiembre \u2192 Avenida 18 de Septiembre / Avenida Juan Cisternas / Victoria Pinto Dur\u00e1n"
+    },
+    {
+     "dir": 1094,
+     "n": 11,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.884604607661906,
+   "tti_a_open": 9.009589485472842,
+   "spillback_s": 13890.799999999817,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 888.0,
+   "tti_completed": 2.1938231488927302,
+   "completed_trips": 4367,
+   "aborted_trips": 531,
+   "completion_ratio": 0.6036770804534144,
+   "entry_backlog": 989,
+   "entry_wait_veh_h": 548.5103055555569,
+   "delay_per_request_s": 438.1904959361841,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 3.5426127344558025,
+   "tti_a_open": 4.8827513286673,
+   "spillback_s": 11655.599999999946,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 261.0,
+   "tti_completed": 2.541165921430664,
+   "completed_trips": 4250,
+   "aborted_trips": 375,
+   "completion_ratio": 0.650145326602417,
+   "entry_backlog": 318,
+   "entry_wait_veh_h": 169.99286111110777,
+   "delay_per_request_s": 284.9311070308125,
+   "abort_top": [
+    {
+     "dir": 174,
+     "n": 46,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 914,
+     "n": 18,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 1134,
+     "n": 12,
+     "label": "Justo Donoso \u2192 Justo Donoso / secondary_link"
+    },
+    {
+     "dir": 1122,
+     "n": 12,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 1094,
+     "n": 12,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 326,
+     "n": 11,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 1136,
+     "n": 10,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 104,
+     "n": 10,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 144,
+     "n": 9,
+     "label": "Cantournet \u2192 Cantournet / Justo Donoso"
+    },
+    {
+     "dir": 814,
+     "n": 8,
+     "label": "Victoria Pinto Dur\u00e1n \u2192 Avenida Colo Colo / Esmeralda / Manuel Rodr\u00edguez"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 3.237303926038184,
+   "tti_a_open": 5.235089671405494,
+   "spillback_s": 7548.199999999956,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 368.0,
+   "tti_completed": 2.0886647759422394,
+   "completed_trips": 4296,
+   "aborted_trips": 240,
+   "completion_ratio": 0.669680436477007,
+   "entry_backlog": 468,
+   "entry_wait_veh_h": 219.0751944444415,
+   "delay_per_request_s": 252.8912339903016,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 3.3285687429345474,
+   "tti_a_open": 5.758370725334944,
+   "spillback_s": 8557.999999999967,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 401.0,
+   "tti_completed": 2.2182526196715218,
+   "completed_trips": 4235,
+   "aborted_trips": 222,
+   "completion_ratio": 0.6545595054095827,
+   "entry_backlog": 501,
+   "entry_wait_veh_h": 193.49338888888613,
+   "delay_per_request_s": 252.5302053995959,
+   "abort_top": [
+    {
+     "dir": 270,
+     "n": 24,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 174,
+     "n": 21,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 104,
+     "n": 12,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 1136,
+     "n": 11,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 189,
+     "n": 10,
+     "label": "General San Mart\u00edn \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 1134,
+     "n": 10,
+     "label": "Justo Donoso \u2192 Justo Donoso / secondary_link"
+    },
+    {
+     "dir": 520,
+     "n": 10,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 1094,
+     "n": 7,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 440,
+     "n": 6,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Avenida Colo Colo / Jos\u00e9 Miguel Infante"
+    },
+    {
+     "dir": 269,
+     "n": 6,
+     "label": "Sim\u00f3n Bol\u00edvar \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 3.779497567395865,
+   "tti_a_open": 6.538977464275885,
+   "spillback_s": 10982.399999999934,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 484.0,
+   "tti_completed": 2.1247717011914604,
+   "completed_trips": 4043,
+   "aborted_trips": 357,
+   "completion_ratio": 0.6219043224119366,
+   "entry_backlog": 584,
+   "entry_wait_veh_h": 272.3144722222155,
+   "delay_per_request_s": 301.4587029091222,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.6232991263403767,
+   "tti_a_open": 6.465168040932203,
+   "spillback_s": 9582.099999999882,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 400.0,
+   "tti_completed": 2.3387759487207593,
+   "completed_trips": 4278,
+   "aborted_trips": 308,
+   "completion_ratio": 0.6451515608505505,
+   "entry_backlog": 500,
+   "entry_wait_veh_h": 240.08877777777374,
+   "delay_per_request_s": 289.88781975762396,
+   "abort_top": [
+    {
+     "dir": 1136,
+     "n": 22,
+     "label": "Justo Donoso \u2192 Augusto Sep\u00falveda Paul / Justo Donoso"
+    },
+    {
+     "dir": 58,
+     "n": 20,
+     "label": "Gabriel coll \u2192 Gabriel coll / Sim\u00f3n Bol\u00edvar"
+    },
+    {
+     "dir": 270,
+     "n": 15,
+     "label": "Gabriel coll \u2192 Gabriel coll / General San Mart\u00edn"
+    },
+    {
+     "dir": 298,
+     "n": 13,
+     "label": "Justo Donoso \u2192 Alfalfares / Justo Donoso / Vicente Zorrilla"
+    },
+    {
+     "dir": 144,
+     "n": 13,
+     "label": "Cantournet \u2192 Cantournet / Justo Donoso"
+    },
+    {
+     "dir": 104,
+     "n": 9,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 520,
+     "n": 9,
+     "label": "Justo Donoso \u2192 Brasil / Justo Donoso"
+    },
+    {
+     "dir": 1134,
+     "n": 8,
+     "label": "Justo Donoso \u2192 Justo Donoso / secondary_link"
+    },
+    {
+     "dir": 1094,
+     "n": 8,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 326,
+     "n": 8,
+     "label": "Jos\u00e9 Miguel Infante \u2192 Jos\u00e9 Miguel Infante / Juan de Dios Pen\u00ed"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.343282916102272,
+   "tti_a_open": 6.440727252361887,
+   "spillback_s": 10177.199999999933,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 419.0,
+   "tti_completed": 1.871736215537003,
+   "completed_trips": 4222,
+   "aborted_trips": 329,
+   "completion_ratio": 0.6521470497374112,
+   "entry_backlog": 519,
+   "entry_wait_veh_h": 240.10649999999987,
+   "delay_per_request_s": 267.9897423556881,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 21.152941703796387
+}

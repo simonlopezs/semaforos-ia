@@ -102,3 +102,33 @@ def test_utm_to_latlon_la_serena():
     lat, lon = utm_to_latlon(280_000.0, 6_690_000.0)
     # Reference: pyproj EPSG:32719 → EPSG:4326 gives -29.901029017, -71.278467227
     assert abs(lat - -29.901029017) < 1e-6 and abs(lon - -71.278467227) < 1e-6
+
+
+def _toy_cross():
+    def node(i, lat, lon):
+        return {"type": "node", "id": i, "lat": lat, "lon": lon}
+
+    def way(i, nodes, name):
+        return {"type": "way", "id": i, "nodes": nodes, "tags": {"highway": "residential", "name": name}}
+    return {"elements": [
+        node(1, 0.0, -0.0040), node(2, 0.0, -0.0015), node(3, 0.0, 0.0), node(4, 0.0, 0.0040),
+        node(5, -0.0040, 0.0), node(6, 0.0040, 0.0),
+        way(10, [1, 2, 3], "Oeste"), way(11, [3, 4], "Este"), way(12, [5, 3, 6], "Norte-Sur"),
+    ]}
+
+
+def test_entry_buffer_prolongs_border_streets_and_keeps_the_bbox_crossing():
+    bbox = (-0.001, -0.001, 0.001, 0.001)
+    a = import_overpass(_toy_cross(), bbox, field=[])
+    b = import_overpass(_toy_cross(), bbox, field=[], entry_buffer_m=200.0)
+
+    def west_len(net):
+        st = [s for s in net["streets"] if s["name"] == "Oeste"][0]
+        return sum(((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5 for p, q in zip(st["points"], st["points"][1:]))
+    assert abs(west_len(b) - west_len(a) - 200.0) < 1.0
+    assert not any("anchor" in i for i in a["intersections"])
+    anchors = [i["anchor"] for i in b["intersections"] if i["border"]]
+    assert len(anchors) == 4
+    # the anchor is where the street crosses the bbox (x = -111 m for the west street), not the border node
+    west = [i for i in b["intersections"] if i["border"] and i["y"] == 0 and i["x"] < 0][0]
+    assert abs(west["anchor"][0] + 111.3) < 1.0 and west["x"] < west["anchor"][0] - 150.0

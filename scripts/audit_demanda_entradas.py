@@ -42,10 +42,14 @@ def main():
     st = {s["key"]: s for s in city["streets"]}
     inode = {i["key"]: i for i in city["intersections"]}
 
+    def pos(node):    # a cut with an entry buffer (osm_import --entry-buffer) refers to where the street crosses the bbox
+        i = inode[node]
+        return tuple(i.get("anchor", (i["x"], i["y"])))
+
     def border(table, ll):
         x, y = (ll[1] - lon0) * kx, (ll[0] - lat0) * ky
-        best = min(table, key=lambda e: math.hypot(inode[e["node"]]["x"] - x, inode[e["node"]]["y"] - y))
-        return best, math.hypot(inode[best["node"]]["x"] - x, inode[best["node"]]["y"] - y)
+        best = min(table, key=lambda e: math.dist(pos(e["node"]), (x, y)))
+        return best, math.dist(pos(best["node"]), (x, y))
 
     def info(e):
         s = st[e["street"]]

@@ -233,7 +233,8 @@ def assign(full_path: Path, cutout_path: Path, eod_path: Path = DEFAULT_EOD, see
     cut_entries, cut_exits = [], []
     for i in cut_net["intersections"]:
         if i["border"]:
-            lat, lon = cut.latlon(i["x"], i["y"])
+            ax, ay = i.get("anchor", (i["x"], i["y"]))   # bbox crossing when the cut has an entry buffer
+            lat, lon = cut.latlon(ax, ay)
             p = full.xy(lat, lon)
             cut_entries.append(p)
             cut_exits.append(p)

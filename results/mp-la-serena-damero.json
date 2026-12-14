@@ -1,0 +1,912 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 5.594081888432613,
+     "se": 0.11432687195982837
+    },
+    "tti_a_open": {
+     "mean": 8.421796090036061,
+     "se": 0.04320352863923214
+    },
+    "spillback_s": {
+     "mean": 26835.233333333028,
+     "se": 1527.271248920023
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 824.3333333333334,
+     "se": 19.099156467702386
+    },
+    "tti_completed": {
+     "mean": 3.6127936080283596,
+     "se": 0.12250756853707036
+    },
+    "completed_trips": {
+     "mean": 8310.0,
+     "se": 148.40597472249334
+    },
+    "aborted_trips": {
+     "mean": 2002.0,
+     "se": 109.89085494252923
+    },
+    "completion_ratio": {
+     "mean": 0.686056120595086,
+     "se": 0.01340693166626403
+    },
+    "entry_backlog": {
+     "mean": 948.3333333333334,
+     "se": 26.20644534800128
+    },
+    "entry_wait_veh_h": {
+     "mean": 563.0027314814755,
+     "se": 14.89691339935175
+    },
+    "delay_per_request_s": {
+     "mean": 434.49121610534877,
+     "se": 10.772290949732923
+    },
+    "robust": {
+     "mean": 5.594081888432613,
+     "p90": 5.758321740612287,
+     "J": 5.67620181452245,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n",
+      1281
+     ],
+     [
+      "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      562
+     ],
+     [
+      "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed",
+      192
+     ],
+     [
+      "primary_link \u2192 primary_link",
+      166
+     ],
+     [
+      "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio",
+      163
+     ],
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      108
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      106
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      106
+     ],
+     [
+      "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad",
+      105
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier",
+      88
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 5.800054973620583,
+     "se": 0.06414104377224851
+    },
+    "tti_a_open": {
+     "mean": 9.242540547202468,
+     "se": 0.20674962606978015
+    },
+    "spillback_s": {
+     "mean": 34291.766666666015,
+     "se": 1183.603805239699
+    },
+    "virtual_backlog": {
+     "mean": 814.3333333333334,
+     "se": 44.054259473719206
+    },
+    "tti_completed": {
+     "mean": 3.619578786509724,
+     "se": 0.06436313591708845
+    },
+    "completed_trips": {
+     "mean": 7586.0,
+     "se": 219.80976623738388
+    },
+    "aborted_trips": {
+     "mean": 2699.0,
+     "se": 72.0832851637604
+    },
+    "completion_ratio": {
+     "mean": 0.6259455964552963,
+     "se": 0.01322625813075193
+    },
+    "entry_backlog": {
+     "mean": 911.0,
+     "se": 49.96331987902059
+    },
+    "entry_wait_veh_h": {
+     "mean": 533.3786111111141,
+     "se": 41.50318718561044
+    },
+    "delay_per_request_s": {
+     "mean": 457.1711789336012,
+     "se": 6.1821825299874105
+    },
+    "robust": {
+     "mean": 5.800054973620583,
+     "p90": 5.884966480239351,
+     "J": 5.842510726929967,
+     "J_pct_vs_webster": 2.9299330404711554
+    },
+    "pct_vs_webster": {
+     "mean": 3.726406333831241,
+     "se": 1.216404347850776,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  },
+  "punta-sube": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.673695026398093,
+     "se": 0.1649127147302714
+    },
+    "tti_a_open": {
+     "mean": 5.85814045892666,
+     "se": 0.3298003218551001
+    },
+    "spillback_s": {
+     "mean": 20430.666666666675,
+     "se": 1358.905697406687
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 338.0,
+     "se": 56.615663321499056
+    },
+    "tti_completed": {
+     "mean": 2.5877490265220455,
+     "se": 0.046410340011147806
+    },
+    "completed_trips": {
+     "mean": 7829.333333333333,
+     "se": 121.2852468815194
+    },
+    "aborted_trips": {
+     "mean": 1162.6666666666667,
+     "se": 76.67318812843104
+    },
+    "completion_ratio": {
+     "mean": 0.730506479485276,
+     "se": 0.010480553018134584
+    },
+    "entry_backlog": {
+     "mean": 406.3333333333333,
+     "se": 56.775385903086956
+    },
+    "entry_wait_veh_h": {
+     "mean": 160.75063888888826,
+     "se": 36.269257185023264
+    },
+    "delay_per_request_s": {
+     "mean": 252.10160741229515,
+     "se": 15.503966564913997
+    },
+    "robust": {
+     "mean": 3.673695026398093,
+     "p90": 3.9103806685669507,
+     "J": 3.792037847482522,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n",
+      829
+     ],
+     [
+      "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      288
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary",
+      135
+     ],
+     [
+      "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui / Avenida Juan Cisternas",
+      121
+     ],
+     [
+      "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed",
+      113
+     ],
+     [
+      "primary_link \u2192 primary_link",
+      81
+     ],
+     [
+      "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad",
+      74
+     ],
+     [
+      "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n / Pasaje Isl\u00f3n",
+      62
+     ],
+     [
+      "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      59
+     ],
+     [
+      "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link",
+      57
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.953537336333127,
+     "se": 0.10140161511686831
+    },
+    "tti_a_open": {
+     "mean": 5.873480383573188,
+     "se": 0.17630817790232503
+    },
+    "spillback_s": {
+     "mean": 26693.699999999928,
+     "se": 1950.249538734248
+    },
+    "virtual_backlog": {
+     "mean": 262.6666666666667,
+     "se": 36.662120930343235
+    },
+    "tti_completed": {
+     "mean": 2.7305999869028477,
+     "se": 0.04004454650413022
+    },
+    "completed_trips": {
+     "mean": 7268.333333333333,
+     "se": 115.65802081039506
+    },
+    "aborted_trips": {
+     "mean": 1498.0,
+     "se": 43.61574639202376
+    },
+    "completion_ratio": {
+     "mean": 0.679062603488925,
+     "se": 0.011095815768943596
+    },
+    "entry_backlog": {
+     "mean": 349.6666666666667,
+     "se": 26.547651078349247
+    },
+    "entry_wait_veh_h": {
+     "mean": 118.18937037037149,
+     "se": 19.49558507290156
+    },
+    "delay_per_request_s": {
+     "mean": 274.091058854744,
+     "se": 7.5446422240895235
+    },
+    "robust": {
+     "mean": 3.953537336333127,
+     "p90": 4.087542743491248,
+     "J": 4.020540039912188,
+     "J_pct_vs_webster": 6.025841555916034
+    },
+    "pct_vs_webster": {
+     "mean": 7.966536982909896,
+     "se": 4.729799569846277,
+     "wins": 1,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 5.450714882451089,
+   "tti_a_open": 8.47873774340149,
+   "spillback_s": 25422.099999999627,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 856.0,
+   "tti_completed": 3.4389170008526233,
+   "completed_trips": 8439,
+   "aborted_trips": 2028,
+   "completion_ratio": 0.6926865304112287,
+   "entry_backlog": 972,
+   "entry_wait_veh_h": 537.4597777777743,
+   "delay_per_request_s": 420.28669926048576,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 359,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 190,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 56,
+     "n": 88,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 794,
+     "n": 87,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 996,
+     "n": 64,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 712,
+     "n": 56,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 686,
+     "n": 55,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 990,
+     "n": 54,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 500,
+     "n": 51,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 438,
+     "n": 49,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 5.681730746562534,
+   "tti_a_open": 8.879602094784435,
+   "spillback_s": 33840.39999999945,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 729.0,
+   "tti_completed": 3.5379980150880845,
+   "completed_trips": 7198,
+   "aborted_trips": 2843,
+   "completion_ratio": 0.6013366750208855,
+   "entry_backlog": 826,
+   "entry_wait_veh_h": 450.3735277777737,
+   "delay_per_request_s": 446.07600611571905,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 5.820025973404895,
+   "tti_a_open": 8.449609104237311,
+   "spillback_s": 29886.99999999966,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 827.0,
+   "tti_completed": 3.849229427162092,
+   "completed_trips": 8014,
+   "aborted_trips": 2178,
+   "completion_ratio": 0.6602405668149612,
+   "entry_backlog": 977,
+   "entry_wait_veh_h": 589.0566111111103,
+   "delay_per_request_s": 455.6220358517399,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 332,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 195,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 28,
+     "n": 166,
+     "label": "primary_link \u2192 primary_link"
+    },
+    {
+     "dir": 996,
+     "n": 79,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 56,
+     "n": 75,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 794,
+     "n": 68,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 264,
+     "n": 60,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 712,
+     "n": 49,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 960,
+     "n": 48,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 1084,
+     "n": 44,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 5.902132742299179,
+   "tti_a_open": 9.252420194889702,
+   "spillback_s": 36529.899999999405,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 838.0,
+   "tti_completed": 3.7466030002460493,
+   "completed_trips": 7959,
+   "aborted_trips": 2633,
+   "completion_ratio": 0.6466525836854079,
+   "entry_backlog": 908,
+   "entry_wait_veh_h": 574.4802222222296,
+   "delay_per_request_s": 467.4443338383152,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 5.511504809441855,
+   "tti_a_open": 8.337041422469383,
+   "spillback_s": 25196.599999999784,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 790.0,
+   "tti_completed": 3.5502343960703633,
+   "completed_trips": 8477,
+   "aborted_trips": 1800,
+   "completion_ratio": 0.7052412645590682,
+   "entry_backlog": 896,
+   "entry_wait_veh_h": 562.4918055555418,
+   "delay_per_request_s": 427.56491320382065,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 359,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 177,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 794,
+     "n": 76,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 500,
+     "n": 57,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 990,
+     "n": 52,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 932,
+     "n": 49,
+     "label": "Avenida Ra\u00fal Bitr\u00e1n Nachary \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 996,
+     "n": 49,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 264,
+     "n": 46,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 143,
+     "n": 42,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n / Pasaje Isl\u00f3n"
+    },
+    {
+     "dir": 438,
+     "n": 39,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 5.816301432000037,
+   "tti_a_open": 9.59559935193327,
+   "spillback_s": 32504.999999999196,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 876.0,
+   "tti_completed": 3.5741353441950383,
+   "completed_trips": 7601,
+   "aborted_trips": 2621,
+   "completion_ratio": 0.6298475306595956,
+   "entry_backlog": 999,
+   "entry_wait_veh_h": 575.2820833333387,
+   "delay_per_request_s": 457.99319684676954,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 3.5514723633478575,
+   "tti_a_open": 5.8220168622886606,
+   "spillback_s": 18540.500000000055,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 342.0,
+   "tti_completed": 2.5644400631686097,
+   "completed_trips": 8060,
+   "aborted_trips": 1025,
+   "completion_ratio": 0.7507451564828614,
+   "entry_backlog": 425,
+   "entry_wait_veh_h": 157.48419444444383,
+   "delay_per_request_s": 240.97648026381484,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 248,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 87,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 990,
+     "n": 55,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 996,
+     "n": 38,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 794,
+     "n": 37,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 994,
+     "n": 37,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui / Avenida Juan Cisternas"
+    },
+    {
+     "dir": 56,
+     "n": 27,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 708,
+     "n": 25,
+     "label": "Juan de Dios Pen\u00ed \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 143,
+     "n": 23,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n / Pasaje Isl\u00f3n"
+    },
+    {
+     "dir": 858,
+     "n": 23,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 4.114422435703013,
+   "tti_a_open": 5.982320946162612,
+   "spillback_s": 27694.699999999877,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 326.0,
+   "tti_completed": 2.8103899794522333,
+   "completed_trips": 7138,
+   "aborted_trips": 1575,
+   "completion_ratio": 0.6687904056966176,
+   "entry_backlog": 399,
+   "entry_wait_veh_h": 155.17266666666944,
+   "delay_per_request_s": 287.3448635023534,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 4.000107744871724,
+   "tti_a_open": 6.446575881470724,
+   "spillback_s": 23066.999999999945,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 434.0,
+   "tti_completed": 2.677212750261594,
+   "completed_trips": 7649,
+   "aborted_trips": 1290,
+   "completion_ratio": 0.7156624251497006,
+   "entry_backlog": 494,
+   "entry_wait_veh_h": 225.14033333333313,
+   "delay_per_request_s": 282.72993642837895,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 270,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 105,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 794,
+     "n": 62,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 1138,
+     "n": 57,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 994,
+     "n": 50,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui / Avenida Juan Cisternas"
+    },
+    {
+     "dir": 740,
+     "n": 44,
+     "label": "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 990,
+     "n": 40,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 712,
+     "n": 40,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 858,
+     "n": 36,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 264,
+     "n": 33,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 3.9800239746441886,
+   "tti_a_open": 6.1095235590800625,
+   "spillback_s": 22928.40000000003,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 263.0,
+   "tti_completed": 2.684716256964758,
+   "completed_trips": 7168,
+   "aborted_trips": 1424,
+   "completion_ratio": 0.6671630677587491,
+   "entry_backlog": 342,
+   "entry_wait_veh_h": 110.3940000000012,
+   "delay_per_request_s": 273.7105455390623,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.4695049709746963,
+   "tti_a_open": 5.305828633020597,
+   "spillback_s": 19684.500000000033,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 238.0,
+   "tti_completed": 2.5215942661359327,
+   "completed_trips": 7779,
+   "aborted_trips": 1173,
+   "completion_ratio": 0.7251118568232662,
+   "entry_backlog": 300,
+   "entry_wait_veh_h": 99.62738888888782,
+   "delay_per_request_s": 232.59840554469167,
+   "abort_top": [
+    {
+     "dir": 2,
+     "n": 177,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 24,
+     "n": 96,
+     "label": "Avenida Juan Cisternas \u2192 Amun\u00e1tegui / Avenida Juan Cisternas / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 28,
+     "n": 81,
+     "label": "primary_link \u2192 primary_link"
+    },
+    {
+     "dir": 996,
+     "n": 75,
+     "label": "Avenida Juan Cisternas \u2192 Avenida Juan Cisternas / Juan de Dios Pen\u00ed"
+    },
+    {
+     "dir": 990,
+     "n": 40,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    },
+    {
+     "dir": 143,
+     "n": 39,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n / Pasaje Isl\u00f3n"
+    },
+    {
+     "dir": 794,
+     "n": 35,
+     "label": "Avenida Isl\u00f3n \u2192 Avenida Isl\u00f3n"
+    },
+    {
+     "dir": 712,
+     "n": 34,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 994,
+     "n": 34,
+     "label": "Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui / Avenida Juan Cisternas"
+    },
+    {
+     "dir": 932,
+     "n": 32,
+     "label": "Avenida Ra\u00fal Bitr\u00e1n Nachary \u2192 Amun\u00e1tegui / Avenida Ra\u00fal Bitr\u00e1n Nachary"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.766165598652179,
+   "tti_a_open": 5.52859664547689,
+   "spillback_s": 29457.999999999884,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 199.0,
+   "tti_completed": 2.6966937242915527,
+   "completed_trips": 7499,
+   "aborted_trips": 1495,
+   "completion_ratio": 0.7012343370114082,
+   "entry_backlog": 308,
+   "entry_wait_veh_h": 89.00144444444385,
+   "delay_per_request_s": 261.21776752281636,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 50.90481448173523
+}

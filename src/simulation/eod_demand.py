@@ -276,6 +276,14 @@ def apply_eod_demand(
         if dp.kind == SpawnKind.CITY_BORDER:
             exits[(dp.position.x, dp.position.y)].append(dp.id)
 
+    # A cut built with an entry buffer (osm_import --entry-buffer) has its border nodes beyond the
+    # bbox: the cordon, the calibration and the straight-line rules refer to where the street
+    # crosses the bbox (`anchor`)
+    anchor = {(i["x"], i["y"]): tuple(i["anchor"]) for i in net["intersections"] if i.get("anchor")}
+    if anchor:
+        entries = defaultdict(list, {anchor.get(k, k): v for k, v in entries.items()})
+        exits = defaultdict(list, {anchor.get(k, k): v for k, v in exits.items()})
+
     def nearest_on_way(c_from, c_to, cands):
         """Border (x, y) with the least detour from c_from to c_to."""
         best, best_d = None, float("inf")

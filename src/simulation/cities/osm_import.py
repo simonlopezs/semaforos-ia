@@ -59,6 +59,7 @@ Steps:
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import time
@@ -194,9 +195,17 @@ def _rev(ed: dict) -> dict:
 
 
 def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: str = "",
-                    restrictions: list[dict] | None = None, field: list[dict] | None = None) -> dict:
+                    restrictions: list[dict] | None = None, field: list[dict] | None = None,
+                    entry_buffer_m: float = 0.0) -> dict:
     """`restrictions`: extra relation elements (type=restriction) besides
-    those in `data`; `field`: field checks (`load_field`)."""
+    those in `data`; `field`: field checks (`load_field`); `entry_buffer_m`:
+    every street that crosses the bbox is prolonged this far beyond the
+    edge, along its real geometry (or up to the next OSM junction), so that
+    the entry link is not a few metres between the border and the first
+    junction (a vehicle born on a 10 m link queues at once and the entry
+    wait is an artefact of the cut). The border node sits at the end of the
+    prolongation and keeps the bbox crossing as `anchor` (x, y), which is
+    what the cordon (assignment.py) and the demand (eod_demand.py) use."""
     s, w, n, e = bbox
     lat0, lon0 = (s + n) / 2.0, (w + e) / 2.0
     kx = math.cos(math.radians(lat0)) * 111_320.0
@@ -206,6 +215,7 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
     osm_nodes = {el["id"]: el for el in elements if el["type"] == "node"}
 
     cut_xy: dict[int, tuple[float, float]] = {}  # border nodes made by clipping
+    anchor_xy: dict[int, tuple[float, float]] = {}  # where the street crosses the bbox
 
     def xy(nid):
         if nid in cut_xy:
@@ -236,6 +246,71 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
                             t = tt
             out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
             break
+        return out
+
+    node_ways: dict[int, list[tuple[int, int]]] = defaultdict(list)  # filled once the ways are read
+
+    def outward(ed, rev):
+        """Points of the street beyond its end that lies outside the box: the rest of
+        its OSM way and, when the way ends, the straightest continuation (same name
+        preferred) through the junction, up to 12 hops."""
+        wn, i0, i1 = ed["way"]
+        step = -1 if rev else 1
+        j = i0 if rev else i1                     # index in the way of the outside end
+        seen = {ed["osm_id"]}
+        for _ in range(12):
+            k = j + step
+            while 0 <= k < len(wn):
+                yield xy(wn[k])
+                j = k
+                k += step
+            if not 0 <= j - step < len(wn):
+                return
+            here, prev = xy(wn[j]), xy(wn[j - step])
+            h = math.atan2(here[1] - prev[1], here[0] - prev[0])
+            best = None
+            for wi, pos in node_ways.get(wn[j], ()):
+                w2 = ways[wi]
+                if w2["osm_id"] in seen:
+                    continue
+                for st in (1, -1):
+                    if not 0 <= pos + st < len(w2["nodes"]):
+                        continue
+                    nxt = xy(w2["nodes"][pos + st])
+                    d = abs((math.atan2(nxt[1] - here[1], nxt[0] - here[0]) - h + math.pi)
+                            % (2 * math.pi) - math.pi)
+                    key = (d + (0.0 if w2["name"] == ed["name"] else 0.5), w2["osm_id"], st)
+                    if d < math.radians(60) and (best is None or key < best[0]):
+                        best = (key, wi, pos, st)
+            if best is None:
+                return
+            _, wi, j, step = best
+            seen.add(ways[wi]["osm_id"])
+            wn = ways[wi]["nodes"]
+
+    def prolong(ed, rev, clipped):
+        """`clipped` is the clip of the edge's polyline (reversed when `rev`, so that it
+        starts inside): add back up to entry_buffer_m of the street beyond the exit point."""
+        if entry_buffer_m <= 0 or len(clipped) < 2:
+            return clipped
+        pts = ed["pts"][::-1] if rev else ed["pts"]
+        k = len(clipped) - 1                      # pts[k-1] inside, pts[k] the first outside
+        if k >= len(pts):
+            return clipped
+        x0, y0, x1, y1 = box
+        out, left, cur = list(clipped), entry_buffer_m, clipped[-1]
+        for q in itertools.chain(pts[k:], outward(ed, rev)):
+            if x0 <= q[0] <= x1 and y0 <= q[1] <= y1:
+                break                             # the street comes back into the map
+            d = math.dist(cur, q)
+            if d >= left:
+                if d > 0:
+                    f = left / d
+                    out.append((cur[0] + f * (q[0] - cur[0]), cur[1] + f * (q[1] - cur[1])))
+                return out
+            out.append(q)
+            left -= d
+            cur = q
         return out
 
     def inside(nid):
@@ -279,6 +354,10 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
             "name": t.get("name", ""), "roundabout": ring,
         })
 
+    for wi, wy in enumerate(ways):
+        for pos, nid in enumerate(wy["nodes"]):
+            node_ways[nid].append((wi, pos))
+
     # ---- 2. split at junctions ------------------------------------------
     uses: dict[int, int] = defaultdict(int)
     for wy in ways:
@@ -292,7 +371,8 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
     node_on_edge = {}    # osm node id → (edge index, metres from a, metres to b)
     for wy in ways:
         seg = [wy["nodes"][0]]
-        for nid in wy["nodes"][1:]:
+        i0 = 0
+        for i1, nid in enumerate(wy["nodes"][1:], start=1):
             seg.append(nid)
             if nid in junction:
                 pts = [xy(k) for k in seg]
@@ -306,8 +386,10 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
                     "a": seg[0], "b": nid, "pts": pts,
                     **{k: wy[k] for k in ("class", "rank", "oneway", "lanes", "speed",
                                            "name", "roundabout", "osm_id")},
+                    "way": (wy["nodes"], i0, i1),
                 })
                 seg = [nid]
+                i0 = i1
 
     # ---- 3. clip ----------------------------------------------------------
     kept = []
@@ -319,15 +401,20 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         if ed["a"] == ed["b"]:
             continue
         if not ia:
-            pts = clip(ed["pts"][::-1])[::-1]
+            rev = ed["pts"][::-1]
+            cl = clip(rev)
+            pts = prolong(ed, True, cl)[::-1]
             cut = -(len(cut_xy) + 1)
             cut_xy[cut] = pts[0]
+            anchor_xy[cut] = cl[-1]
             ed["a"], ed["pts"] = cut, pts
             border.add(cut)
         if not ib:
-            pts = clip(ed["pts"])
+            cl = clip(ed["pts"])
+            pts = prolong(ed, False, cl)
             cut = -(len(cut_xy) + 1)
             cut_xy[cut] = pts[-1]
+            anchor_xy[cut] = cl[-1]
             ed["b"], ed["pts"] = cut, pts
             border.add(cut)
         if (ed["a"] in border or ed["b"] in border) and _length(ed["pts"]) < 5.0:
@@ -615,6 +702,8 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
         intersections.append({
             "key": node_key[r], "x": round(centre[r][0], 2), "y": round(centre[r][1], 2),
             "border": bool(is_border.get(r)), "signal": bool(stages),
+            **({"anchor": [round(anchor[0], 2), round(anchor[1], 2)]}
+               if (anchor := _anchor(members[r], anchor_xy)) and entry_buffer_m > 0 else {}),
             "roundabout": any(ed["roundabout"] for ed in at[r]),
             "priority": [] if stages else priority,
             **({"banned": banned[r]} if banned.get(r) else {}),
@@ -667,6 +756,13 @@ def import_overpass(data: dict, bbox: tuple[float, float, float, float], name: s
                                   for ed in E) / 1000.0, 1),
         },
     }
+
+
+def _anchor(ms, anchor_xy):
+    pts = [anchor_xy[k] for k in ms if k in anchor_xy]
+    if not pts:
+        return None
+    return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
 
 
 def _split_fallback(ap: list[tuple[str, float]], key_name: dict, h0: float):
@@ -1010,6 +1106,9 @@ def main() -> None:
                     help="Overpass JSON with the turn-restriction relations of the bbox (for "
                          "downloads made before the importer asked for them); with --fetch it "
                          "is downloaded too")
+    ap.add_argument("--entry-buffer", type=float, default=0.0,
+                    help="metres of every street prolonged beyond the bbox edge (0 = clip at the "
+                         "edge; use 200 for a new cut, see docs/busqueda-sector-e4.md)")
     ap.add_argument("--field", default=FIELD_DEFAULT,
                     help="field checks JSON (signals seen on site, right-in/right-out); '' = none")
     args = ap.parse_args()
@@ -1026,7 +1125,7 @@ def main() -> None:
                 if el["type"] == "relation"]
     field = load_field(args.field, bbox) if args.field else []
     net = import_overpass(data, bbox, name=args.name, restrictions=rels,  # type: ignore[arg-type]
-                          field=field)
+                          field=field, entry_buffer_m=args.entry_buffer)
     with open(args.output, "w") as f:
         json.dump(net, f, ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(net["report"], indent=1))

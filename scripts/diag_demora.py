@@ -484,6 +484,8 @@ def main():
     ap.add_argument("--static-hour", type=int, default=None, help="static scenarios: this hour of the table")
     ap.add_argument("--scenarios", default=",".join(SCEN), help="comma list; the first runs the demand sweep")
     ap.add_argument("--flows-sc", default=None, help="scenario whose fixed-plan flows calibrate Webster (default: the first)")
+    ap.add_argument("--level", type=float, default=1.0,
+                    help="demand multiplier of every run (a stress test; --webster must come from compare_controls.py --traffic <level>)")
     ap.add_argument("--no-extras", action="store_true", help="skip the demand sweep and max_vehicles runs")
     ap.add_argument("--resummarize", action="store_true", help="only recompute the summary from --out")
     ap.add_argument("--stage3", action="store_true", help="add the plan from unconstrained demand flows to --out")
@@ -492,7 +494,7 @@ def main():
     FLOW_SC = a.flows_sc or next(iter(SCEN))
     seeds = [int(s) for s in a.seeds.split(",")]
     t0 = time.time()
-    base = {"city": a.city, "static_hour": a.static_hour}
+    base = {"city": a.city, "static_hour": a.static_hour, "level": a.level}
 
     def J(jobs):
         return [{**base, **j} for j in jobs]

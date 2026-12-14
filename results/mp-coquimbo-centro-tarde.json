@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "punta-tarde": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.043263252679448,
+     "se": 0.13500328888404892
+    },
+    "tti_a_open": {
+     "mean": 3.669821720765333,
+     "se": 0.49585168165537324
+    },
+    "spillback_s": {
+     "mean": 10670.366666666572,
+     "se": 1474.4667876143299
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 63.333333333333336,
+     "se": 7.838650677536565
+    },
+    "tti_completed": {
+     "mean": 1.8316949403927743,
+     "se": 0.0972274612413804
+    },
+    "completed_trips": {
+     "mean": 5504.0,
+     "se": 79.68061244744545
+    },
+    "aborted_trips": {
+     "mean": 726.3333333333334,
+     "se": 57.3246117397328
+    },
+    "completion_ratio": {
+     "mean": 0.8355430301782452,
+     "se": 0.013393244710073101
+    },
+    "entry_backlog": {
+     "mean": 146.0,
+     "se": 21.779194965226182
+    },
+    "entry_wait_veh_h": {
+     "mean": 78.84833333333093,
+     "se": 9.22196156343254
+    },
+    "delay_per_request_s": {
+     "mean": 255.30157253387588,
+     "se": 16.68964509697987
+    },
+    "robust": {
+     "mean": 3.043263252679448,
+     "p90": 3.1794791795552295,
+     "J": 3.111371216117339,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      480
+     ],
+     [
+      "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo",
+      258
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Pablo Garriga",
+      136
+     ],
+     [
+      "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o",
+      114
+     ],
+     [
+      "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      86
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez",
+      65
+     ],
+     [
+      "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia",
+      58
+     ],
+     [
+      "Juan de Dios Melgarejo \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo",
+      53
+     ],
+     [
+      "Porvenir Alto \u2192 Pasaje Porvenir Bajo / Porvenir Alto",
+      45
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Diego Portales Palazuelos",
+      39
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.2767672126954754,
+     "se": 0.1937638139640285
+    },
+    "tti_a_open": {
+     "mean": 3.9429538700532927,
+     "se": 0.2649080345277342
+    },
+    "spillback_s": {
+     "mean": 12917.299999999852,
+     "se": 1441.381590696886
+    },
+    "virtual_backlog": {
+     "mean": 55.666666666666664,
+     "se": 11.259563836036358
+    },
+    "tti_completed": {
+     "mean": 1.9841265123582499,
+     "se": 0.07870689607972461
+    },
+    "completed_trips": {
+     "mean": 5263.666666666667,
+     "se": 86.94123174753034
+    },
+    "aborted_trips": {
+     "mean": 787.0,
+     "se": 84.32674546073743
+    },
+    "completion_ratio": {
+     "mean": 0.7996902705780714,
+     "se": 0.014927912152960875
+    },
+    "entry_backlog": {
+     "mean": 149.66666666666666,
+     "se": 30.5959329178097
+    },
+    "entry_wait_veh_h": {
+     "mean": 78.94779629629394,
+     "se": 20.080632391648344
+    },
+    "delay_per_request_s": {
+     "mean": 280.9294668231409,
+     "se": 24.765483154861155
+    },
+    "robust": {
+     "mean": 3.2767672126954754,
+     "p90": 3.552073341164473,
+     "J": 3.4144202769299743,
+     "J_pct_vs_webster": 9.740048350476439
+    },
+    "pct_vs_webster": {
+     "mean": 7.854040658444423,
+     "se": 5.828937363901173,
+     "wins": 1,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 2.7732668452923606,
+   "tti_a_open": 2.732799079769832,
+   "spillback_s": 8197.199999999937,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 65.0,
+   "tti_completed": 1.6893405517290725,
+   "completed_trips": 5641,
+   "aborted_trips": 618,
+   "completion_ratio": 0.8596464492532765,
+   "entry_backlog": 115,
+   "entry_wait_veh_h": 62.42111111110855,
+   "delay_per_request_s": 221.94261723786255,
+   "abort_top": [
+    {
+     "dir": 1830,
+     "n": 195,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1636,
+     "n": 105,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 154,
+     "n": 43,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o"
+    },
+    {
+     "dir": 160,
+     "n": 40,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Pablo Garriga"
+    },
+    {
+     "dir": 140,
+     "n": 39,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 142,
+     "n": 27,
+     "label": "Juan de Dios Melgarejo \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 792,
+     "n": 12,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 802,
+     "n": 10,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o"
+    },
+    {
+     "dir": 2066,
+     "n": 9,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez"
+    },
+    {
+     "dir": 932,
+     "n": 8,
+     "label": "An\u00edbal Pinto \u2192 An\u00edbal Pinto / Jos\u00e9 Manuel Borgo\u00f1o"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.106998136158173,
+   "tti_a_open": 3.9608221953314238,
+   "spillback_s": 11153.999999999856,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 47.0,
+   "tti_completed": 1.865920206574437,
+   "completed_trips": 5279,
+   "aborted_trips": 663,
+   "completion_ratio": 0.8000909366474689,
+   "entry_backlog": 158,
+   "entry_wait_veh_h": 63.42630555555378,
+   "delay_per_request_s": 259.2529023447116,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.176231917735928,
+   "tti_a_open": 3.857089199912297,
+   "spillback_s": 13297.89999999987,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 49.0,
+   "tti_completed": 2.017593356298797,
+   "completed_trips": 5506,
+   "aborted_trips": 748,
+   "completion_ratio": 0.8336109008327025,
+   "entry_backlog": 135,
+   "entry_wait_veh_h": 79.79947222221823,
+   "delay_per_request_s": 272.9899290439708,
+   "abort_top": [
+    {
+     "dir": 1636,
+     "n": 74,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 1830,
+     "n": 72,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 541,
+     "n": 58,
+     "label": "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia"
+    },
+    {
+     "dir": 2066,
+     "n": 56,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez"
+    },
+    {
+     "dir": 804,
+     "n": 39,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Diego Portales Palazuelos"
+    },
+    {
+     "dir": 160,
+     "n": 39,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Pablo Garriga"
+    },
+    {
+     "dir": 794,
+     "n": 31,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela"
+    },
+    {
+     "dir": 538,
+     "n": 29,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 492,
+     "n": 29,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 154,
+     "n": 21,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.0599613595122057,
+   "tti_a_open": 3.475446548053741,
+   "spillback_s": 11823.899999999934,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 42.0,
+   "tti_completed": 1.9532031223518447,
+   "completed_trips": 5406,
+   "aborted_trips": 750,
+   "completion_ratio": 0.8253435114503817,
+   "entry_backlog": 93,
+   "entry_wait_veh_h": 54.630388888887246,
+   "delay_per_request_s": 253.19855951952871,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.180290995010055,
+   "tti_a_open": 4.419576882613871,
+   "spillback_s": 10515.999999999905,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 76.0,
+   "tti_completed": 1.7881509131504538,
+   "completed_trips": 5365,
+   "aborted_trips": 813,
+   "completion_ratio": 0.8133717404487568,
+   "entry_backlog": 188,
+   "entry_wait_veh_h": 94.32441666666602,
+   "delay_per_request_s": 270.9721713197944,
+   "abort_top": [
+    {
+     "dir": 1830,
+     "n": 201,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1636,
+     "n": 79,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 160,
+     "n": 57,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Pablo Garriga"
+    },
+    {
+     "dir": 154,
+     "n": 50,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o"
+    },
+    {
+     "dir": 140,
+     "n": 47,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1542,
+     "n": 45,
+     "label": "Porvenir Alto \u2192 Pasaje Porvenir Bajo / Porvenir Alto"
+    },
+    {
+     "dir": 142,
+     "n": 26,
+     "label": "Juan de Dios Melgarejo \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 1562,
+     "n": 21,
+     "label": "Pasaje Porvenir Bajo \u2192 Pasaje Porvenir Bajo / Porvenir Alto"
+    },
+    {
+     "dir": 802,
+     "n": 19,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Jos\u00e9 Manuel Borgo\u00f1o"
+    },
+    {
+     "dir": 126,
+     "n": 15,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 3.6633421424160484,
+   "tti_a_open": 4.392592866774713,
+   "spillback_s": 15773.999999999765,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 78.0,
+   "tti_completed": 2.1332562081484676,
+   "completed_trips": 5106,
+   "aborted_trips": 948,
+   "completion_ratio": 0.7736363636363637,
+   "entry_backlog": 198,
+   "entry_wait_veh_h": 118.7866944444408,
+   "delay_per_request_s": 330.33693860518247,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 18.52657151222229
+}

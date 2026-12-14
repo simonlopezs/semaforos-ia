@@ -103,3 +103,20 @@ de E1–E3 y las redes entrenadas, para que sus resultados se puedan reproducir.
 .venv/bin/python -m src.simulation.assignment data/cities/la-serena-coquimbo.json \
     --cutout data/cities/coquimbo-centro.json -o data/demand/coquimbo-centro-cordon.json
 ```
+
+## Prolongación de las entradas (`--entry-buffer`, 14-12-2026)
+
+Un recorte que corta una calle justo antes de su primer cruce deja una entrada de 10–21 m, donde el vehículo
+nace detenido (la espera de entrada se vuelve un artefacto, `docs/busqueda-sector-e4.md`). Para todo recorte
+nuevo se usa `--entry-buffer 200`: cada calle se prolonga 200 m más allá del bbox y el nodo de borde guarda el
+cruce con el bbox como `anchor` (A48). Ejemplo, los sectores de la búsqueda de E4:
+
+```bash
+.venv/bin/python -m src.simulation.cities.osm_import data/osm/la-serena-coquimbo.json \
+    --bbox=-29.91727,-71.26115,-29.89917,-71.24042 -o data/cities/la-serena-centro-este.json \
+    --name "La Serena centro-este (2x2 km)" --restrictions data/osm/restricciones-la-serena-centro-este.json \
+    --entry-buffer 200
+.venv/bin/python -m src.simulation.assignment data/cities/la-serena-coquimbo.json \
+    --cutout data/cities/la-serena-centro-este.json -o data/demand/la-serena-centro-este-cordon.json
+scripts/screen_sector.sh la-serena-centro-este     # planes de Webster, M1-M8, max-pressure (~25 min, 2 procesos)
+```

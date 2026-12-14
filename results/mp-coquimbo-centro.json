@@ -1,0 +1,912 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 4.079656719845744,
+     "se": 0.05089184320621898
+    },
+    "tti_a_open": {
+     "mean": 6.505700472343961,
+     "se": 0.15463450397602335
+    },
+    "spillback_s": {
+     "mean": 15046.533333333296,
+     "se": 1281.6179154144224
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 485.0,
+     "se": 65.59725604017291
+    },
+    "tti_completed": {
+     "mean": 2.357421284866257,
+     "se": 0.14484456896061243
+    },
+    "completed_trips": {
+     "mean": 7121.333333333333,
+     "se": 18.52325865259974
+    },
+    "aborted_trips": {
+     "mean": 1226.0,
+     "se": 47.89919971495697
+    },
+    "completion_ratio": {
+     "mean": 0.7720577255869783,
+     "se": 0.003062078599525703
+    },
+    "entry_backlog": {
+     "mean": 618.0,
+     "se": 56.929781309961136
+    },
+    "entry_wait_veh_h": {
+     "mean": 331.55709259258697,
+     "se": 36.102604568245695
+    },
+    "delay_per_request_s": {
+     "mean": 369.284745036616,
+     "se": 6.524052278595772
+    },
+    "robust": {
+     "mean": 4.079656719845744,
+     "p90": 4.152871837732472,
+     "J": 4.116264278789108,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe",
+      465
+     ],
+     [
+      "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo",
+      338
+     ],
+     [
+      "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe",
+      313
+     ],
+     [
+      "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla",
+      199
+     ],
+     [
+      "Doctor Moukarzel \u2192 Doctor Moukarzel",
+      194
+     ],
+     [
+      "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      177
+     ],
+     [
+      "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia",
+      173
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      164
+     ],
+     [
+      "Jaime Juan Oliver \u2192 Jaime Juan Oliver / Manuel Jes\u00fas Rivera / Santa Ester",
+      40
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez",
+      32
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 4.439911075559525,
+     "se": 0.05370302796270501
+    },
+    "tti_a_open": {
+     "mean": 6.573773026844577,
+     "se": 0.00807740944940717
+    },
+    "spillback_s": {
+     "mean": 17604.766666666594,
+     "se": 1687.9039519804337
+    },
+    "virtual_backlog": {
+     "mean": 481.3333333333333,
+     "se": 30.234270474266633
+    },
+    "tti_completed": {
+     "mean": 2.6185711866371504,
+     "se": 0.07469295818521876
+    },
+    "completed_trips": {
+     "mean": 6793.333333333333,
+     "se": 94.8337726996266
+    },
+    "aborted_trips": {
+     "mean": 1287.0,
+     "se": 93.03762679690406
+    },
+    "completion_ratio": {
+     "mean": 0.7434083140354533,
+     "se": 0.012767908773629226
+    },
+    "entry_backlog": {
+     "mean": 622.0,
+     "se": 37.75358702604739
+    },
+    "entry_wait_veh_h": {
+     "mean": 325.2895277777802,
+     "se": 12.030719401987652
+    },
+    "delay_per_request_s": {
+     "mean": 409.4193669176632,
+     "se": 7.083412251355731
+    },
+    "robust": {
+     "mean": 4.439911075559525,
+     "p90": 4.508955090677452,
+     "J": 4.474433083118488,
+     "J_pct_vs_webster": 8.701307303688077
+    },
+    "pct_vs_webster": {
+     "mean": 8.868499416820923,
+     "se": 2.0227849071269826,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  },
+  "punta-sube": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.266035320807313,
+     "se": 0.019899777738427413
+    },
+    "tti_a_open": {
+     "mean": 5.664232715254163,
+     "se": 0.2854776249091799
+    },
+    "spillback_s": {
+     "mean": 9743.06666666663,
+     "se": 707.5803142478732
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 223.0,
+     "se": 28.378395538390354
+    },
+    "tti_completed": {
+     "mean": 2.0150218280201546,
+     "se": 0.08691086992703079
+    },
+    "completed_trips": {
+     "mean": 6188.666666666667,
+     "se": 78.66878528220566
+    },
+    "aborted_trips": {
+     "mean": 851.0,
+     "se": 32.39341496868358
+    },
+    "completion_ratio": {
+     "mean": 0.7669631498444137,
+     "se": 0.005367138387425829
+    },
+    "entry_backlog": {
+     "mean": 331.0,
+     "se": 27.79088579612628
+    },
+    "entry_wait_veh_h": {
+     "mean": 126.11249074073811,
+     "se": 20.839712822066144
+    },
+    "delay_per_request_s": {
+     "mean": 264.4218362790471,
+     "se": 2.2497924317571623
+    },
+    "robust": {
+     "mean": 3.266035320807313,
+     "p90": 3.287887049687253,
+     "J": 3.2769611852472833,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe",
+      281
+     ],
+     [
+      "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo",
+      220
+     ],
+     [
+      "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe",
+      211
+     ],
+     [
+      "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      129
+     ],
+     [
+      "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde",
+      124
+     ],
+     [
+      "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira",
+      119
+     ],
+     [
+      "Nueva Videla \u2192 Dar\u00edo Salas / Nueva Videla",
+      101
+     ],
+     [
+      "Doctor Moukarzel \u2192 Doctor Moukarzel",
+      95
+     ],
+     [
+      "Lira \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira",
+      87
+     ],
+     [
+      "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla",
+      86
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.4621539605978415,
+     "se": 0.0947911392064339
+    },
+    "tti_a_open": {
+     "mean": 5.734103073849354,
+     "se": 0.37317502907650246
+    },
+    "spillback_s": {
+     "mean": 12106.96666666666,
+     "se": 587.9285907129789
+    },
+    "virtual_backlog": {
+     "mean": 237.33333333333334,
+     "se": 25.115289721159456
+    },
+    "tti_completed": {
+     "mean": 2.1804560228939542,
+     "se": 0.02835142409466859
+    },
+    "completed_trips": {
+     "mean": 6096.0,
+     "se": 87.06893820416096
+    },
+    "aborted_trips": {
+     "mean": 871.3333333333334,
+     "se": 82.43448577169902
+    },
+    "completion_ratio": {
+     "mean": 0.7525646761315317,
+     "se": 0.012685633681047009
+    },
+    "entry_backlog": {
+     "mean": 349.3333333333333,
+     "se": 28.262656948308624
+    },
+    "entry_wait_veh_h": {
+     "mean": 127.2865833333354,
+     "se": 19.36454766413117
+    },
+    "delay_per_request_s": {
+     "mean": 284.1845219599188,
+     "se": 10.312044706876788
+    },
+    "robust": {
+     "mean": 3.4621539605978415,
+     "p90": 3.5957440139684373,
+     "J": 3.5289489872831394,
+     "J_pct_vs_webster": 7.6896791811356335
+    },
+    "pct_vs_webster": {
+     "mean": 6.042963646703803,
+     "se": 3.485345124392085,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 4.176494266840868,
+   "tti_a_open": 6.4490453663141825,
+   "spillback_s": 15424.199999999939,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 520.0,
+   "tti_completed": 2.3389463899087497,
+   "completed_trips": 7088,
+   "aborted_trips": 1289,
+   "completion_ratio": 0.7704347826086957,
+   "entry_backlog": 635,
+   "entry_wait_veh_h": 355.4434166666638,
+   "delay_per_request_s": 382.33283728462004,
+   "abort_top": [
+    {
+     "dir": 30,
+     "n": 170,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 126,
+     "n": 114,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 1447,
+     "n": 95,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 541,
+     "n": 82,
+     "label": "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia"
+    },
+    {
+     "dir": 492,
+     "n": 76,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 538,
+     "n": 70,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 140,
+     "n": 58,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1492,
+     "n": 53,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1830,
+     "n": 51,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1510,
+     "n": 43,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 4.460114710169449,
+   "tti_a_open": 6.562809327977483,
+   "spillback_s": 16916.899999999932,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 421.0,
+   "tti_completed": 2.629096947643483,
+   "completed_trips": 6699,
+   "aborted_trips": 1403,
+   "completion_ratio": 0.7383445387413204,
+   "entry_backlog": 548,
+   "entry_wait_veh_h": 315.35241666667247,
+   "delay_per_request_s": 415.91062834413106,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.058382121298886,
+   "tti_a_open": 6.7973303965602865,
+   "spillback_s": 12662.099999999906,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 577.0,
+   "tti_completed": 2.1162912900439226,
+   "completed_trips": 7152,
+   "aborted_trips": 1132,
+   "completion_ratio": 0.7779832481235723,
+   "entry_backlog": 707,
+   "entry_wait_veh_h": 378.62474999999006,
+   "delay_per_request_s": 362.7451774038157,
+   "abort_top": [
+    {
+     "dir": 30,
+     "n": 129,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 126,
+     "n": 106,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 1447,
+     "n": 97,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1830,
+     "n": 79,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 140,
+     "n": 66,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 538,
+     "n": 65,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 492,
+     "n": 64,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 541,
+     "n": 58,
+     "label": "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia"
+    },
+    {
+     "dir": 1510,
+     "n": 43,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1492,
+     "n": 40,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.338453330704673,
+   "tti_a_open": 6.5689795850119905,
+   "spillback_s": 15086.499999999894,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 515.0,
+   "tti_completed": 2.4842578498240404,
+   "completed_trips": 6983,
+   "aborted_trips": 1103,
+   "completion_ratio": 0.7676156974826867,
+   "entry_backlog": 646,
+   "entry_wait_veh_h": 349.23583333332647,
+   "delay_per_request_s": 395.26860753999307,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.004093771397478,
+   "tti_a_open": 6.270725654157417,
+   "spillback_s": 17053.300000000047,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 358.0,
+   "tti_completed": 2.6170261746460985,
+   "completed_trips": 7124,
+   "aborted_trips": 1257,
+   "completion_ratio": 0.7677551460286669,
+   "entry_backlog": 512,
+   "entry_wait_veh_h": 260.603111111107,
+   "delay_per_request_s": 362.77622042141235,
+   "abort_top": [
+    {
+     "dir": 126,
+     "n": 118,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 30,
+     "n": 80,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 492,
+     "n": 59,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 538,
+     "n": 59,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 140,
+     "n": 53,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1571,
+     "n": 40,
+     "label": "Jaime Juan Oliver \u2192 Jaime Juan Oliver / Manuel Jes\u00fas Rivera / Santa Ester"
+    },
+    {
+     "dir": 1830,
+     "n": 34,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 541,
+     "n": 33,
+     "label": "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia"
+    },
+    {
+     "dir": 2066,
+     "n": 32,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez"
+    },
+    {
+     "dir": 1447,
+     "n": 28,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.521165185804453,
+   "tti_a_open": 6.5895301675442575,
+   "spillback_s": 20810.899999999954,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 508.0,
+   "tti_completed": 2.742358762443928,
+   "completed_trips": 6698,
+   "aborted_trips": 1355,
+   "completion_ratio": 0.7242647058823529,
+   "entry_backlog": 672,
+   "entry_wait_veh_h": 311.28033333334173,
+   "delay_per_request_s": 417.07886486886537,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 3.289253688730076,
+   "tti_a_open": 6.169292345784177,
+   "spillback_s": 10797.599999999957,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 259.0,
+   "tti_completed": 2.003291382675727,
+   "completed_trips": 6291,
+   "aborted_trips": 793,
+   "completion_ratio": 0.7618067328651005,
+   "entry_backlog": 372,
+   "entry_wait_veh_h": 152.1135555555492,
+   "delay_per_request_s": 262.47784647446076,
+   "abort_top": [
+    {
+     "dir": 126,
+     "n": 85,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 30,
+     "n": 78,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1830,
+     "n": 60,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 490,
+     "n": 55,
+     "label": "Nueva Videla \u2192 Dar\u00edo Salas / Nueva Videla"
+    },
+    {
+     "dir": 492,
+     "n": 47,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 140,
+     "n": 47,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1447,
+     "n": 45,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 538,
+     "n": 39,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 1510,
+     "n": 30,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1492,
+     "n": 24,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-sube",
+   "tti_b_open": 3.4494628004378476,
+   "tti_a_open": 5.547715219621981,
+   "spillback_s": 11371.800000000032,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 194.0,
+   "tti_completed": 2.2347421264545715,
+   "completed_trips": 6039,
+   "aborted_trips": 942,
+   "completion_ratio": 0.7452795261014439,
+   "entry_backlog": 295,
+   "entry_wait_veh_h": 94.2960000000002,
+   "delay_per_request_s": 283.15993451774057,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 3.2824204935159607,
+   "tti_a_open": 5.642307540397854,
+   "spillback_s": 8398.499999999945,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 243.0,
+   "tti_completed": 1.870696187376933,
+   "completed_trips": 6034,
+   "aborted_trips": 905,
+   "completion_ratio": 0.7613880126182966,
+   "entry_backlog": 343,
+   "entry_wait_veh_h": 141.32258333333135,
+   "delay_per_request_s": 268.9081413110419,
+   "abort_top": [
+    {
+     "dir": 30,
+     "n": 112,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 126,
+     "n": 98,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 140,
+     "n": 77,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 6,
+     "n": 73,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira"
+    },
+    {
+     "dir": 1830,
+     "n": 69,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Juan Agust\u00edn Alcalde"
+    },
+    {
+     "dir": 1447,
+     "n": 68,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1492,
+     "n": 41,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 977,
+     "n": 29,
+     "label": "Lira \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira"
+    },
+    {
+     "dir": 538,
+     "n": 25,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 1038,
+     "n": 25,
+     "label": "Lira \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-sube",
+   "tti_b_open": 3.3046847640045915,
+   "tti_a_open": 5.201418831647213,
+   "spillback_s": 11679.800000000003,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 237.0,
+   "tti_completed": 2.1674965519288594,
+   "completed_trips": 6267,
+   "aborted_trips": 707,
+   "completion_ratio": 0.7772541237752697,
+   "entry_backlog": 363,
+   "entry_wait_veh_h": 126.21277777778005,
+   "delay_per_request_s": 266.85788456000535,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.2264317801759015,
+   "tti_a_open": 5.181098259580461,
+   "spillback_s": 10033.099999999986,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 167.0,
+   "tti_completed": 2.171077914007804,
+   "completed_trips": 6241,
+   "aborted_trips": 855,
+   "completion_ratio": 0.7776947040498442,
+   "entry_backlog": 278,
+   "entry_wait_veh_h": 84.90133333333374,
+   "delay_per_request_s": 261.87952105163856,
+   "abort_top": [
+    {
+     "dir": 30,
+     "n": 61,
+     "label": "Avenida Presidente Arturo Alessandri \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 6,
+     "n": 46,
+     "label": "Jos\u00e9 Manuel Borgo\u00f1o \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira"
+    },
+    {
+     "dir": 490,
+     "n": 46,
+     "label": "Nueva Videla \u2192 Dar\u00edo Salas / Nueva Videla"
+    },
+    {
+     "dir": 541,
+     "n": 43,
+     "label": "Pedro de Valdivia \u2192 Doctor Moukarzel / Pedro de Valdivia"
+    },
+    {
+     "dir": 492,
+     "n": 39,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel / Nueva Videla"
+    },
+    {
+     "dir": 126,
+     "n": 37,
+     "label": "Juan Agust\u00edn Alcalde \u2192 Juan Agust\u00edn Alcalde / Juan de Dios Melgarejo"
+    },
+    {
+     "dir": 1447,
+     "n": 33,
+     "label": "Snipe \u2192 Avenida Presidente Arturo Alessandri / Lennox / Snipe"
+    },
+    {
+     "dir": 1038,
+     "n": 33,
+     "label": "Lira \u2192 Jos\u00e9 Manuel Borgo\u00f1o / Lira"
+    },
+    {
+     "dir": 538,
+     "n": 31,
+     "label": "Doctor Moukarzel \u2192 Doctor Moukarzel"
+    },
+    {
+     "dir": 2066,
+     "n": 28,
+     "label": "Avenida Francisco Varela \u2192 Avenida Francisco Varela / Baquedano / Camilo Henr\u00edquez"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-sube",
+   "tti_b_open": 3.6323143173510846,
+   "tti_a_open": 6.453175170278868,
+   "spillback_s": 13269.299999999948,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 281.0,
+   "tti_completed": 2.1391293902984314,
+   "completed_trips": 5982,
+   "aborted_trips": 965,
+   "completion_ratio": 0.7351603785178813,
+   "entry_backlog": 390,
+   "entry_wait_veh_h": 161.35097222222598,
+   "delay_per_request_s": 302.5357468020105,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 47.51586866378784
+}
