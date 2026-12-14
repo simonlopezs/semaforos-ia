@@ -46,7 +46,8 @@ from dataclasses import dataclass, replace
 import numpy as np
 import torch
 
-from src.ai.model import TrafficNet, apply_options, select_options, set_flat
+from src.ai.model import (TrafficNet, apply_options, coord_features, coord_options_to_deltas,
+                          select_options, set_flat)
 from src.ai.obs import ObsBuilder
 from src.ai.consequences import ConsequenceProvider
 from src.ai.params import AIParams
@@ -195,7 +196,8 @@ def step_with_events(sim, seconds: float, events: list, state: dict, stepper=Non
 
 def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIParams | None = None,
                 setup: Setup | None = None, policy_mode: str = "argmax", policy_seed: int = 0,
-                plan=None, warm_plan=None, options=None, mpc=False, plan_schedule=None) -> dict:
+                plan=None, warm_plan=None, options=None, mpc=False, plan_schedule=None,
+                coord=None, coord_policy: str | None = None) -> dict:
     """One episode. `theta`: parameter vector of the TrafficNet; None = no
     network: the greens stay as they are, or become `plan` (list of greens per
     controller, set right after the warm-up; `warm_plan`: the plan is also
@@ -203,7 +205,12 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     instead of the network (tests). `mpc`: no network, the greens come from the
     model-predictive controller (src/ai/mpc.py, params.mpc: option set, lambda, rounds).
     `plan_schedule`: [(t_rel_s, plan)], plans pushed at those times of the window
-    (time-of-day Webster; replaces `plan`). Scenario events: `setup.scenario`."""
+    (time-of-day Webster; replaces `plan`). Scenario events: `setup.scenario`.
+    Coordination (A52, docs/coordinacion-desfases.md): `coord(co, greens) -> (cycle, phase)` sets
+    the cycle of each group and the offset of each controller right after the warm-up
+    (green wave, optimised offsets); `coord_policy` "zero" | "random": no network, those
+    coordination actions every pulse (smoke tests); with `env.coordination` the network's own
+    heads decide them. Off by default."""
     params = params or AIParams()
     setup = setup or Setup()
     env = params.env
@@ -242,6 +249,17 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     if plan is not None:
         greens = [list(g) for g in plan]
         push(greens)
+    co = None
+    if coord is not None or coord_policy or (net is not None and env.coordination):
+        from src.ai.coordination import Coordination
+        co = Coordination(sim, env)
+        node_group = torch.full((b.n_nodes,), -1, dtype=torch.long)
+        node_group[torch.as_tensor(b.ctrl_node, dtype=torch.long)] = torch.as_tensor(co.s.group, dtype=torch.long)
+        cgen = np.random.default_rng(int(policy_seed))
+        coord_hist = np.zeros((2, env.n_coord_options), dtype=np.int64)
+    if coord is not None:
+        cyc, ph = coord(co, greens)
+        greens = co.apply_targets(greens, cyc, ph)
     ev = []
     if setup.scenario:
         from src.ai.scenarios import events as scenario_events
@@ -270,7 +288,17 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
                     c = cons.tensor(sim)
                     t_cons += time.time() - tc
                 with torch.no_grad():
-                    out = net(obs, memory, c)
+                    if net.coordination:
+                        nph = np.full(b.n_nodes, np.nan)
+                        ncy = np.full(b.n_nodes, 1.0)
+                        for k in range(b.n_ctrl):
+                            if co.s.group[k] >= 0:
+                                nph[b.ctrl_node[k]] = co.phase[k]
+                                ncy[b.ctrl_node[k]] = co.cycle_of(k)
+                        out = net(obs, memory, c, coord_groups=node_group,
+                                  coord_x=coord_features(nph, ncy))
+                    else:
+                        out = net(obs, memory, c)
                 memory = out.memory
                 logits = out.logits.clone()
                 logits[:, center] += env.keep_bonus
@@ -283,6 +311,22 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
             new = b.split_greens(new)
             # nodes with a single stage have no plan to change
             new = [g if len(g) >= 2 else old for g, old in zip(new, greens)]
+            if co is not None and (net is not None and net.coordination or coord_policy):
+                K, Oc = co.s.n_groups, env.n_coord_options
+                if net is not None and net.coordination:
+                    ic = select_options(out.cycle_logits, policy_mode, gen) if K else torch.zeros(0, dtype=torch.long)
+                    io = select_options(out.offset_logits[torch.as_tensor(b.ctrl_node, dtype=torch.long)],
+                                        policy_mode, gen)
+                elif coord_policy == "random":
+                    ic = torch.as_tensor(cgen.integers(0, Oc, K), dtype=torch.long)
+                    io = torch.as_tensor(cgen.integers(0, Oc, b.n_ctrl), dtype=torch.long)
+                else:       # zero
+                    ic = torch.full((K,), env.coord_half_options, dtype=torch.long)
+                    io = torch.full((b.n_ctrl,), env.coord_half_options, dtype=torch.long)
+                coord_hist[0] += np.bincount(ic.numpy(), minlength=Oc)
+                coord_hist[1] += np.bincount(io.numpy(), minlength=Oc)
+                new = co.step(new, coord_options_to_deltas(ic, env).numpy(),
+                              coord_options_to_deltas(io, env).numpy())
             mods += float(np.abs(b.flat_greens(new) - b.flat_greens(greens)).mean())
             greens = new
             push(greens)
@@ -309,7 +353,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "virtual_backlog": m["virtual_backlog"], "entry_backlog": m["entry_backlog"],
         "tti_b": m["tti_total"], "tti_a": m["tti_mean"], "pti": m["pti"],
         "tti_b_unfinished": tti["tti_total"], "tti_a_unfinished": tti["tti_mean"],
-        "spillback_s": m["spillback_s"], "completed_trips": m["completed_trips"],
+        "spillback_s": m["spillback_s"], "total_stops": m["total_stops"], "completed_trips": m["completed_trips"],
         "tti_completed": m["tti_completed"], "aborted_trips": m["aborted_trips"],
         "aborted_offmap": m["aborted_offmap"], "requests": requests,
         "completion_ratio": m["completed_trips"] / requests if requests else 0.0,
@@ -322,6 +366,8 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "wall_s": round(time.time() - t0, 2), "warm_s": round(t_warm, 2),
         "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
         **({"mpc": ctl.summary()} if ctl is not None else {}),
+        **({"coord_hist": coord_hist.tolist(), "coord_groups": co.s.n_groups,
+            "coord_cycles": [round(float(x), 1) for x in co.cycle]} if co is not None else {}),
     }
 
 

@@ -99,6 +99,22 @@ class EnvParams:
     # to "0 s" (see "Entrenamiento E2"). The soft, learnable version is
     # ArchParams.center_bias_init (A21).
     keep_bonus: float = 0.0
+    # A52 (docs/coordinacion-desfases.md): coordination levers. Off: the network only
+    # moves the greens (E2); on: heads for the cycle of each group and the offset of each node.
+    coordination: bool = _f(False, "A52")
+    coord_max_delta_s: int = _f(10, "A52")    # change per pulse of C and of phi: -10..+10 s
+    coord_step_s: int = _f(5, "A52")          # in steps of 5 s: 5 options {-10, -5, 0, +5, +10}
+    cycle_min_s: float = _f(40.0, "A52")      # bounds of the group cycle (A46 floor)
+    cycle_max_s: float = _f(120.0, "A52")
+    coord_max_dist_m: float = _f(400.0, "A52")  # signals within this path distance share a group
+
+    @property
+    def coord_half_options(self) -> int:
+        return int(self.coord_max_delta_s // self.coord_step_s)
+
+    @property
+    def n_coord_options(self) -> int:
+        return 2 * self.coord_half_options + 1
 
     @property
     def half_options(self) -> int:

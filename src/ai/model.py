@@ -95,6 +95,18 @@ def pool_width(mode: str) -> int:
     return 2 if mode == "meanmax" else 1
 
 
+COORD_FEATURES = 3   # sin and cos of 2 pi phi / C of the node, C / 120 s
+
+
+def coord_features(phase, cycle) -> Tensor:
+    """[n, COORD_FEATURES] from phi and the C of each node (nan phase -> zeros)."""
+    ph = torch.as_tensor(np.asarray(phase, float), dtype=torch.float32)
+    c = torch.as_tensor(np.asarray(cycle, float), dtype=torch.float32).clamp(min=1.0)
+    ang = 2 * np.pi * ph / c
+    f = torch.stack([torch.sin(ang), torch.cos(ang), c / 120.0], dim=-1)
+    return torch.nan_to_num(f)
+
+
 # --- network ---------------------------------------------------------------
 
 @dataclass
@@ -103,6 +115,9 @@ class NetOutput:
     value: Tensor         # [n_graphs]
     memory: Tensor        # [N, H] memory to feed the next pulse
     node_emb: Tensor      # [N, H] node embedding used by the heads
+    # coordination heads (A52, only when env.coordination): options -10..+10 s
+    offset_logits: Tensor | None = None   # [N, n_coord_options] offset change of each node
+    cycle_logits: Tensor | None = None    # [K, n_coord_options] cycle change of each group
 
 
 class _Round(nn.Module):
@@ -147,12 +162,27 @@ class TrafficNet(nn.Module):
 
         self.critic = mlp(pool_width(ar.critic_pool) * H, H, 1, ar.critic_layers, **a)
 
+        # A52: coordination heads, registered last so the parameter vector of a
+        # network without them is a prefix of the one with them.
+        self.coordination = params.env.coordination
+        if self.coordination:
+            Oc = params.env.n_coord_options
+            self.n_coord_options = Oc
+            self.offset_head = mlp(2 * H + COORD_FEATURES, H, Oc, 2, **a)
+            self.cycle_head = mlp(H + COORD_FEATURES, H, Oc, 2, **a)
+            bias = torch.zeros(2, Oc)
+            bias[:, Oc // 2] = ar.center_bias_init
+            self.coord_bias = nn.ParameterList([nn.Parameter(bias)])   # a list: registered after the critic
+
     # ---------------------------------------------------------------
     def initial_memory(self, obs: GraphObs) -> Tensor:
         return torch.zeros(obs.n_nodes, self.params.arch.hidden)
 
     def forward(self, obs: GraphObs, memory: Tensor | None = None,
-                consequences: Tensor | None = None, normalize: bool = True) -> NetOutput:
+                consequences: Tensor | None = None, normalize: bool = True,
+                coord_groups: Tensor | None = None, coord_x: Tensor | None = None) -> NetOutput:
+        """`coord_groups` [N] long (group of each node, -1 none) and `coord_x` [N, COORD_FEATURES]
+        (see `coord_features`) are read only with env.coordination."""
         ar = self.params.arch
         x = obs.normalized(self.params.obs) if normalize else obs
         N, G = x.n_nodes, x.n_greens
@@ -207,7 +237,24 @@ class TrafficNet(nn.Module):
         # 5. critic
         gi = x.graph_index()
         value = self.critic(pool(z, gi, x.n_graphs, ar.critic_pool)).squeeze(-1)
-        return NetOutput(logits=logits, value=value, memory=mem, node_emb=z)
+        off = cyc = None
+        if self.coordination:
+            if coord_x is None:
+                coord_x = z.new_zeros(N, COORD_FEATURES)
+            if coord_groups is None:
+                coord_groups = torch.full((N,), -1, dtype=torch.long)
+            K = int(coord_groups.max().item()) + 1 if coord_groups.numel() else 0
+            inside = coord_groups >= 0
+            gi = coord_groups.clamp(min=0)
+            zin = z * inside.unsqueeze(-1)
+            xin = coord_x * inside.unsqueeze(-1)
+            cnt = z.new_zeros(max(K, 1)).index_add_(0, gi, inside.to(z.dtype)).clamp(min=1.0).unsqueeze(-1)
+            gz = scatter_sum(zin, gi, max(K, 1)) / cnt
+            gx = scatter_sum(xin, gi, max(K, 1)) / cnt
+            off = self.offset_head(torch.cat([z, gz[gi], coord_x], dim=-1)) + self.coord_bias[0][0]
+            cyc = self.cycle_head(torch.cat([gz, gx], dim=-1))[:K] + self.coord_bias[0][1]
+        return NetOutput(logits=logits, value=value, memory=mem, node_emb=z,
+                         offset_logits=off, cycle_logits=cyc)
 
 
 # --- actions ---------------------------------------------------------------
@@ -234,11 +281,16 @@ def apply_options(greens: Tensor, idx: Tensor, env: EnvParams) -> Tensor:
                                                                           env.max_green_s)
 
 
+def coord_options_to_deltas(idx: Tensor, env: EnvParams) -> Tensor:
+    """Coordination option index 0..2*half -> change in seconds (A52)."""
+    return (idx - env.coord_half_options) * env.coord_step_s
+
+
 def count_parameters(module: nn.Module) -> int:
     return sum(p.numel() for p in module.parameters())
 
 
-HEAD_PREFIXES = ("ctx.", "scorer.", "option_emb.", "option_bias")
+HEAD_PREFIXES = ("ctx.", "scorer.", "option_emb.", "option_bias", "offset_head.", "cycle_head.", "coord_bias")
 
 
 def trainable_mask(module: nn.Module, subset: str = "all") -> np.ndarray | None:
