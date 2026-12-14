@@ -93,3 +93,13 @@ Demanda real (encuesta EOD 2010, ver `data/eod/README.md`):
 El archivo anterior quedó como `data/cities/la-serena-aguirre-ruta5-v1.json` (con su cordón
 `data/demand/la-serena-aguirre-ruta5-v1-cordon.json`): lo usan por defecto los scripts y tests
 de E1–E3 y las redes entrenadas, para que sus resultados se puedan reproducir.
+
+## Recorte 2×2 km: Coquimbo centro (E4, 14-12-2026)
+
+```bash
+.venv/bin/python -m src.simulation.cities.osm_import data/osm/la-serena-coquimbo.json \
+    --bbox=-29.97154,-71.34667,-29.95345,-71.32594 -o data/cities/coquimbo-centro.json \
+    --name "Coquimbo centro (2x2 km)" --restrictions data/osm/restricciones-coquimbo-centro.json
+.venv/bin/python -m src.simulation.assignment data/cities/la-serena-coquimbo.json \
+    --cutout data/cities/coquimbo-centro.json -o data/demand/coquimbo-centro-cordon.json
+```

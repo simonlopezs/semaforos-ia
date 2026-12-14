@@ -13,6 +13,9 @@ y `results/overpass-signals-cut.json` (respuesta de Overpass del 13-12-2026).
 
 ## 0. Resumen
 
+> **Actualización 14-12-2026**: el importador se corrigió, la demanda de la Ruta 5 se calibró con el TMDA y se repitió el
+> diagnóstico, más Coquimbo centro: ver la sección 8, «Corredor corregido (v2)».
+
 1. **Semáforos.** El conjunto modelado coincide con OSM en 44 de 49 cruces con semáforo del recorte, y no hay ningún
    semáforo modelado que OSM no tenga. Los 5 que faltan son **defectos del importador, no del mapa**: 4 se marcan como semaforizados y luego se descartan si todas sus
    aproximaciones quedan en un solo eje (fusiones, rampas, Y), y 1 por estar el semáforo a 45 m del cruce (umbral de 35 m). Pasa en 8
@@ -363,3 +366,211 @@ pueden dar la vuelta al diagnóstico, y cuestan menos de 2 días en total.
 - La comparación de la Ruta 5 con el TMDA es de órdenes de magnitud (tramos y años distintos, factor de hora punta supuesto).
 - No se simuló nada nuevo salvo el episodio de 3 semillas que lista 25 nodos; las cifras de 3.2 salen de `results/diag-demora.json`.
 - Búsquedas web: solo notas sueltas sobre la Ruta 5; no se pudo confirmar el estado actual de los semáforos en terreno.
+
+## 8. Corredor corregido (v2) — 14-12-2026
+
+Decisiones del dueño del 13-12-2026: arreglar el importador y regenerar el recorte, calibrar la demanda solo con el TMDA,
+reportar abortos y cola de entrada (A1 + A2), repetir el diagnóstico y pasar el filtro de E4 por Coquimbo centro. Nada se
+entrenó. El archivo anterior quedó como `data/cities/la-serena-aguirre-ruta5-v1.json` (con su cordón `-v1-cordon.json`);
+los scripts y tests de E1–E3 y las redes entrenadas apuntan a él, así que sus resultados se siguen reproduciendo.
+
+### 8.1 Qué cambió
+
+**Importador** (`src/simulation/cities/osm_import.py`, `data/osm/README.md`):
+
+1. **Semáforos de un solo eje**: ya no se descartan; se parten en dos etapas por calle (`_split_fallback`: cada calle con
+   nombre en un solo grupo, la mayor separación angular entre grupos). En el recorte se recuperan **8 cruces** (52 → **60**
+   nodos con semáforo, 44 → **48** complejos): Amunátegui / Ruta 5 Norte (sus 2 nodos), Libertad / Puerta del Mar (2), Aguirre /
+   Libertad, Solari Magnasco / enlace de Huanhualí, Cienfuegos / Cantournet y José Baró / Larraín Alcalde. Quedan 0 descartados.
+2. **Distancia de asociación**: 35 m, o hasta **50 m** si el nodo no es de un cruce peatonal señalizado (sin etiqueta `crossing`
+   y sin un nodo `crossing=traffic_signals` a menos de 15 m). En el recorte no agrega ninguno. **Amunátegui / Solari Magnasco no
+   lleva semáforo de cruce**: los 3 nodos de OSM a 45–59 m son de un **cruce peatonal señalizado a mitad de cuadra** (nodos
+   `crossing=traffic_signals` a 3–4 m, 27–31 m al oriente de Solari), no del cruce; asociarlos crearía un semáforo falso.
+3. **Restricciones de giro de OSM** (25 relaciones del recorte, `data/osm/restricciones-la-serena-aguirre-ruta5.json`, Overpass
+   del 14-12-2026, solo bbox): se leen las de nodo y de vía, también cuando la vía o el nodo quedan dentro de un cruce fusionado
+   (cada movimiento se lee como la cadena de vías OSM que recorre). **24 de 25** se aplican → 30 movimientos prohibidos.
+4. **Verificaciones en terreno** (`data/osm/verificacion-terreno.json`, supuesto A43): semáforo forzado y «solo derecha»
+   (entrada y salida por la derecha: solo virajes a la derecha y los de frente de la vía mayor).
+5. **Movimientos prohibidos en el simulador**: `intersections[].banned` → `Intersection.banned_movements`; el núcleo Rust no los
+   exporta y, cuando una red tiene alguno, busca las rutas sobre calles dirigidas (A* por dir) y la elección de ruta en el camino
+   los salta. Sin prohibiciones (v1, centro) se usa la búsqueda por nodos de antes: los resultados no cambian. Test:
+   `test_routes_never_use_banned_turns` (0 rutas con un par sin movimiento). La asignación estática del cordón y el simulador
+   Python los ignoran (A45).
+
+Mismos nodos, calles, entradas y salidas que v1 (`results/diff-ciudad-aguirre-v1-v2.json`, `scripts/diff_ciudad.py`); cambian
+los semáforos (+8) y **33 movimientos prohibidos en 17 nodos**:
+
+| Nodo | lat, lon | Prohibidos (origen → destino, viraje) |
+|---|---|---|
+| **Eduardo de la Barra / Ruta 5 Norte** | -29,90298, -71,25656 | Ruta 5 (sur) → E. de la Barra (izq.); E. de la Barra → Ruta 5 (sur) (izq.); E. de la Barra → E. de la Barra (retorno) [solo derecha]; los 2 retornos de la Ruta 5 por el bandejón [OSM 9873655, 14491559] |
+| **Avenida Amunátegui / Ruta 5 Norte** (2 nodos) | -29,90997, -71,25874 / -71,25899 | Amunátegui → Amunátegui (retorno, ×2); Amunátegui → Ruta 5 (izq.); Ruta 5 → Amunátegui (izq.); Amunátegui → Ruta 5 (der., `only_straight_on`) |
+| Alberto Solari Magnasco / Ruta 5 Norte | -29,91215, -71,25968 | **ninguno: ya era solo derecha** (Solari son ramales de un sentido que salen y entran a la calzada; no hay cruce ni izquierda) |
+| Solari Magnasco / Huanhualí | -29,91375, -71,25940 | 6 virajes a la izquierda por el bandejón |
+| Aguirre / O'Higgins / Cienfuegos | -29,90619, -71,24868 | Aguirre → Aguirre (retorno); O'Higgins → Aguirre y → Cienfuegos (izq.) |
+| Aguirre / Ruta 5 Norte (2 nodos) | -29,90563 / -29,90594, -71,2567 | Aguirre → Ruta 5 (der.); Ruta 5 → Aguirre (der.) (`only_straight_on`) |
+| El Santo / Juan de Dios Pení / P. P. Muñoz | -29,90720, -71,25448 | Pení → El Santo (der.); P. P. Muñoz → Pení (izq.) |
+| Cirujano Videla / Cruz del Molino / P. P. Muñoz | -29,89734, -71,25352 | enlace → Cruz del Molino (izq.); Cruz del Molino → Cirujano Videla (izq.) |
+| Otros 8 nodos (Solari / Amunátegui, Cantournet / Cienfuegos, Aguirre / P. P. Muñoz, Aguirre / Larraín Alcalde, 4 en Cruz del Molino) | | 1 cada uno (retornos y virajes de OSM) |
+
+**Los tres nodos de la Ruta 5 verificados en Street View:**
+
+- **Amunátegui / Ruta 5 Norte**: ahora **con semáforo** (complejo de 2 nodos, etapas Amunátegui | Ruta 5), y con 5 virajes
+  prohibidos por OSM.
+- **Solari Magnasco / Ruta 5 Norte**: sin cambios; el modelo ya era solo derecha (salida en diverge, entrada en merge con ceda el paso).
+- **Eduardo de la Barra / Ruta 5 Norte**: **OSM dibuja una abertura del bandejón** (vía 222406689, 12 m, de doble sentido) con
+  dos restricciones que prohíben solo los retornos: según OSM se puede entrar y salir virando a la izquierda. El importador
+  fusiona las dos calzadas en un nodo, así que v1 permitía cruzar la Ruta 5 y además los retornos. Se aplicó lo visto en Street
+  View (solo derecha): quedan Ruta 5 de frente en los dos sentidos, Ruta 5 (norte) → E. de la Barra y E. de la Barra → Ruta 5
+  (norte), ambos a la derecha. **Contradice a OSM: decisión del dueño (verificar en terreno).**
+- **Regla general del bandejón**: el importador solo une dos calzadas si OSM tiene una vía entre ellas (una abertura); si no la
+  hay, la calle menor toca solo la calzada cercana y los sentidos únicos ya dejan solo la derecha. Revisé todos los nodos sin
+  semáforo de la Ruta 5 en v2: los movimientos de cruce o izquierda que quedan son entradas y salidas de enlaces (`trunk_link`),
+  retornos por enlaces dibujados en OSM y una calle (`unclassified`, -29,90878, -71,25851) que entra por la izquierda a la
+  calzada. Ninguno cruza la Ruta 5 sin abertura en OSM.
+
+**Demanda** (`data/demand/la-serena-aguirre-ruta5-calibracion.json`, `eod_demand._calibrate_entries`, A39–A42): las dos entradas
+de la Ruta 5 llevan TMDA × K × D en la hora punta: 12.149 × 0,10 = 1.215 veh/h en ambos sentidos → **729 veh/h** la entrada sur
+(sentido punta, D = 0,6) y **486** la norte, contra 3.974 y 2.700 (factores **0,183** y **0,180**, el mismo en todas las horas).
+La demanda de la hora 7 baja de 14.398 a **8.939 veh/h**; la hora más cargada de la tabla pasa a ser la 18 (11.266), así que `c0`
+congela la hora 7 (`static_hour = 7`) para comparar la misma punta. Las demás entradas no se tocaron (ninguna pasaba de 0,35 de
+su capacidad). Sin crecimiento 2018 → 2026: el TMDA interurbano probablemente es un piso para el tramo urbano.
+
+**Métricas (A1 + A2)**: `run_episode`, `validate_policy.py` y `diag_demora.py` reportan además viajes terminados y su TTI,
+abortados (el núcleo cuenta por calle dirigida dónde se aborta cada uno y los que salen del mapa), razón de terminación,
+cola de entrada y demora por solicitud. La regla de aborto sigue igual.
+
+**Plan de Webster** del corredor v2: mismo método (`compare_controls.py --engine rust --min-green 5 --max-green 60
+--static-hour 7`, semillas 1–5) → `results/controls-la-serena-aguirre-ruta5-v2-rust-g5-60.json`. Sigue en el **piso de 60 s**
+en los 48 grupos (ciclo sin piso 23–39 s, media 28). El plan fijo de la red son 30 s por etapa; no depende de los controladores.
+
+### 8.2 Descomposición antes y después (Webster, media de 3 semillas, % del total)
+
+`results/diag-demora.json` (v1), `results/diag-demora-v2-red-sola.json` (red v2 con la demanda de v1, para separar efectos),
+`results/diag-demora-v2.json` (v2 completo).
+
+| Recorte · escenario | TTI B abierto | Total veh·h | a. espera de entrada | d1 | d2 | b. semáforo | c. sin semáforo | Semáforos / total | Semáforos / red |
+|---|---|---|---|---|---|---|---|---|---|
+| v1 · c0 | 10,02 | 2.873 | 55,9 % | 6,1 | 6,1 | 9,2 | 22,6 | 12,2 % | 27,6 % |
+| red v2, demanda v1 · c0 | 11,46 | 3.196 | 62,0 % | 5,1 | 5,2 | 10,0 | 17,7 | 13,3 % | 35,0 % |
+| **v2 · c0** | **3,83** | **602** | **14,8 %** | 11,0 | 9,2 | 27,6 | 37,0 | **33,8 %** | **39,6 %** |
+| v1 · punta-sube | 6,10 | 1.408 | 31,5 % | 10,9 | 11,1 | 15,4 | 31,0 | 21,2 % | 31,0 % |
+| red v2, demanda v1 · punta-sube | 7,46 | 1.708 | 41,3 % | 8,9 | 9,7 | 15,1 | 25,0 | 22,1 % | 37,6 % |
+| **v2 · punta-sube** | **3,12** | **377** | **8,3 %** | 12,1 | 10,8 | 34,0 | 34,2 | **42,9 %** | **46,8 %** |
+
+Viajes (Webster, ventana de 60 min):
+
+| | Solicitudes/h | Terminados | Abortados | Cola de entrada al final | TTI de los terminados | Demora por solicitud |
+|---|---|---|---|---|---|---|
+| v1 · c0 | ~14.400 | 8.436 | 3.255 | 2.836 | – | – |
+| red v2, demanda v1 · c0 | 14.538 | 8.044 (55 %) | 3.234 | 3.378 | 6,44 | 791 s |
+| **v2 · c0** | **9.031** | **7.735 (86 %)** | **807** | **162** | **3,14** | **240 s** |
+| **v2 · punta-sube** | 7.882 | 6.738 (85 %) | 390 | 95 | 2,63 | 172 s |
+
+**Dónde se aborta (A2, v2 · c0, por semilla)**: Av. Estadio llegando a Amunátegui / Estadio (117), Andrés Bello llegando a Aguirre
+(80), Ruta 5 llegando a Aguirre (28), Juan Antonio Ríos / Estadio (27), Pedro Blanquier / Aguirre (19): **bloqueos locales en
+cruces sin semáforo de calles menores que entran a ejes con prioridad**, no saturación general.
+
+**Los 10 nodos con más demora (v2 · c0)**: Amunátegui / Estadio (8,4 %, sin semáforo), Aguirre / Pedro Blanquier (4,3 %, sin),
+Almirante Riveros / Estadio (3,9 %, sin), **Amunátegui / Ruta 5 (3,5 %, con)**, Ruta 5 / enlace (3,4 %, sin), El Santo / Huanhualí
+(con), Aguirre / P. P. Muñoz (con), Aguirre / Los Carrera (con), Estadio / Huanhualí (sin), Aguirre / enlace (sin): **4 de 10 con
+semáforo**. Eduardo de la Barra / Ruta 5 salió del top 10 (era el 16 %), pero **por la demanda, no por la prohibición**: con la red
+v2 y la demanda de v1 sigue primero (18,6 %); su demora era la cola de la Ruta 5 sobrecargada.
+
+Lectura: casi todo el cambio lo hace la **demanda**. La red v2 sola empeora un poco (TTI 10,0 → 11,5: los 8 semáforos nuevos y
+los desvíos por giros prohibidos agregan demora con la Ruta 5 sobrecargada). Con la Ruta 5 en su TMDA la red ya no está
+sobresaturada: la espera de entrada baja de 56 % a 15 %, los abortos de 3.255 a 807, la demora total de 2.873 a 602 veh·h, y la
+demora en semáforos pasa a ser **un tercio del total** (12 % → 34 %; 21 % → 43 % en punta-sube).
+
+### 8.3 Sensibilidad al plan (v2, TTI B abierto, media de 3 semillas pareadas, % contra Webster)
+
+| Plan | Ciclos | v2 c0 | % | v2 punta-sube | % | (v1 c0 %) | (v1 punta-sube %) |
+|---|---|---|---|---|---|---|---|
+| Webster (piso 60 s) | 60 | 3,83 (0,05) | 0 | 3,12 (0,12) | 0 | 0 | 0 |
+| Webster ciclo 40 | 40 | 3,83 (0,03) | −0,0 | 3,01 (0,05) | −3,4 | −0,1 | −2,6 |
+| Webster ciclo 90 | 77–90 | 3,87 (0,09) | +1,0 | 3,58 (0,19) | +15,4 | +3,4 | +8,5 |
+| Webster ciclo 120 | 77–120 | 4,00 (0,17) | +4,4 | 3,55 (0,04) | +14,0 | +4,3 | +3,3 |
+| Plan fijo de la red (30 s) | – | 4,19 (0,11) | +9,4 | 3,36 (0,03) | +7,9 | +12,0 | +20,9 |
+| Verdes iguales, ciclo 60 | 60 | 4,22 (0,29) | +10,2 | 3,32 (0,28) | +6,8 | +16,1 | +19,8 |
+| Todos los verdes en 5 s | 22 | 6,55 (0,15) | +70,9 | 4,86 (0,16) | +56,3 | +54,2 | +73,2 |
+| Verdes intercambiados | 60 | 7,74 (0,16) | +102,1 | 6,13 (0,10) | +96,7 | +82,6 | +116,1 |
+
+Barrido de demanda (v2, Webster, c0): TTI B abierto 1,96 / 2,06 / 2,90 / 3,83 / 5,29 con ×0,4 / 0,6 / 0,8 / 1,0 / 1,2; espera de
+entrada 0 / 1 / 5 / 15 / 29 %. Diagnóstico de Webster (flujos del plan fijo): Y media 0,15 (máx. 0,41), x con Webster media 0,18,
+p90 **0,34**, máx. 0,58.
+
+### 8.4 Filtro M1–M8
+
+| Métrica | v1 c0 / punta-sube | **v2 c0 / punta-sube** | Coquimbo centro c0 / punta-sube | Criterio |
+|---|---|---|---|---|
+| M1 espera de entrada | 56 % / 32 % | **15 % / 8 %** ✔ | 71 % / 64 % (ver 8.5) | ≤ 25 % |
+| M2 demora en semáforos / total | 12 % / 21 % | **34 % / 43 %** (✗ / ✔) | 11 % / 14 % | ≥ 40 % |
+| M3 semáforos / red | 28 % / 31 % | 40 % / 47 % | 36 % / 39 % | – |
+| M4 rango razonable | 8,7 % / 11 % | 4,4 % / 18,5 % | 8,1 % / 10,0 % | – |
+| M5 holgura sobre Webster | 2,2 % / 2,8 % | **0 % / 3,5 %** ✗ | 0 % / 9,2 %¹ | ≥ 5 % |
+| M6 verdes iguales | +16 % / +20 % | +10 % / +7 % | +1 % / −4 % | – |
+| M7 x p90 (Webster) | 0,43 | **0,34** ✗ | 0,40 ✗ | ≥ 0,6 |
+| M8 nodos calientes con semáforo | 2 / 3 de 10 | **4 / 6 de 10** | 4 / 5 de 10 | ≥ 5 |
+
+¹ Webster ciclo 120 en punta-sube (5,69 contra 6,27), pero con desviación entre semillas de 0,84: no es distinguible del ruido; en
+c0 el mismo plan es +8 %.
+
+### 8.5 Coquimbo centro (E4)
+
+Mismo pipeline: `osm_import` corregido sobre el Overpass de la conurbación (bbox S -29,97154, O -71,34667, N -29,95345,
+E -71,32594; restricciones en `data/osm/restricciones-coquimbo-centro.json`) → `data/cities/coquimbo-centro.json`: 702 cruces,
+1.042 calles, 78 nodos de borde, **44 nodos con semáforo en 37 complejos** (9 recuperados por la regla de un solo eje; 3 siguen
+descartados porque tienen una sola aproximación), 41 movimientos prohibidos (34 de 37 restricciones). Cordón con `assignment.py`
+sobre la conurbación (`data/demand/coquimbo-centro-cordon.json`, 8 min), demanda EOD, crecimiento 1,5, y la misma regla del TMDA
+para sus dos entradas de la Ruta 5 (1.358 y 1.025 → 729 y 486 veh/h, `coquimbo-centro-calibracion.json`). Hora 7: 9.172 veh/h.
+Webster (`results/controls-coquimbo-centro-rust-g5-60.json`): 37 grupos, ciclo común 63 s, un grupo con Y = 0,72 (ciclo sin piso
+81 s). Diagnóstico: `results/diag-demora-coquimbo-centro.json`.
+
+| Plan | c0 | % | punta-sube | % |
+|---|---|---|---|---|
+| Webster (63 s) | 8,67 (0,43) | 0 | 6,27 (0,26) | 0 |
+| Webster ciclo 40 / 90 / 120 | 8,88 / 8,70 / 9,37 | +2,5 / +0,3 / +8,0 | 6,28 / 6,32 / 5,69 | +0,8 / +1,0 / −9,0 |
+| Plan fijo (30 s) | 8,86 | +2,4 | 5,88 | −5,8 |
+| Verdes iguales | 8,75 | +0,9 | 6,00 | −3,9 |
+| Todos en 5 s | 11,15 | +28,8 | 7,29 | +16,5 |
+| Verdes intercambiados | 11,04 | +27,6 | 7,27 | +16,0 |
+
+Descomposición (Webster, c0): espera de entrada **70,5 %**, semáforo 8,5 %, sin semáforo 13,8 %, d1 + d2 7 %; terminan 6.429 de
+9.203 solicitudes (70 %), 1.137 abortados, cola de entrada de 2.008 al final. **La espera de entrada no depende de la demanda**
+(69–72 % de ×0,4 a ×1,2): es un **artefacto del recorte**. A los 45 min (semilla 3001) el 86 % de la cola está en tres entradas cuyo
+tramo de borde mide **10–21 m** antes del primer cruce (Ruta 5 desde La Serena, 21 m hasta el semáforo de Santa Ester; Av. Arturo
+Alessandri, 11 m; 12 de Febrero, 10 m): el vehículo nace detenido en un tramo donde caben 2–4 autos, y la entrada no da más de lo
+que el cruce deja salir de ese tramo. El recorte de Aguirre tiene el mismo problema en 22 de 45 entradas, pero en calles menores;
+sus entradas grandes (Ruta 5) miden cientos de metros. Abortos: Francisco Varela / Juan Agustín Alcalde y Alcalde / Melgarejo
+(bloqueos locales).
+
+**Veredicto de Coquimbo centro: no pasa** (M1 por el artefacto, M2 11–14 %, M5 0 % en c0, M7 0,40), y los semáforos tienen
+**aún menos palanca que en Aguirre**: hasta los planes malos (verdes iguales, plan fijo) quedan a ±6 % de Webster y el peor
+posible cuesta +16–29 %. Antes de un veredicto justo hay que arreglar las entradas cortas (decisión 4 abajo).
+
+### 8.6 ¿Los semáforos son ahora una palanca en el corredor?
+
+**Pesan más, pero siguen sin dar margen para ganarle a Webster.** Con la demanda en su TMDA, la demora en semáforos es un tercio
+del total (43 % en punta-sube) y la red ya no está sobresaturada: un plan malo duele (+10 % verdes iguales, +100 % intercambiados),
+y en punta-sube los planes razonables se separan hasta 18 %. Pero **Webster sigue siendo el mejor plan**: el mejor alternativo le
+gana 0 % en c0 y 3,5 % en punta-sube (ciclo 40), dentro del ruido entre semillas; los semáforos siguen holgados (x p90 = 0,34, Y
+media 0,15, ciclo en el piso de 60 s en los 48 grupos). La única palanca grande hacia arriba sería **acortar el ciclo bajo 60 s** o
+actuar en los cruces sin semáforo, donde está el 37 % de la demora y la mayor parte de los abortos (Amunátegui / Estadio, Andrés
+Bello / Aguirre, Pedro Blanquier / Aguirre). Por el filtro, Aguirre v2 pasa M1 y (en punta-sube) M2 y M8, y no pasa M5 ni M7:
+**un control adaptativo no tiene de dónde sacar más de ~3 % aquí**.
+
+### 8.7 Decisiones del dueño
+
+1. **Eduardo de la Barra / Ruta 5**: OSM tiene una abertura del bandejón con viraje a la izquierda; el modelo aplica «solo
+   derecha» por Street View. ¿Se confirma en terreno o se vuelve a OSM? (Con la demanda v2 el cruce ya no está entre los 10 con más demora.)
+2. **TMDA**: K = 0,10, D = 0,6, sin crecimiento 2018 → 2026 y el tramo interurbano aplicado al urbano (A39–A41). ¿Se acepta, o se
+   prueba crecimiento ×1,2–1,3? Con ×1,2 la espera de entrada sube a 29 %.
+3. **Hora del escenario estático**: tras calibrar, la hora más cargada es la 18; `c0` usa la 7 (A42). ¿Se agrega un escenario de la tarde?
+4. **Entradas cortas de los recortes**: alargar virtualmente los tramos de borde de menos de ~60 m (o correr el borde a la calle
+   siguiente) antes de repetir el filtro en Coquimbo centro (y revisar Aguirre, 22 de 45 entradas cortas en calles menores).
+5. **Piso de ciclo de 60 s**: Webster pide 23–39 s; ¿se permite bajar el piso (ciclo 40 ya empata o mejora)?
+6. **Cruces sin semáforo con bloqueos** (Amunátegui / Estadio, Andrés Bello / Aguirre, Pedro Blanquier / Aguirre): revisar en
+   Street View si tienen semáforo, pare o giros prohibidos, como se hizo con la Ruta 5.
+7. **Regla de aborto (A3)**: con la demanda v2 se aborta el 9 % de las solicitudes (807/h), concentrado en esos cruces. ¿Se quita
+   ahora (la red ya no se llena) o después de la decisión 6?
+8. **E4**: Aguirre v2 y Coquimbo centro no pasan M5 / M7. ¿Se sigue buscando sector (norte de La Serena, centro-este), se cambia
+   el criterio o se replantea el objetivo (ciclos cortos, cruces sin semáforo)?

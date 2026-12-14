@@ -821,6 +821,14 @@ impl Core {
     fn entry_wait_pending_s(&self) -> f64 {
         self.sim.entry_wait_pending_s()
     }
+    /// Per spawn point (export order): requests waiting to enter (physical
+    /// queue + virtual backlog), and the oldest wait in s (0 if none).
+    fn entry_queue_by_spawn(&self) -> Vec<(u64, f64)> {
+        let now = self.sim.time;
+        self.sim.entries.iter()
+            .map(|q| (q.due.len() as u64, q.due.iter().map(|t| now - t).fold(0.0, f64::max)))
+            .collect()
+    }
     #[getter]
     fn completed_trips(&self) -> u64 {
         self.sim.metrics.completed_trips

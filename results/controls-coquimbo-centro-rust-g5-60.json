@@ -1,0 +1,611 @@
+{
+ "args": {
+  "city": "data/cities/coquimbo-centro.json",
+  "grid": false,
+  "traffic": 1.0,
+  "start_hour": 7.5,
+  "dynamic": false,
+  "static_hour": 7,
+  "seeds": 5,
+  "warmup": 900.0,
+  "seconds": 3600.0,
+  "controls": "fixed,webster",
+  "processes": 2,
+  "python": null,
+  "engine": "rust",
+  "min_green": 5.0,
+  "max_green": 60.0,
+  "pulses": "60,180,300,600",
+  "out": "results/controls-coquimbo-centro-rust-g5-60.json"
+ },
+ "webster_greens": [
+  [
+   32.169741149696534,
+   18.89387084155774
+  ],
+  [
+   22.08546327819619,
+   28.97814871305808
+  ],
+  [
+   10.125387519377517,
+   40.93822447187675
+  ],
+  [
+   12.28343271086862,
+   38.780179280385646
+  ],
+  [
+   19.858071329932216,
+   31.205540661322054
+  ],
+  [
+   6.833545303290415,
+   44.230066687963856
+  ],
+  [
+   37.152594771045464,
+   13.911017220208805
+  ],
+  [
+   12.035682988608002,
+   39.02792900264627
+  ],
+  [
+   7.3225738007763095,
+   43.741038190477965
+  ],
+  [
+   18.36903689278151,
+   32.694575098472754
+  ],
+  [
+   12.035682988608002,
+   39.02792900264627
+  ],
+  [
+   17.83874989312612,
+   33.224862098128156
+  ],
+  [
+   17.83874989312612,
+   33.224862098128156
+  ],
+  [
+   17.367425270440787,
+   33.696186720813486
+  ],
+  [
+   28.800256113805748,
+   22.263355877448518
+  ],
+  [
+   13.712472959575296,
+   37.351139031678976
+  ],
+  [
+   45.71915656955058,
+   5.344455421703697
+  ],
+  [
+   19.897835189223233,
+   31.16577680203104
+  ],
+  [
+   45.71915656955058,
+   5.344455421703697
+  ],
+  [
+   30.685953997418174,
+   20.377657993836095
+  ],
+  [
+   19.713180254460966,
+   31.350431736793308
+  ],
+  [
+   40.72088863398413,
+   10.342723357270147
+  ],
+  [
+   45.131980295300494,
+   5.931631695953778
+  ],
+  [
+   25.214391871601837,
+   25.84922011965243
+  ],
+  [
+   46.067083889151974,
+   4.99652810210229
+  ],
+  [
+   25.214391871601837,
+   25.84922011965243
+  ],
+  [
+   18.438172642163288,
+   32.62543934909099
+  ],
+  [
+   46.14100411879426,
+   4.9226078724600075
+  ],
+  [
+   25.049206602370457,
+   26.014405388883816
+  ],
+  [
+   36.15855768029356,
+   14.905054310960708
+  ],
+  [
+   6.2915052023608435,
+   44.772106788893424
+  ],
+  [
+   22.944964174506165,
+   28.11864781674811
+  ],
+  [
+   44.189372397780815,
+   6.874239593473459
+  ],
+  [
+   14.378843738805104,
+   36.68476825244917
+  ],
+  [
+   29.422325136345446,
+   21.641286854908827
+  ],
+  [
+   21.178076839837033,
+   29.885535151417237
+  ],
+  [
+   32.99359438945733,
+   18.07001760179694
+  ],
+  [
+   21.178076839837033,
+   29.885535151417237
+  ],
+  [
+   14.268089148808558,
+   36.795522842445706
+  ],
+  [
+   4.999338362641794,
+   46.06427362861248
+  ],
+  [
+   4.999338362641794,
+   46.06427362861248
+  ],
+  [
+   11.867949680265133,
+   39.19566231098914
+  ],
+  [
+   19.796813584100068,
+   31.266798407154198
+  ],
+  [
+   19.796813584100068,
+   31.266798407154198
+  ]
+ ],
+ "summary": {
+  "fixed": {
+   "avg_delay_per_trip_s": {
+    "mean": 153.52649601775997,
+    "sd": 11.85279281679335
+   },
+   "total_delay_s": {
+    "mean": 552.2064652656035,
+    "sd": 38.54217392274119
+   },
+   "tti_mean": {
+    "mean": 5.964768930442024,
+    "sd": 0.8047688753335193
+   },
+   "tti_total": {
+    "mean": 4.6140516758849275,
+    "sd": 0.4017305234920598
+   },
+   "pti": {
+    "mean": 18.99726206449936,
+    "sd": 3.0131787011160975
+   },
+   "completed_trips": {
+    "mean": 6091.4,
+    "sd": 104.79646940617799
+   },
+   "stops_per_trip": {
+    "mean": 4.687783497800792,
+    "sd": 0.29497262806601326
+   },
+   "entry_wait_s": {
+    "mean": 1209.792522222233,
+    "sd": 55.62959621019485
+   },
+   "spillback_s": {
+    "mean": 36996.0799999989,
+    "sd": 4784.770789912376
+   },
+   "switches": {
+    "mean": 5500.0,
+    "sd": 0.0
+   }
+  },
+  "webster": {
+   "avg_delay_per_trip_s": {
+    "mean": 128.34181258367167,
+    "sd": 10.06618077860612
+   },
+   "total_delay_s": {
+    "mean": 496.15172592751804,
+    "sd": 41.68464064773367
+   },
+   "tti_mean": {
+    "mean": 5.2416255245440295,
+    "sd": 0.2714331763248714
+   },
+   "tti_total": {
+    "mean": 4.307400541396604,
+    "sd": 0.19611014897641005
+   },
+   "pti": {
+    "mean": 17.054800997137843,
+    "sd": 2.2766504697267007
+   },
+   "completed_trips": {
+    "mean": 6352.2,
+    "sd": 223.12261203203946
+   },
+   "stops_per_trip": {
+    "mean": 4.025315449825656,
+    "sd": 0.2833373574129248
+   },
+   "entry_wait_s": {
+    "mean": 1101.469622222232,
+    "sd": 91.71867288757652
+   },
+   "spillback_s": {
+    "mean": 32374.97999999908,
+    "sd": 3172.959333492948
+   },
+   "switches": {
+    "mean": 6261.0,
+    "sd": 0.0
+   }
+  }
+ },
+ "runs": {
+  "fixed": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 834,
+    "completed_trips": 6255,
+    "aborted_trips": 1323,
+    "total_delay_s": 2132899.986145049,
+    "total_stops": 30558,
+    "avg_delay_per_trip_s": 165.94864433777272,
+    "entry_wait_s": 4311198.300000045,
+    "entry_backlog": 2014,
+    "virtual_backlog": 1641.0,
+    "requests": 11623.0,
+    "requests_served": 9607.0,
+    "requests_unroutable": 2.0,
+    "spillback_s": 42329.09999999871,
+    "queued_vehicles": 510,
+    "trips_real_s": 4157774.499997391,
+    "trips_opt_s": 830851.895585516,
+    "trips_ratio_sum": 43412.51638125858,
+    "trips_n": 7578,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1198081.6999991913,
+    "aborted_opt_s": 154955.80820095705,
+    "tti_total": 5.00423062412024,
+    "tti_mean": 5.728756450416809,
+    "tti_completed": 4.378916900452847,
+    "tti_total_open": 8.689451902551296,
+    "tti_mean_open": 10.050116315705818,
+    "pti": 19.80237182844617,
+    "seed": 1,
+    "switches": 5500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 693,
+    "completed_trips": 6000,
+    "aborted_trips": 1209,
+    "total_delay_s": 1856938.7542480188,
+    "total_stops": 26638,
+    "avg_delay_per_trip_s": 141.96678110975128,
+    "entry_wait_s": 4692285.900000054,
+    "entry_backlog": 2248,
+    "virtual_backlog": 1897.0,
+    "requests": 11416.0,
+    "requests_served": 9165.0,
+    "requests_unroutable": 3.0,
+    "spillback_s": 30951.799999999028,
+    "queued_vehicles": 360,
+    "trips_real_s": 3464724.5999978604,
+    "trips_opt_s": 788510.9740660759,
+    "trips_ratio_sum": 45553.820459957744,
+    "trips_n": 7209,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1205157.0999991978,
+    "aborted_opt_s": 146332.8595078988,
+    "tti_total": 4.3940093593516965,
+    "tti_mean": 6.31902073241195,
+    "tti_completed": 3.5185993554969723,
+    "tti_total_open": 9.202390600231016,
+    "tti_mean_open": 8.485389180424287,
+    "pti": 22.42371737523283,
+    "seed": 2,
+    "switches": 5500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 959,
+    "completed_trips": 6015,
+    "aborted_trips": 1263,
+    "total_delay_s": 2141421.11143145,
+    "total_stops": 30474,
+    "avg_delay_per_trip_s": 164.09593418064037,
+    "entry_wait_s": 4358315.200000104,
+    "entry_backlog": 1973,
+    "virtual_backlog": 1592.0,
+    "requests": 11434.0,
+    "requests_served": 9458.0,
+    "requests_unroutable": 3.0,
+    "spillback_s": 40179.699999998804,
+    "queued_vehicles": 503,
+    "trips_real_s": 4041231.199997448,
+    "trips_opt_s": 793066.540940649,
+    "trips_ratio_sum": 50424.86928945873,
+    "trips_n": 7278,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1221545.4999992352,
+    "aborted_opt_s": 148134.63174928588,
+    "tti_total": 5.095702556312841,
+    "tti_mean": 6.928396439881661,
+    "tti_completed": 4.37206728309292,
+    "tti_total_open": 8.953734476595029,
+    "tti_mean_open": 9.930437578561497,
+    "pti": 19.23093748291524,
+    "seed": 3,
+    "switches": 5500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 749,
+    "completed_trips": 6055,
+    "aborted_trips": 1222,
+    "total_delay_s": 1929345.8966332637,
+    "total_stops": 28352,
+    "avg_delay_per_trip_s": 154.7733594397305,
+    "entry_wait_s": 4230314.899999975,
+    "entry_backlog": 2207,
+    "virtual_backlog": 1802.0,
+    "requests": 11516.0,
+    "requests_served": 9306.0,
+    "requests_unroutable": 3.0,
+    "spillback_s": 33170.49999999904,
+    "queued_vehicles": 450,
+    "trips_real_s": 3444817.599997893,
+    "trips_opt_s": 800409.9975203624,
+    "trips_ratio_sum": 44338.91712331855,
+    "trips_n": 7277,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1197417.2999992066,
+    "aborted_opt_s": 142414.2855091129,
+    "tti_total": 4.303816307479664,
+    "tti_mean": 6.093021454351868,
+    "tti_completed": 3.415524233629449,
+    "tti_total_open": 8.624831813774795,
+    "tti_mean_open": 9.570988591640361,
+    "pti": 19.401343856409355,
+    "seed": 4,
+    "switches": 5500
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 777,
+    "completed_trips": 6132,
+    "aborted_trips": 1169,
+    "total_delay_s": 1879110.6263230806,
+    "total_stops": 26767,
+    "avg_delay_per_trip_s": 140.8477610209049,
+    "entry_wait_s": 4184151.1000000127,
+    "entry_backlog": 1945,
+    "virtual_backlog": 1661.0,
+    "requests": 11376.0,
+    "requests_served": 9427.0,
+    "requests_unroutable": 4.0,
+    "spillback_s": 38349.299999998926,
+    "queued_vehicles": 464,
+    "trips_real_s": 3338596.9999979627,
+    "trips_opt_s": 781415.4161673953,
+    "trips_ratio_sum": 34713.69654815431,
+    "trips_n": 7301,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1081617.8999992604,
+    "aborted_opt_s": 134741.6220346323,
+    "tti_total": 4.2724995321601975,
+    "tti_mean": 4.75464957514783,
+    "tti_completed": 3.4901353982118244,
+    "tti_total_open": 8.566435545665852,
+    "tti_mean_open": 6.749589443190215,
+    "pti": 14.127939779493195,
+    "seed": 5,
+    "switches": 5500
+   }
+  ],
+  "webster": [
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 685,
+    "completed_trips": 6180,
+    "aborted_trips": 1064,
+    "total_delay_s": 1557819.1060846797,
+    "total_stops": 22807,
+    "avg_delay_per_trip_s": 114.3118433204659,
+    "entry_wait_s": 4514220.79999994,
+    "entry_backlog": 2052,
+    "virtual_backlog": 1759.0,
+    "requests": 11256.0,
+    "requests_served": 9202.0,
+    "requests_unroutable": 2.0,
+    "spillback_s": 27924.599999999184,
+    "queued_vehicles": 282,
+    "trips_real_s": 3194928.599998056,
+    "trips_opt_s": 786711.0917017793,
+    "trips_ratio_sum": 35439.8483158414,
+    "trips_n": 7244,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1030011.999999318,
+    "aborted_opt_s": 128779.21240172764,
+    "tti_total": 4.061120573610987,
+    "tti_mean": 4.892303743213888,
+    "tti_completed": 3.2904874624739406,
+    "tti_total_open": 8.68976691536115,
+    "tti_mean_open": 7.871100555154962,
+    "pti": 16.48267623047253,
+    "seed": 1,
+    "switches": 6261
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 728,
+    "completed_trips": 6117,
+    "aborted_trips": 1311,
+    "total_delay_s": 1851236.0022675304,
+    "total_stops": 25285,
+    "avg_delay_per_trip_s": 127.89243316165398,
+    "entry_wait_s": 3901356.500000002,
+    "entry_backlog": 1882,
+    "virtual_backlog": 1582.0,
+    "requests": 11394.0,
+    "requests_served": 9509.0,
+    "requests_unroutable": 3.0,
+    "spillback_s": 34702.799999999115,
+    "queued_vehicles": 361,
+    "trips_real_s": 3630526.6999978162,
+    "trips_opt_s": 799035.4309775211,
+    "trips_ratio_sum": 40699.35209067953,
+    "trips_n": 7428,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1215656.399999173,
+    "aborted_opt_s": 154733.50004313161,
+    "tti_total": 4.543636688996776,
+    "tti_mean": 5.479180410699991,
+    "tti_completed": 3.748041382549503,
+    "tti_total_open": 8.094141348789242,
+    "tti_mean_open": 7.877607742886593,
+    "pti": 20.385113291965403,
+    "seed": 2,
+    "switches": 6261
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 743,
+    "completed_trips": 6485,
+    "aborted_trips": 1130,
+    "total_delay_s": 1716598.8994705635,
+    "total_stops": 24411,
+    "avg_delay_per_trip_s": 125.34337762008141,
+    "entry_wait_s": 3943723.600000069,
+    "entry_backlog": 1799,
+    "virtual_backlog": 1508.0,
+    "requests": 11470.0,
+    "requests_served": 9665.0,
+    "requests_unroutable": 6.0,
+    "spillback_s": 30123.499999998898,
+    "queued_vehicles": 333,
+    "trips_real_s": 3623220.5999977514,
+    "trips_opt_s": 828176.5563505765,
+    "trips_ratio_sum": 41984.8654081333,
+    "trips_n": 7615,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1063888.3999993086,
+    "aborted_opt_s": 136534.02174378987,
+    "tti_total": 4.374937411853036,
+    "tti_mean": 5.513442601199383,
+    "tti_completed": 3.700368430136353,
+    "tti_total_open": 7.792352070619645,
+    "tti_mean_open": 7.201350715436506,
+    "pti": 17.868052784254072,
+    "seed": 3,
+    "switches": 6261
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 731,
+    "completed_trips": 6661,
+    "aborted_trips": 1186,
+    "total_delay_s": 1932342.425630141,
+    "total_stops": 28912,
+    "avg_delay_per_trip_s": 141.90475507171357,
+    "entry_wait_s": 3840426.9000000875,
+    "entry_backlog": 1787,
+    "virtual_backlog": 1505.0,
+    "requests": 11685.0,
+    "requests_served": 9893.0,
+    "requests_unroutable": 5.0,
+    "spillback_s": 34108.79999999921,
+    "queued_vehicles": 395,
+    "trips_real_s": 3765140.2999976706,
+    "trips_opt_s": 855038.0638776973,
+    "trips_ratio_sum": 41456.953877622436,
+    "trips_n": 7847,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1125092.3999992243,
+    "aborted_opt_s": 139679.5933308706,
+    "tti_total": 4.40347682642609,
+    "tti_mean": 5.283159663262704,
+    "tti_completed": 3.690524413557819,
+    "tti_total_open": 7.7594907466293765,
+    "tti_mean_open": 7.130532851559931,
+    "pti": 16.335682214922407,
+    "seed": 4,
+    "switches": 6261
+   },
+   {
+    "time_s": 3599.9999999987035,
+    "vehicles": 728,
+    "completed_trips": 6318,
+    "aborted_trips": 1282,
+    "total_delay_s": 1872734.6332424101,
+    "total_stops": 26522,
+    "avg_delay_per_trip_s": 132.25665374444344,
+    "entry_wait_s": 3626725.4000000786,
+    "entry_backlog": 1813,
+    "virtual_backlog": 1526.0,
+    "requests": 11475.0,
+    "requests_served": 9661.0,
+    "requests_unroutable": 1.0,
+    "spillback_s": 35015.19999999899,
+    "queued_vehicles": 302,
+    "trips_real_s": 3385942.999997944,
+    "trips_opt_s": 815137.3592236384,
+    "trips_ratio_sum": 38304.31315301577,
+    "trips_n": 7600,
+    "aborted_offmap": 0,
+    "aborted_real_s": 1187621.09999923,
+    "aborted_opt_s": 156804.77883719956,
+    "tti_total": 4.153831206096134,
+    "tti_mean": 5.04004120434418,
+    "tti_completed": 3.3392269583685303,
+    "tti_total_open": 7.676975635152354,
+    "tti_mean_open": 8.00783852794698,
+    "pti": 14.202480464074803,
+    "seed": 5,
+    "switches": 6261
+   }
+  ]
+ }
+}

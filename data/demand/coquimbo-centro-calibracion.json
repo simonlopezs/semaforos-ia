@@ -1,0 +1,10 @@
+{
+ "doc": "Misma regla que en el corredor Aguirre (A39–A42 de docs/supuestos-modelo.md): las entradas de la Ruta 5 se escalan al TMDA de Vialidad (12.149 veh/día, ambos sentidos) con K = 0,10 y D = 0,60; el sentido punta es la entrada con más demanda en la asignación (aquí la que viene desde La Serena, 1.358 contra 1.025 veh/h a las 7).",
+ "tmda": [
+  {"road": "Ruta 5", "tmda_veh_day": 12149, "k": 0.10, "d_peak": 0.60,
+   "entries": [
+    {"name": "Ruta 5 Norte, entrada este (desde La Serena)", "latlon": [-29.96708, -71.32594], "direction": "peak"},
+    {"name": "Ruta 5 Norte, entrada sur", "latlon": [-29.97154, -71.33898], "direction": "counter"}
+   ]}
+ ]
+}
