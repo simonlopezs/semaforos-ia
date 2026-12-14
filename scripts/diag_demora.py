@@ -61,6 +61,13 @@ FLOW_SC = "c0"            # scenario whose fixed-plan flows calibrate Webster an
 CHUNK_S = 5.0
 TOP_N = int(os.environ.get("DIAG_TOP_N", "10"))   # nodes listed per episode (scripts/audit_top_nodos.py sets 25)
 SAT_MEASURED = 1646.0     # veh/h per lane, measured with the vehicle mix (turning.py)
+# signal_realism (SEMAFOROS_SIGNAL_REALISM, docs/capacidad-semaforos.md): Webster's keyword
+# arguments, its saturation flow and lost time per stage, and the real intergreen per stage.
+# Off: 1800 veh/h, 6 s and 6 s, as before.
+WP: dict = {}
+WP_SAT = SAT_FLOW_LANE
+WP_LOST = 6.0
+IG = 6.0
 
 
 # ---------------------------------------------------------------------------
@@ -288,10 +295,10 @@ def run_job(j: dict) -> dict:
 def plan_variants(flows_mean, groups, webster, cma_json: Path | None = CMA_JSON) -> dict:
     """Plans for the sensitivity table from the fixed-plan flows (the calibration of Webster)."""
     def wc(c):
-        return webster_greens(flows_mean, groups, min_green=5.0, min_cycle=c, max_cycle=c, max_green=60.0)
+        return webster_greens(flows_mean, groups, min_green=5.0, min_cycle=c, max_cycle=c, max_green=60.0, **WP)
     plans = {"webster": webster,
              "webster_C60": wc(60.0), "webster_C90": wc(90.0), "webster_C120": wc(120.0), "webster_C40": wc(40.0),
-             "equal_C60": [[(60.0 - 6.0 * len(g)) / len(g)] * len(g) for g in webster],
+             "equal_C60": [[(60.0 - IG * len(g)) / len(g)] * len(g) for g in webster],
              "swapped": [list(reversed(g)) for g in webster],
              "min5": [[5.0] * len(g) for g in webster]}
     if cma_json:
@@ -419,7 +426,7 @@ def filter_metrics(summ: dict) -> dict:
 def plan_cycles(plan):
     if not plan:
         return None
-    c = sorted({round(sum(g) + 6.0 * len(g)) for g in plan})
+    c = sorted({round(sum(g) + IG * len(g)) for g in plan})
     return c
 
 
@@ -436,9 +443,9 @@ def webster_diag(res: dict, plans: dict) -> dict:
     rows = []
     for g in groups:
         n = len(flows[g[0]])
-        y = [max(flows[k][s] for k in g) / SAT_FLOW_LANE for s in range(n)]
+        y = [max(flows[k][s] for k in g) / WP_SAT for s in range(n)]
         Y = sum(y)
-        L = 6.0 * n
+        L = WP_LOST * n
         c0 = None if Y >= 0.95 else (1.5 * L + 5.0) / (1.0 - Y)
         rows.append({"group": g, "label": nodes[g[0]], "n_stages": n, "y": y, "Y": Y, "L": L, "C_unclamped": c0})
     shared = max(max(MIN_CYCLE_S, min(120.0, r["C_unclamped"] if r["C_unclamped"] else 120.0)) for r in rows)
@@ -447,9 +454,9 @@ def webster_diag(res: dict, plans: dict) -> dict:
     xs, xs_f = [], []
     for k in range(len(web)):
         g = web[k]
-        C = sum(g) + 6.0 * len(g)
+        C = sum(g) + IG * len(g)
         for s in range(len(g)):
-            cap = SAT_FLOW_LANE * g[s] / C
+            cap = WP_SAT * max(g[s] + IG - WP_LOST, 0.1) / C   # effective green
             xs.append({"ctrl": k, "stage": s, "green": g[s], "C": C, "q_webster": wflows[k][s],
                        "q_fixed": flows[k][s], "x_webster": wflows[k][s] / cap if cap else None,
                        "x_fixed_flows": flows[k][s] / cap if cap else None,
@@ -472,7 +479,7 @@ def webster_diag(res: dict, plans: dict) -> dict:
 
 
 def main():
-    global SCEN, FLOW_SC
+    global SCEN, FLOW_SC, WP, WP_SAT, WP_LOST, IG
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/diag-demora.json")
     ap.add_argument("--seeds", default="3001,3002,3003")
@@ -491,6 +498,15 @@ def main():
     ap.add_argument("--stage3", action="store_true", help="add the plan from unconstrained demand flows to --out")
     a = ap.parse_args()
     SCEN = {sc: 1.0 for sc in a.scenarios.split(",")}
+    from src.simulation.config import signal_realism_from_env
+    from src.simulation.signal_realism import webster_params_for_city
+    realism = signal_realism_from_env()
+    WP = webster_params_for_city(a.city or E.Setup().city, realism)
+    WP_SAT = WP.get("sat_flow", SAT_FLOW_LANE)
+    WP_LOST = WP.get("lost_per_stage", 6.0)
+    IG = float(sum(realism["intergreen"])) if realism.get("intergreen") else 6.0
+    if realism:
+        print(f"signal_realism {realism}: Webster sat {WP_SAT:.0f}, lost {WP_LOST:.1f} s/stage, intergreen {IG:.0f} s", flush=True)
     FLOW_SC = a.flows_sc or next(iter(SCEN))
     seeds = [int(s) for s in a.seeds.split(",")]
     t0 = time.time()
@@ -511,7 +527,7 @@ def main():
                 fl = [[mean([r["stage_flows"][k][s] for r in lo]) / 0.6 for s in range(len(lo[0]["stage_flows"][k]))]
                       for k in range(n_ctrl)]
                 d["flows_unconstrained_c0"] = fl
-                pl = webster_greens(fl, lo[0]["groups"], min_green=5.0, max_green=60.0)
+                pl = webster_greens(fl, lo[0]["groups"], min_green=5.0, max_green=60.0, **WP)
                 plans["webster_unconstrained"] = pl
                 jobs = [{"sc": sc, "seed": s, "name": "webster_unconstrained", "plan": pl} for sc in SCEN for s in seeds]
                 res["webster_unconstrained"] = list(ex.map(run_job, J(jobs), chunksize=1))
@@ -552,7 +568,7 @@ def main():
             res.setdefault(r["name"], []).append(r)
             if i % 6 == 0:
                 print(f"{i + 1}/{len(jobs)} {time.time() - t0:.0f}s", flush=True)
-    Path(a.out).write_text(json.dumps({"doc": __doc__, "args": vars(a), "seeds": seeds, "scenarios": SCEN, "runs": res,
+    Path(a.out).write_text(json.dumps({"doc": __doc__, "args": vars(a), "signal_realism": realism, "webster_params": {k: v for k, v in WP.items() if k != "stage_min_greens"}, "seeds": seeds, "scenarios": SCEN, "runs": res,
                                        "plans": plans, "flows_mean_c0_fixed": flows_mean,
                                        "summary": summarize(res, plans),
                                        "wall_s": time.time() - t0}, indent=1, default=float))

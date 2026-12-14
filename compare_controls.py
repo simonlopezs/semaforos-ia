@@ -27,6 +27,8 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from src.simulation.control import webster_greens
+from src.simulation.config import signal_realism_from_env
+from src.simulation.signal_realism import webster_params_for_city
 from src.simulation.parallel import EnvSpec, run_many
 
 AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
@@ -63,6 +65,9 @@ def parse_args() -> argparse.Namespace:
 
 def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
     config = {"traffic_level": args.traffic, "max_vehicles": 3000}
+    realism = signal_realism_from_env()
+    if realism:   # SEMAFOROS_SIGNAL_REALISM: explicit, so the run cache tells the variants apart
+        config["signal_realism"] = realism
     if args.grid:
         return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
                        randomize_signals=False, warmup_s=args.warmup, engine=args.engine)
@@ -171,7 +176,8 @@ def main() -> None:
     greens = webster_greens(flows, fixed_runs[0]["groups"],
                             **({"min_green": args.min_green} if args.min_green is not None else {}),
                             **({"min_cycle": args.min_cycle} if args.min_cycle is not None else {}),
-                            max_green=args.max_green)
+                            max_green=args.max_green,
+                            **webster_params_for_city(args.city if not args.grid else None))
 
     # 2. The other strategies, all in one batch
     specs, labels = [], []

@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.8586003769032806,
+     "se": 0.11715391169875301
+    },
+    "tti_a_open": {
+     "mean": 5.11704451057507,
+     "se": 0.1475843658580559
+    },
+    "spillback_s": {
+     "mean": 25853.666666666697,
+     "se": 837.1330844681459
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 267.3333333333333,
+     "se": 10.47748909700114
+    },
+    "tti_completed": {
+     "mean": 2.8890489525243446,
+     "se": 0.025100613334319434
+    },
+    "completed_trips": {
+     "mean": 9447.333333333334,
+     "se": 166.17293535484185
+    },
+    "aborted_trips": {
+     "mean": 1229.3333333333333,
+     "se": 151.13165709995303
+    },
+    "completion_ratio": {
+     "mean": 0.7925044530970365,
+     "se": 0.015264285280337672
+    },
+    "entry_backlog": {
+     "mean": 364.3333333333333,
+     "se": 16.75642497007574
+    },
+    "entry_wait_veh_h": {
+     "mean": 220.2118333333298,
+     "se": 21.755865871843493
+    },
+    "delay_per_request_s": {
+     "mean": 336.28020416151975,
+     "se": 14.918296043103835
+    },
+    "robust": {
+     "mean": 3.8586003769032806,
+     "p90": 4.027213775182856,
+     "J": 3.9429070760430687,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link",
+      224
+     ],
+     [
+      "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      192
+     ],
+     [
+      "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris",
+      127
+     ],
+     [
+      "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link",
+      126
+     ],
+     [
+      "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      109
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      79
+     ],
+     [
+      "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad",
+      72
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed",
+      69
+     ],
+     [
+      "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris",
+      69
+     ],
+     [
+      "R. Angel Jara \u2192 Manuel Magallanes / R. Angel Jara / Ramon Angel Jara",
+      65
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 3.782475391057186,
+     "se": 0.07276122417565022
+    },
+    "tti_a_open": {
+     "mean": 4.732019641068319,
+     "se": 0.16687438655529963
+    },
+    "spillback_s": {
+     "mean": 27848.333333333198,
+     "se": 3876.9310961692067
+    },
+    "virtual_backlog": {
+     "mean": 176.33333333333334,
+     "se": 20.867305634519386
+    },
+    "tti_completed": {
+     "mean": 2.894926966415317,
+     "se": 0.04604371342365718
+    },
+    "completed_trips": {
+     "mean": 9290.666666666666,
+     "se": 184.8353621770226
+    },
+    "aborted_trips": {
+     "mean": 1265.3333333333333,
+     "se": 154.49847176518537
+    },
+    "completion_ratio": {
+     "mean": 0.7777292271622699,
+     "se": 0.013807335600905937
+    },
+    "entry_backlog": {
+     "mean": 257.3333333333333,
+     "se": 46.455474500979015
+    },
+    "entry_wait_veh_h": {
+     "mean": 138.32162962962744,
+     "se": 21.693987600309303
+    },
+    "delay_per_request_s": {
+     "mean": 324.6416033019057,
+     "se": 10.020740433573343
+    },
+    "robust": {
+     "mean": 3.782475391057186,
+     "p90": 3.862883635361969,
+     "J": 3.8226795132095774,
+     "J_pct_vs_webster": -3.049211166146637
+    },
+    "pct_vs_webster": {
+     "mean": -1.8045862178518222,
+     "se": 3.4045095098294014,
+     "wins": 2,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 3.8081976992598077,
+   "tti_a_open": 5.195160331373394,
+   "spillback_s": 24736.800000000003,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 270.0,
+   "tti_completed": 2.8832235421257373,
+   "completed_trips": 9616,
+   "aborted_trips": 1169,
+   "completion_ratio": 0.8057650410591587,
+   "entry_backlog": 378,
+   "entry_wait_veh_h": 215.131027777771,
+   "delay_per_request_s": 333.09572555213714,
+   "abort_top": [
+    {
+     "dir": 1208,
+     "n": 71,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1143,
+     "n": 67,
+     "label": "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    },
+    {
+     "dir": 286,
+     "n": 51,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1222,
+     "n": 49,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1032,
+     "n": 43,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 240,
+     "n": 37,
+     "label": "Huanhual\u00ed \u2192 Huanhual\u00ed / Las Am\u00e9ricas"
+    },
+    {
+     "dir": 1072,
+     "n": 35,
+     "label": "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1490,
+     "n": 29,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 599,
+     "n": 29,
+     "label": "Manuel Magallanes \u2192 Manuel Magallanes / R. Angel Jara / Ramon Angel Jara"
+    },
+    {
+     "dir": 812,
+     "n": 22,
+     "label": "R. Angel Jara \u2192 Manuel Magallanes / R. Angel Jara / Ramon Angel Jara"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 3.637782357740879,
+   "tti_a_open": 4.936962326823388,
+   "spillback_s": 20317.000000000004,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 202.0,
+   "tti_completed": 2.832973769871423,
+   "completed_trips": 9651,
+   "aborted_trips": 988,
+   "completion_ratio": 0.8049207673060884,
+   "entry_backlog": 344,
+   "entry_wait_veh_h": 172.84422222221798,
+   "delay_per_request_s": 305.74329187817216,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.081967794163618,
+   "tti_a_open": 5.324495979394888,
+   "spillback_s": 27492.30000000008,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 284.0,
+   "tti_completed": 2.9351434920355777,
+   "completed_trips": 9115,
+   "aborted_trips": 1516,
+   "completion_ratio": 0.762060028425717,
+   "entry_backlog": 384,
+   "entry_wait_veh_h": 260.1767222222221,
+   "delay_per_request_s": 363.56409566062723,
+   "abort_top": [
+    {
+     "dir": 286,
+     "n": 114,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1208,
+     "n": 81,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1490,
+     "n": 73,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 1266,
+     "n": 69,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 1125,
+     "n": 69,
+     "label": "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris"
+    },
+    {
+     "dir": 1072,
+     "n": 53,
+     "label": "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 598,
+     "n": 51,
+     "label": "Manuel Magallanes \u2192 Huanhual\u00ed / Manuel Magallanes"
+    },
+    {
+     "dir": 812,
+     "n": 43,
+     "label": "R. Angel Jara \u2192 Manuel Magallanes / R. Angel Jara / Ramon Angel Jara"
+    },
+    {
+     "dir": 1100,
+     "n": 42,
+     "label": "Monse\u00f1or Subercaseaux \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    },
+    {
+     "dir": 1143,
+     "n": 40,
+     "label": "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 3.8413856949709566,
+   "tti_a_open": 4.857671191235842,
+   "spillback_s": 30016.79999999996,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 192.0,
+   "tti_completed": 2.866899990930966,
+   "completed_trips": 9039,
+   "aborted_trips": 1286,
+   "completion_ratio": 0.7599630065579284,
+   "entry_backlog": 243,
+   "entry_wait_veh_h": 143.82061111111054,
+   "delay_per_request_s": 328.3126896554278,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 3.685635637286416,
+   "tti_a_open": 4.831477220956929,
+   "spillback_s": 25331.90000000001,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 248.0,
+   "tti_completed": 2.8487798234117196,
+   "completed_trips": 9611,
+   "aborted_trips": 1003,
+   "completion_ratio": 0.8096882898062342,
+   "entry_backlog": 331,
+   "entry_wait_veh_h": 185.32774999999623,
+   "delay_per_request_s": 312.1807912717948,
+   "abort_top": [
+    {
+     "dir": 286,
+     "n": 59,
+     "label": "Avenida Juan Soldado \u2192 Avenida El Santo / Avenida Juan Soldado / secondary_link"
+    },
+    {
+     "dir": 1208,
+     "n": 40,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1222,
+     "n": 30,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1032,
+     "n": 29,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 728,
+     "n": 26,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 274,
+     "n": 24,
+     "label": "\u00c1nima de Diego \u2192 Paul Harris / \u00c1nima de Diego"
+    },
+    {
+     "dir": 1490,
+     "n": 24,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 200,
+     "n": 21,
+     "label": "Justo Donoso \u2192 Justo Donoso"
+    },
+    {
+     "dir": 1072,
+     "n": 21,
+     "label": "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1143,
+     "n": 20,
+     "label": "Paul Harris \u2192 Avenida Jos\u00e9 Manuel Balmaceda / Monse\u00f1or Subercaseaux / Paul Harris"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 3.8682581204597217,
+   "tti_a_open": 4.401425405145726,
+   "spillback_s": 33211.19999999964,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 135.0,
+   "tti_completed": 2.9849071384435613,
+   "completed_trips": 9182,
+   "aborted_trips": 1522,
+   "completion_ratio": 0.7683039076227931,
+   "entry_backlog": 185,
+   "entry_wait_veh_h": 98.30005555555383,
+   "delay_per_request_s": 339.86882837211715,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 100.25187921524048
+}

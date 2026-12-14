@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 5.065146583862933,
+     "se": 0.1672693426817052
+    },
+    "tti_a_open": {
+     "mean": 7.0816435451704605,
+     "se": 0.3338306353327994
+    },
+    "spillback_s": {
+     "mean": 34339.43333333266,
+     "se": 879.3077207541368
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 209.0,
+     "se": 18.448125469362285
+    },
+    "tti_completed": {
+     "mean": 3.3505944154113467,
+     "se": 0.12887706822547196
+    },
+    "completed_trips": {
+     "mean": 6446.666666666667,
+     "se": 36.190852128373244
+    },
+    "aborted_trips": {
+     "mean": 1753.6666666666667,
+     "se": 45.739601125404576
+    },
+    "completion_ratio": {
+     "mean": 0.719641821282789,
+     "se": 0.004679588400234102
+    },
+    "entry_backlog": {
+     "mean": 359.3333333333333,
+     "se": 55.4807273844811
+    },
+    "entry_wait_veh_h": {
+     "mean": 178.3844722222215,
+     "se": 28.671458334273865
+    },
+    "delay_per_request_s": {
+     "mean": 334.7369175888344,
+     "se": 13.471449577421737
+    },
+    "robust": {
+     "mean": 5.065146583862933,
+     "p90": 5.274802726724293,
+     "J": 5.169974655293613,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      648
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      530
+     ],
+     [
+      "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+      457
+     ],
+     [
+      "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera",
+      265
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link",
+      207
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte",
+      192
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+      153
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed",
+      117
+     ],
+     [
+      "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes",
+      51
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier",
+      48
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 5.209776506113924,
+     "se": 0.1382345251158269
+    },
+    "tti_a_open": {
+     "mean": 6.993984008801445,
+     "se": 0.29508060600753017
+    },
+    "spillback_s": {
+     "mean": 35710.76666666576,
+     "se": 622.613388156032
+    },
+    "virtual_backlog": {
+     "mean": 166.66666666666666,
+     "se": 32.885322629471716
+    },
+    "tti_completed": {
+     "mean": 3.705562780314692,
+     "se": 0.06237678821729127
+    },
+    "completed_trips": {
+     "mean": 6560.666666666667,
+     "se": 49.63309827569144
+    },
+    "aborted_trips": {
+     "mean": 1736.6666666666667,
+     "se": 50.41604682814568
+    },
+    "completion_ratio": {
+     "mean": 0.7315823772894022,
+     "se": 0.006294719842879824
+    },
+    "entry_backlog": {
+     "mean": 289.3333333333333,
+     "se": 42.880972211200834
+    },
+    "entry_wait_veh_h": {
+     "mean": 154.8990740740761,
+     "se": 22.00187400556728
+    },
+    "delay_per_request_s": {
+     "mean": 350.0184690951134,
+     "se": 12.990195414618936
+    },
+    "robust": {
+     "mean": 5.209776506113924,
+     "p90": 5.38275761903546,
+     "J": 5.296267062574692,
+     "J_pct_vs_webster": 2.442805152860217
+    },
+    "pct_vs_webster": {
+     "mean": 3.0810043052819207,
+     "se": 4.386800276345634,
+     "wins": 1,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 5.307627318228006,
+   "tti_a_open": 7.639174290740633,
+   "spillback_s": 34510.2999999994,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 245.0,
+   "tti_completed": 3.4955760937949587,
+   "completed_trips": 6436,
+   "aborted_trips": 1721,
+   "completion_ratio": 0.7142381533681057,
+   "entry_backlog": 470,
+   "entry_wait_veh_h": 231.63163888888343,
+   "delay_per_request_s": 353.07101893787933,
+   "abort_top": [
+    {
+     "dir": 464,
+     "n": 211,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 348,
+     "n": 135,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 72,
+     "n": 106,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 280,
+     "n": 88,
+     "label": "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera"
+    },
+    {
+     "dir": 1090,
+     "n": 57,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 2,
+     "n": 54,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 210,
+     "n": 52,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 406,
+     "n": 51,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 1092,
+     "n": 45,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 166,
+     "n": 42,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 5.4096217720835895,
+   "tti_a_open": 7.29664773599493,
+   "spillback_s": 35141.69999999914,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 219.0,
+   "tti_completed": 3.7840978080818224,
+   "completed_trips": 6470,
+   "aborted_trips": 1792,
+   "completion_ratio": 0.7190486774838853,
+   "entry_backlog": 367,
+   "entry_wait_veh_h": 190.00566666666836,
+   "delay_per_request_s": 365.35588119013886,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.744308072651349,
+   "tti_a_open": 6.4847614012649615,
+   "spillback_s": 32738.19999999924,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 198.0,
+   "tti_completed": 3.093541578931415,
+   "completed_trips": 6514,
+   "aborted_trips": 1696,
+   "completion_ratio": 0.7289615040286481,
+   "entry_backlog": 297,
+   "entry_wait_veh_h": 133.32961111111422,
+   "delay_per_request_s": 308.4720481369573,
+   "abort_top": [
+    {
+     "dir": 464,
+     "n": 219,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 348,
+     "n": 161,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 72,
+     "n": 103,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 280,
+     "n": 95,
+     "label": "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera"
+    },
+    {
+     "dir": 1090,
+     "n": 67,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 210,
+     "n": 61,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 166,
+     "n": 53,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 1164,
+     "n": 51,
+     "label": "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes"
+    },
+    {
+     "dir": 406,
+     "n": 49,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 418,
+     "n": 48,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 5.275301006842944,
+   "tti_a_open": 7.281415969267632,
+   "spillback_s": 36954.49999999913,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 175.0,
+   "tti_completed": 3.7502403567290505,
+   "completed_trips": 6571,
+   "aborted_trips": 1782,
+   "completion_ratio": 0.7368244000897062,
+   "entry_backlog": 282,
+   "entry_wait_veh_h": 160.3216944444526,
+   "delay_per_request_s": 360.5103900577147,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 5.143504360709445,
+   "tti_a_open": 7.120994943505787,
+   "spillback_s": 35769.79999999934,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 184.0,
+   "tti_completed": 3.4626655735076652,
+   "completed_trips": 6390,
+   "aborted_trips": 1844,
+   "completion_ratio": 0.7157258064516129,
+   "entry_backlog": 311,
+   "entry_wait_veh_h": 170.19216666666682,
+   "delay_per_request_s": 342.6676856916666,
+   "abort_top": [
+    {
+     "dir": 464,
+     "n": 218,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 348,
+     "n": 161,
+     "label": "Avenida Jos\u00e9 Manuel Balmaceda \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 72,
+     "n": 150,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1090,
+     "n": 83,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 280,
+     "n": 82,
+     "label": "Los Carrera \u2192 Avenida Francisco de Aguirre / Los Carrera"
+    },
+    {
+     "dir": 2,
+     "n": 63,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 210,
+     "n": 58,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 406,
+     "n": 53,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 166,
+     "n": 52,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 600,
+     "n": 48,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.944406739415237,
+   "tti_a_open": 6.403888321141775,
+   "spillback_s": 35036.099999999016,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 106.0,
+   "tti_completed": 3.582350176133204,
+   "completed_trips": 6641,
+   "aborted_trips": 1636,
+   "completion_ratio": 0.7388740542946151,
+   "entry_backlog": 219,
+   "entry_wait_veh_h": 114.36986111110743,
+   "delay_per_request_s": 324.18913603748655,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 45.23549151420593
+}

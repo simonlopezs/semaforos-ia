@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "c0": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 3.851721666101001,
+     "se": 0.10851664924090654
+    },
+    "tti_a_open": {
+     "mean": 5.416583992302447,
+     "se": 0.5155263325554684
+    },
+    "spillback_s": {
+     "mean": 28000.13333333304,
+     "se": 1235.3038092352167
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 113.0,
+     "se": 35.51056180912941
+    },
+    "tti_completed": {
+     "mean": 3.0191813725702272,
+     "se": 0.0292249645087111
+    },
+    "completed_trips": {
+     "mean": 7732.0,
+     "se": 68.1102048154313
+    },
+    "aborted_trips": {
+     "mean": 759.0,
+     "se": 36.67878587594379
+    },
+    "completion_ratio": {
+     "mean": 0.8513413436552129,
+     "se": 0.011810172928565899
+    },
+    "entry_backlog": {
+     "mean": 209.33333333333334,
+     "se": 50.207347846483366
+    },
+    "entry_wait_veh_h": {
+     "mean": 109.4606388888872,
+     "se": 28.722960277485736
+    },
+    "delay_per_request_s": {
+     "mean": 237.6365250722325,
+     "se": 6.488302734889264
+    },
+    "robust": {
+     "mean": 3.851721666101001,
+     "p90": 3.995449617651,
+     "J": 3.9235856418760005,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio",
+      286
+     ],
+     [
+      "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre",
+      104
+     ],
+     [
+      "Avenida Estadio \u2192 Avenida Estadio / Huanhual\u00ed",
+      100
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      88
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+      76
+     ],
+     [
+      "Juan Antonio R\u00edos \u2192 Avenida Estadio / Juan Antonio R\u00edos",
+      60
+     ],
+     [
+      "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link",
+      40
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda",
+      35
+     ],
+     [
+      "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link",
+      26
+     ],
+     [
+      "Huanhual\u00ed \u2192 Avenida Estadio / Huanhual\u00ed",
+      26
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 4.694575967898875,
+     "se": 0.08564826245156998
+    },
+    "tti_a_open": {
+     "mean": 5.574471355011224,
+     "se": 0.25850179943468166
+    },
+    "spillback_s": {
+     "mean": 36205.39999999935,
+     "se": 240.29986128440027
+    },
+    "virtual_backlog": {
+     "mean": 103.0,
+     "se": 23.302360395462088
+    },
+    "tti_completed": {
+     "mean": 3.5387911227672544,
+     "se": 0.08535414692416685
+    },
+    "completed_trips": {
+     "mean": 6775.333333333333,
+     "se": 103.88669041048736
+    },
+    "aborted_trips": {
+     "mean": 1532.3333333333333,
+     "se": 135.11024305276703
+    },
+    "completion_ratio": {
+     "mean": 0.7526756893706951,
+     "se": 0.011334782129127393
+    },
+    "entry_backlog": {
+     "mean": 178.66666666666666,
+     "se": 33.5476443948669
+    },
+    "entry_wait_veh_h": {
+     "mean": 102.89778703703769,
+     "se": 27.213009816316752
+    },
+    "delay_per_request_s": {
+     "mean": 311.94060094017806,
+     "se": 8.126812462058982
+    },
+    "robust": {
+     "mean": 4.694575967898875,
+     "p90": 4.787828358515207,
+     "J": 4.741202163207041,
+     "J_pct_vs_webster": 20.838503245722716
+    },
+    "pct_vs_webster": {
+     "mean": 21.956587925735633,
+     "se": 1.4591201177390734,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 3.8789619492848693,
+   "tti_a_open": 5.067502527144772,
+   "spillback_s": 28429.499999999734,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 112.0,
+   "tti_completed": 3.075005762790887,
+   "completed_trips": 7773,
+   "aborted_trips": 813,
+   "completion_ratio": 0.8370665517984062,
+   "entry_backlog": 199,
+   "entry_wait_veh_h": 81.13344444444402,
+   "delay_per_request_s": 239.03837382946043,
+   "abort_top": [
+    {
+     "dir": 1182,
+     "n": 118,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 564,
+     "n": 33,
+     "label": "Avenida Estadio \u2192 Avenida Estadio / Huanhual\u00ed"
+    },
+    {
+     "dir": 464,
+     "n": 28,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 72,
+     "n": 27,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1090,
+     "n": 26,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / trunk_link"
+    },
+    {
+     "dir": 1244,
+     "n": 24,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 654,
+     "n": 20,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 290,
+     "n": 19,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Manuel Antonio Matta"
+    },
+    {
+     "dir": 1286,
+     "n": 18,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 526,
+     "n": 17,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Pedro Pablo Mu\u00f1oz"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "c0",
+   "tti_b_open": 4.766638727922554,
+   "tti_a_open": 5.309971730319104,
+   "spillback_s": 35911.69999999954,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 58.0,
+   "tti_completed": 3.641241134116036,
+   "completed_trips": 6572,
+   "aborted_trips": 1790,
+   "completion_ratio": 0.7319300590266177,
+   "entry_backlog": 126,
+   "entry_wait_veh_h": 63.69341666666694,
+   "delay_per_request_s": 318.74942462113796,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 3.6516315142756013,
+   "tti_a_open": 4.750940937435464,
+   "spillback_s": 25678.399999999754,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 52.0,
+   "tti_completed": 3.0062699689048475,
+   "completed_trips": 7824,
+   "aborted_trips": 775,
+   "completion_ratio": 0.8747763864042933,
+   "entry_backlog": 128,
+   "entry_wait_veh_h": 80.34372222222223,
+   "delay_per_request_s": 225.76329868440354,
+   "abort_top": [
+    {
+     "dir": 1182,
+     "n": 101,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 464,
+     "n": 76,
+     "label": "Andr\u00e9s Bello \u2192 Andr\u00e9s Bello / Avenida Francisco de Aguirre"
+    },
+    {
+     "dir": 72,
+     "n": 34,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 573,
+     "n": 33,
+     "label": "Juan Antonio R\u00edos \u2192 Avenida Estadio / Juan Antonio R\u00edos"
+    },
+    {
+     "dir": 1244,
+     "n": 27,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1286,
+     "n": 22,
+     "label": "Ruta 5 Norte \u2192 Ruta 5 Norte / trunk_link"
+    },
+    {
+     "dir": 406,
+     "n": 19,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 706,
+     "n": 18,
+     "label": "Ruta 5 Norte \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1278,
+     "n": 17,
+     "label": "Ruta 5 Norte \u2192 Avenida Francisco de Aguirre / Ruta 5 Norte"
+    },
+    {
+     "dir": 564,
+     "n": 16,
+     "label": "Avenida Estadio \u2192 Avenida Estadio / Huanhual\u00ed"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "c0",
+   "tti_b_open": 4.523963409610703,
+   "tti_a_open": 5.322014132932125,
+   "spillback_s": 36022.799999999275,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 115.0,
+   "tti_completed": 3.3693122056462115,
+   "completed_trips": 6840,
+   "aborted_trips": 1474,
+   "completion_ratio": 0.7551335835725326,
+   "entry_backlog": 169,
+   "entry_wait_veh_h": 89.8058333333342,
+   "delay_per_request_s": 295.7547501180485,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.024571534742533,
+   "tti_a_open": 6.431308512327104,
+   "spillback_s": 29892.49999999964,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 175.0,
+   "tti_completed": 2.976268386014947,
+   "completed_trips": 7599,
+   "aborted_trips": 689,
+   "completion_ratio": 0.8421810927629392,
+   "entry_backlog": 301,
+   "entry_wait_veh_h": 166.90474999999532,
+   "delay_per_request_s": 248.10790270283343,
+   "abort_top": [
+    {
+     "dir": 1182,
+     "n": 67,
+     "label": "Avenida Estadio \u2192 Avenida Amun\u00e1tegui / Avenida Estadio"
+    },
+    {
+     "dir": 564,
+     "n": 51,
+     "label": "Avenida Estadio \u2192 Avenida Estadio / Huanhual\u00ed"
+    },
+    {
+     "dir": 573,
+     "n": 27,
+     "label": "Juan Antonio R\u00edos \u2192 Avenida Estadio / Juan Antonio R\u00edos"
+    },
+    {
+     "dir": 72,
+     "n": 27,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 584,
+     "n": 26,
+     "label": "Huanhual\u00ed \u2192 Avenida Estadio / Huanhual\u00ed"
+    },
+    {
+     "dir": 1244,
+     "n": 25,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1164,
+     "n": 23,
+     "label": "Manuel Magallanes \u2192 Carlos Lambert / Manuel Magallanes"
+    },
+    {
+     "dir": 2,
+     "n": 17,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 406,
+     "n": 16,
+     "label": "Avenida Francisco de Aguirre \u2192 Avenida Francisco de Aguirre / Avenida Jos\u00e9 Manuel Balmaceda"
+    },
+    {
+     "dir": 570,
+     "n": 16,
+     "label": "Avenida Estadio \u2192 Avenida Estadio / Wenceslao Vargas"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "c0",
+   "tti_b_open": 4.793125766163371,
+   "tti_a_open": 6.091428201782444,
+   "spillback_s": 36681.69999999924,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 136.0,
+   "tti_completed": 3.605820028539516,
+   "completed_trips": 6914,
+   "aborted_trips": 1333,
+   "completion_ratio": 0.7709634255129348,
+   "entry_backlog": 241,
+   "entry_wait_veh_h": 155.19411111111188,
+   "delay_per_request_s": 321.3176280813476,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 40.18952417373657
+}
