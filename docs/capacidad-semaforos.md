@@ -184,8 +184,9 @@ Francisco de Aguirre con paraderos cerca de la esquina. Esfuerzo: ~1 día (impor
 - **Entreverde**: confirmar en el Manual de Señalización de Tránsito (cap. 4) si 3 + 2 s; hoy 4 + 2.
 - Límites: 3 semillas (±4 % entre planes) y solo c0; el tiempo perdido «medido» (8,5 s) es el de un cruce de una pista (con 2 pistas
   6,1 s); la x del diagnóstico usa 1.646 veh/h para todas las pistas y no descuenta el conflicto peatonal de los virajes (subestima x
-  en accesos con muchos virajes); 3–4 etapas y pistas exclusivas de viraje siguen sin modelarse; el núcleo de prueba se compiló aparte
-  (`build/realism-core`) y no reemplaza al instalado.
+  en accesos con muchos virajes); 3–4 etapas y pistas exclusivas de viraje siguen sin modelarse; las corridas usaron un núcleo compilado aparte
+  (`build/realism-core`); después se instaló en `.venv` el núcleo de `b91a234` (con A52), verificado bit a bit con todo apagado
+  (Webster c0, centro-este, semilla 3001: TTI B abierto 4,29668, 8.470 viajes, igual que `results/diag-la-serena-centro-este.json`).
 
 Archivos: `results/realism/<variante>/{controls,diag,mp}-<sector>*.json`, `results/realism/resumen-<sector>.json`; mediciones del
 cruce en la sección 1 (`scripts/capacidad_semaforos.py`).
