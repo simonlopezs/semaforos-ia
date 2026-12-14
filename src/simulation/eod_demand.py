@@ -2,8 +2,8 @@
 Real working-day demand from the EOD 2010 survey (data/demand/eod2010-laboral.json,
 made by cities/eod_import.py) on an OSM network (the whole conurbation or a cut-out).
 
-    city = build_osm_city("data/cities/la-serena-aguirre-ruta5.json")
-    demand, info = apply_eod_demand(city, "data/cities/la-serena-aguirre-ruta5.json",
+    city = build_osm_city("data/cities/la-serena-aguirre-ruta5-v1.json")
+    demand, info = apply_eod_demand(city, "data/cities/la-serena-aguirre-ruta5-v1.json",
                                     month=2, start_hour=7.5)
 
 What it does:
@@ -178,13 +178,16 @@ def apply_eod_demand(
     cordon_path: str | Path | None = None,
     static: bool = False,
     static_hour: int | None = None,
+    calibration_path: str | Path | None = None,
 ) -> tuple[DemandModel, dict]:
     """`static`: the demand of the busiest hour, constant all run long
     (docs/supuestos-modelo.md, punto 1); `static_hour`: freeze another hour of
     the table instead of the busiest one (time-of-day Webster plans, A35). `cordon_path`: cordon matrix from assignment.py; by default
     data/demand/<network>-cordon.json if it exists. With it, trips that
     enter, leave or cross the map follow routes on the whole conurbation
-    instead of straight lines."""
+    instead of straight lines. `calibration_path`: entries scaled to a daily
+    count (`_calibrate_entries`); by default data/demand/<network>-calibracion.json
+    if it exists."""
     net = json.loads(Path(network_path).read_text())
     eod = json.loads(Path(eod_path).read_text())
     rng = random.Random(seed)
@@ -417,6 +420,12 @@ def apply_eod_demand(
                     add(h, entries[b], [y for _, y in points[zid]], v * a / att_tot, intercity=True)
                 stats["intercity"] += v * (2 if others else 1)
 
+    # Entries scaled to a daily count (TMDA): data/demand/<network>-calibracion.json
+    if calibration_path is None:
+        auto = DEFAULT_EOD.parent / f"{Path(network_path).stem}-calibracion.json"
+        calibration_path = auto if auto.exists() else None
+    calibration = _calibrate_entries(od, entries, xy, calibration_path) if calibration_path else []
+
     # Vehicle mix per origin: urban mix blended with the intercity one by
     # the share of intercity trips it emits (zone points of a cut-out get
     # intercity trips too: the cordon follows them to their destination)
@@ -442,6 +451,7 @@ def apply_eod_demand(
         "points": sum(len(p) for p in points.values()),
         "month": month, "growth": growth,
         "cordon": Path(cordon_path).name if cordon_path else None,
+        "calibration": calibration,
         "urban_month_factor": round(urban_f, 3), "intercity_month_factor": round(inter_f, 3),
         "intercity_heavy_share": round(heavy_share(month), 3),
         "heavy_share": round(heavy / (sum(emitted.values()) or 1.0), 3),
@@ -450,6 +460,42 @@ def apply_eod_demand(
                                 default=0.0)),
     }
     return demand, info
+
+
+def _calibrate_entries(od, entries, xy, path) -> list[dict]:
+    """Scale the trips from some border entries so that their demand in the
+    busiest hour of the table matches a daily count (TMDA): target =
+    TMDA x K (share of the day in the peak hour) x D (share of the peak
+    direction, or 1 - D for the other one). The same factor applies to every
+    hour of the entry (it keeps the survey's hourly profile and the
+    destinations). File:
+      {"tmda": [{"road", "tmda_veh_day", "k", "d_peak",
+                 "entries": [{"name", "latlon": [lat, lon], "direction": "peak" | "counter"}]}]}
+    (docs/supuestos-modelo.md, A39-A42)."""
+    cfg = json.loads(Path(path).read_text())
+    peak = max(od, key=lambda h: sum(sum(r.values()) for r in od[h].values()))
+    out = []
+    for road in cfg.get("tmda", []):
+        for ent in road["entries"]:
+            p = xy(*ent["latlon"])
+            best = min(entries, key=lambda b: math.dist(b, p), default=None)
+            if best is None or math.dist(best, p) > 60.0:
+                raise ValueError(f"calibration entry {ent['name']} is not a border entry of the network")
+            sids = entries[best]
+            share = road["d_peak"] if ent["direction"] == "peak" else 1.0 - road["d_peak"]
+            target = road["tmda_veh_day"] * road["k"] * share
+            before = sum(sum(od[peak].get(sid, {}).values()) for sid in sids)
+            f = target / before if before > 0 else 1.0
+            for h in od:
+                for sid in sids:
+                    row = od[h].get(sid)
+                    if row:
+                        for did in row:
+                            row[did] *= f
+            out.append({"name": ent["name"], "road": road["road"], "hour": peak,
+                        "before_veh_h": round(before, 1), "target_veh_h": round(target, 1),
+                        "factor": round(f, 4)})
+    return out
 
 
 def _demo() -> None:

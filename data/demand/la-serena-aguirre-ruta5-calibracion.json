@@ -1,0 +1,10 @@
+{
+ "doc": "Calibración de la demanda del recorte con el único dato de conteo que hay en el repo: el TMDA de Vialidad de la Ruta 5 Coquimbo–La Serena (2018). Lo aplica src/simulation/eod_demand.py (_calibrate_entries): demanda de la hora punta de cada entrada = TMDA x K x D (D para el sentido punta, 1 - D para el otro), con el mismo factor en todas las horas. Supuestos A39–A42 de docs/supuestos-modelo.md.",
+ "tmda": [
+  {"road": "Ruta 5", "tmda_veh_day": 12149, "k": 0.10, "d_peak": 0.60,
+   "entries": [
+    {"name": "Ruta 5 Norte, entrada sur (desde Coquimbo, hacia el norte)", "latlon": [-29.91475, -71.26081], "direction": "peak"},
+    {"name": "Ruta 5 Norte, entrada norte (hacia el sur)", "latlon": [-29.89677, -71.25608], "direction": "counter"}
+   ]}
+ ]
+}

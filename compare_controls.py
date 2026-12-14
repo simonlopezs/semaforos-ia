@@ -29,7 +29,7 @@ from pathlib import Path
 from src.simulation.control import webster_greens
 from src.simulation.parallel import EnvSpec, run_many
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 
 
 def parse_args() -> argparse.Namespace:
@@ -40,6 +40,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--start-hour", type=float, default=7.5)
     p.add_argument("--dynamic", action="store_true",
                    help="demand follows the clock from --start-hour (default: static peak hour)")
+    p.add_argument("--static-hour", type=int, default=None,
+                   help="static demand: this hour of the table (default: the busiest)")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--warmup", type=float, default=900.0, help="s before measuring")
     p.add_argument("--seconds", type=float, default=3600.0, help="s measured")
@@ -63,7 +65,8 @@ def base_spec(args: argparse.Namespace, seed: int) -> EnvSpec:
         return EnvSpec(seed=seed, config=config, profile="flat", start_hour=args.start_hour,
                        randomize_signals=False, warmup_s=args.warmup, engine=args.engine)
     return EnvSpec(seed=seed, city=args.city, config=config, demand="eod",
-                   demand_options={} if args.dynamic else {"static": True},
+                   demand_options={} if args.dynamic else {
+                       "static": True, **({"static_hour": args.static_hour} if args.static_hour is not None else {})},
                    start_hour=args.start_hour, randomize_signals=False, warmup_s=args.warmup,
                    engine=args.engine)
 
@@ -110,7 +113,16 @@ def cached_run_many(specs: list[EnvSpec], seconds: float, **kw) -> list[dict]:
             del d["engine"]  # keys from before the engine field stay valid
         if d.get("world") is None:
             del d["world"]   # same for the world field (no randomization)
-        key = json.dumps([d, seconds], sort_keys=True)
+        # the files behind the spec, by content: a regenerated city or a new
+        # demand calibration must not hit runs of the old one
+        files = []
+        if spec.city:
+            stem = Path(spec.city).stem
+            for f in (Path(spec.city), Path(f"data/demand/{stem}-cordon.json"),
+                      Path(f"data/demand/{stem}-calibracion.json")):
+                if f.exists():
+                    files.append(hashlib.sha1(f.read_bytes()).hexdigest()[:12])
+        key = json.dumps([d, seconds] + ([files] if files else []), sort_keys=True)
         return CACHE / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 
     results: list = [None] * len(specs)

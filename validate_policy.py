@@ -39,7 +39,10 @@ WEBSTER_TOD_JSON = Path("results/webster-tod-aguirre.json")
 SCENARIOS = {"c0": (0.0, 1.0), "c0.5": (0.5, 1.0), "c1": (1.0, 1.0),
              "x0.8": (0.0, 0.8), "x1.0": (0.0, 1.0), "x1.2": (0.0, 1.2)}
 SCENARIOS.update({n: (0.0, 1.0) for n in DYNAMIC})   # dynamic-demand scenarios (src/ai/scenarios.py)
-KEYS = ["tti_b_open", "tti_a_open", "spillback_s", "mean_abs_change_s", "virtual_backlog"]
+KEYS = ["tti_b_open", "tti_a_open", "spillback_s", "mean_abs_change_s", "virtual_backlog",
+        # A1: trips that ended / were aborted, entry backlog, per request
+        "tti_completed", "completed_trips", "aborted_trips", "completion_ratio", "entry_backlog",
+        "entry_wait_veh_h", "delay_per_request_s"]
 MPC_STEP = {5: 1, 15: 5}      # option step (s) of mpc-5 (11 options) and mpc-15 (7 options)
 
 
@@ -57,11 +60,18 @@ def mp_episode(seed, c, setup, params):
     sim = build_sim(spec)
     ev = events(setup, sim) if setup.scenario else []
     st = {"t0": sim.time, "i": 0}
+    req0 = sim.core.snapshot()["requests"]
     step_with_events(sim, params.env.episode_s, ev, st, lambda s_, n: advance(s_, n))
     m = sim.metrics.window()
+    req = m["requests"] - req0
     return {"tti_b_open": m["tti_total_open"], "tti_a_open": m["tti_mean_open"],
             "spillback_s": m["spillback_s"], "virtual_backlog": m["virtual_backlog"],
-            "mean_abs_change_s": None}
+            "mean_abs_change_s": None, "tti_completed": m["tti_completed"],
+            "completed_trips": m["completed_trips"], "aborted_trips": m["aborted_trips"],
+            "completion_ratio": m["completed_trips"] / req if req else 0.0,
+            "entry_backlog": m["entry_backlog"], "entry_wait_veh_h": m["entry_wait_s"] / 3600.0,
+            "delay_per_request_s": (m["total_delay_s"] + m["entry_wait_s"]) / req if req else 0.0,
+            "abort_top": []}
 
 
 def job(j):
@@ -75,7 +85,7 @@ def job(j):
         params = AIParams.from_dict({"mpc": {"max_delta_s": d, "step_s": MPC_STEP.get(d, 1), "predictor": pred}})
         r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, mpc=True)
         return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS},
-                "mpc_decide_s": r["mpc"]["decide_s_mean"], "mpc": r["mpc"]}
+                "abort_top": r["abort_top"], "mpc_decide_s": r["mpc"]["decide_s_mean"], "mpc": r["mpc"]}
     if kind == "net":
         cfg = json.loads(Path(f"runs/{name}/config.json").read_text())
         params = AIParams.from_dict(cfg["params"])
@@ -96,7 +106,7 @@ def job(j):
                 sched = tod_schedule(sc, json.loads(WEBSTER_TOD_JSON.read_text())["plans"])
             r = run_episode(None, seed=seed, curriculum=c, params=params, setup=setup, plan=plan,
                             plan_schedule=sched)
-    return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS}}
+    return {"control": name, "seed": seed, "sc": sc, **{k: r[k] for k in KEYS}, "abort_top": r["abort_top"]}
 
 
 def main():
@@ -150,8 +160,10 @@ def main():
         for name, runs in d.items():
             s = {}
             for k in KEYS:
+                if k not in runs[seeds[0]]:
+                    continue      # rows reused from before these measures
                 v = [runs[x][k] for x in seeds]
-                if v[0] is None or k not in runs[seeds[0]]:
+                if v[0] is None:
                     continue
                 s[k] = {"mean": float(np.mean(v)), "se": float(np.std(v, ddof=1) / np.sqrt(len(v)))}
             w = AIParams().mpc.robust_weight
@@ -160,6 +172,13 @@ def main():
                 if ref in d:
                     jw = robust_j([d[ref][x]["tti_b_open"] for x in seeds], w)["J"]
                     s["robust"][f"J_pct_vs_{ref}"] = 100 * (s["robust"]["J"] / jw - 1)
+            # A2: where the trips are aborted (all seeds)
+            where = {}
+            for x in seeds:
+                for t in runs[x].get("abort_top", []):
+                    where[t["label"]] = where.get(t["label"], 0) + t["n"]
+            if where:
+                s["abort_top"] = sorted(where.items(), key=lambda kv: -kv[1])[:10]
             if "mpc_decide_s" in runs[seeds[0]]:
                 s["mpc_decide_s"] = float(np.mean([runs[x]["mpc_decide_s"] for x in seeds]))
             for ref in [r_ for r_ in ("fixed", "webster", "webster-tod") if r_ in d]:
@@ -176,6 +195,11 @@ def main():
             print(f"  {name:14s} TTI {s['tti_b_open']['mean']:.3f}  p90 {rb['p90']:.3f}  J {rb['J']:.3f} "
                   f"({rb.get('J_pct_vs_webster-tod', rb.get('J_pct_vs_webster', float('nan'))):+.1f}% vs ref)  "
                   f"paired {pw['mean']:+.1f}±{pw['se']:.1f}% wins {pw['wins']}/{pw['n']}")
+            if "completed_trips" in s:
+                print(f"  {'':14s} terminados {s['completed_trips']['mean']:.0f} (TTI {s['tti_completed']['mean']:.2f}, "
+                      f"{100 * s['completion_ratio']['mean']:.0f} % de las solicitudes)  abortados "
+                      f"{s['aborted_trips']['mean']:.0f}  cola de entrada {s['entry_backlog']['mean']:.0f} veh, "
+                      f"{s['entry_wait_veh_h']['mean']:.0f} veh·h  demora/solicitud {s['delay_per_request_s']['mean']:.0f} s")
     print("done", time.time() - t0)
 
 

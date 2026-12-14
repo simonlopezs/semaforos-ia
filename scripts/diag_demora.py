@@ -25,6 +25,11 @@ signalised intersections are not the bottleneck. This script
 
     systemd-run --user --scope -p CPUQuota=200% -p MemoryMax=8G -- \
         .venv/bin/python scripts/diag_demora.py --out results/diag-demora.json
+
+Another cut (sector filter of docs/revision-realismo-2026-12.md, 4.1): --city, its
+Webster plan (--webster, from compare_controls.py), no CMA plan or net (--cma '' --net ''),
+--static-hour to freeze an hour other than the busiest, --no-extras to skip the demand
+sweep and the max_vehicles runs. The summary carries the filter metrics M1-M8 (`filter_metrics`).
 """
 from __future__ import annotations
 
@@ -205,6 +210,10 @@ def run_job(j: dict) -> dict:
     torch.set_num_threads(1)
     sc, seed, name = j["sc"], j["seed"], j["name"]
     setup = setup_for(sc, j.get("level", 1.0))
+    if j.get("city"):
+        setup = replace(setup, city=j["city"])
+    if j.get("static_hour") is not None:
+        setup = replace(setup, static_hour=int(j["static_hour"]))
     if j.get("max_vehicles"):
         setup = replace(setup, max_vehicles=int(j["max_vehicles"]))
     params, theta, plan = AIParams(), None, j.get("plan")
@@ -226,9 +235,12 @@ def run_job(j: dict) -> dict:
     sim = col.sim
     snap = sim.core.snapshot()
     win = {k: r[k] for k in ("tti_b_open", "tti_a_open", "tti_b", "pti", "spillback_s", "virtual_backlog",
-                             "entry_backlog", "completed_trips", "entry_wait_veh_h", "delay_veh_h")}
+                             "entry_backlog", "completed_trips", "entry_wait_veh_h", "delay_veh_h",
+                             "tti_completed", "aborted_trips", "aborted_offmap", "requests",
+                             "completion_ratio", "delay_per_request_s", "abort_top")}
     total_delay = float(col._last.sum() - col.d0.sum())
     out = {"name": name, "sc": sc, "seed": seed, "win": win, "wall_s": round(time.time() - t0, 1),
+           "net_run": bool(j.get("net")),
            "entry_wait_s": r["entry_wait_veh_h"] * 3600.0, "network_delay_s": total_delay,
            "classes": col.cls, "classes_by_kind": col.cls_by_kind,
            "entry_link_delay_s": col.entry_link_delay,
@@ -272,7 +284,7 @@ def run_job(j: dict) -> dict:
 # plans
 # ---------------------------------------------------------------------------
 
-def plan_variants(flows_mean, groups, webster) -> dict:
+def plan_variants(flows_mean, groups, webster, cma_json: Path | None = CMA_JSON) -> dict:
     """Plans for the sensitivity table from the fixed-plan flows (the calibration of Webster)."""
     def wc(c):
         return webster_greens(flows_mean, groups, min_green=5.0, min_cycle=c, max_cycle=c, max_green=60.0)
@@ -281,7 +293,8 @@ def plan_variants(flows_mean, groups, webster) -> dict:
              "equal_C60": [[(60.0 - 6.0 * len(g)) / len(g)] * len(g) for g in webster],
              "swapped": [list(reversed(g)) for g in webster],
              "min5": [[5.0] * len(g) for g in webster]}
-    plans["cma"] = plan_from_json(json.loads(CMA_JSON.read_text()))
+    if cma_json:
+        plans["cma"] = plan_from_json(json.loads(Path(cma_json).read_text()))
     return plans
 
 
@@ -292,7 +305,8 @@ def mean(v):
 def summarize(res: dict, plans: dict) -> dict:
     """Aggregates over seeds: decomposition, Webster diagnostics, sensitivity."""
     out = {"decomposition": {}, "sensitivity": {}, "webster": {}, "top_nodes": {}, "extras": {}}
-    for nm in ("fixed", "webster", "e2-head-long"):
+    nets = [n for n in res if res[n] and (res[n][0].get("net_run") or n == "e2-head-long")]
+    for nm in ["fixed", "webster"] + nets:
         for sc in SCEN:
             rs = [r for r in res.get(nm, []) if r["sc"] == sc]
             if not rs:
@@ -326,6 +340,15 @@ def summarize(res: dict, plans: dict) -> dict:
             d["spawned_win"] = mean([r["spawned_win"] for r in rs])
             d["tti_b_open"] = mean([r["win"]["tti_b_open"] for r in rs])
             d["tti_b_finished"] = mean([r["win"]["tti_b"] for r in rs])
+            if "tti_completed" in rs[0]["win"]:      # A1 (runs from 14-12-2026 on)
+                for k in ("tti_completed", "aborted_trips", "requests", "completion_ratio",
+                          "delay_per_request_s", "completed_trips", "entry_backlog"):
+                    d[k] = mean([r["win"][k] for r in rs])
+                where = {}
+                for r in rs:
+                    for t in r["win"]["abort_top"]:
+                        where[t["label"]] = where.get(t["label"], 0) + t["n"] / len(rs)
+                d["abort_top"] = sorted(where.items(), key=lambda kv: -kv[1])[:10]
             d["delay_by_node_kind"] = {k: mean([r["delay_by_node_kind"].get(k, 0.0) for r in rs])
                                        for k in ("signalized", "priority", "roundabout", "border")}
             out["decomposition"][f"{nm}|{sc}"] = d
@@ -353,6 +376,42 @@ def summarize(res: dict, plans: dict) -> dict:
                              "entry_wait_pct": mean([100 * r["entry_wait_s"] / (r["entry_wait_s"] + r["network_delay_s"]) for r in rs]),
                              "completed": mean([r["win"]["completed_trips"] for r in rs])}
     out["webster"] = webster_diag(res, plans)
+    out["filter"] = filter_metrics(out)
+    return out
+
+
+REASONABLE = ("webster", "webster_C40", "webster_C90", "webster_C120", "webster_unconstrained", "cma")
+
+
+def filter_metrics(summ: dict) -> dict:
+    """Sector filter M1-M8 (docs/revision-realismo-2026-12.md, 4.1) per scenario."""
+    out = {}
+    for sc in SCEN:
+        d = summ["decomposition"].get(f"webster|{sc}")
+        if not d:
+            continue
+        sens = {k.split("|")[0]: v for k, v in summ["sensitivity"].items() if k.endswith(f"|{sc}")}
+        ttis = {k: sens[k]["tti_b_open"] for k in REASONABLE if k in sens}
+        w = ttis["webster"]
+        top = summ["top_nodes"].get(f"webster|{sc}", [])
+        out[sc] = {
+            "M1_entry_wait": d["pct"]["entry_wait_s"] / 100,
+            "M2_signal_delay": d["signalized_total_s"] / d["total_s"],
+            "M3_signal_delay_in_network": d["signalized_total_s"] / d["network_delay_s"],
+            "M4_reasonable_range": (max(ttis.values()) - min(ttis.values())) / w,
+            "M4_plans": sorted(ttis),
+            "M5_headroom": (w - min(ttis.values())) / w,
+            "M5_best": min(ttis, key=ttis.get),
+            "M6_equal_greens": (sens["equal_C60"]["tti_b_open"] - w) / w if "equal_C60" in sens else None,
+            "M6b_swapped": (sens["swapped"]["tti_b_open"] - w) / w if "swapped" in sens else None,
+            "M7_x_p90": summ["webster"]["x_webster"]["p90"] if sc == "c0" else None,
+            "M8_hot_signalised": sum(1 for t in top[:10] if t["kind"] == "signalized"),
+        }
+        m = out[sc]
+        m["pass"] = {"M1<=0.25": m["M1_entry_wait"] <= 0.25, "M2>=0.40": m["M2_signal_delay"] >= 0.40,
+                     "M5>=0.05": m["M5_headroom"] >= 0.05, "M8>=5": m["M8_hot_signalised"] >= 5}
+        if m["M7_x_p90"] is not None:
+            m["pass"]["M7>=0.6"] = m["M7_x_p90"] >= 0.6
     return out
 
 
@@ -416,12 +475,21 @@ def main():
     ap.add_argument("--out", default="results/diag-demora.json")
     ap.add_argument("--seeds", default="3001,3002,3003")
     ap.add_argument("--processes", type=int, default=2)
-    ap.add_argument("--net", default="e2-head-long")
+    ap.add_argument("--net", default="e2-head-long", help="trained net in runs/ ('' = none)")
+    ap.add_argument("--city", default=None, help="network JSON (default: the Setup's, Aguirre v1)")
+    ap.add_argument("--webster", default=str(WEBSTER_JSON), help="compare_controls.py output with webster_greens")
+    ap.add_argument("--cma", default=str(CMA_JSON), help="CMA plan JSON ('' = none)")
+    ap.add_argument("--static-hour", type=int, default=None, help="static scenarios: this hour of the table")
+    ap.add_argument("--no-extras", action="store_true", help="skip the demand sweep and max_vehicles runs")
     ap.add_argument("--resummarize", action="store_true", help="only recompute the summary from --out")
     ap.add_argument("--stage3", action="store_true", help="add the plan from unconstrained demand flows to --out")
     a = ap.parse_args()
     seeds = [int(s) for s in a.seeds.split(",")]
     t0 = time.time()
+    base = {"city": a.city, "static_hour": a.static_hour}
+
+    def J(jobs):
+        return [{**base, **j} for j in jobs]
     if a.resummarize or a.stage3:
         d = json.loads(Path(a.out).read_text())
         res, plans = d["runs"], d["plans"]
@@ -430,7 +498,7 @@ def main():
                 # flows at demand x0.6 / 0.6 ~ the demand the plan would see without upstream throttling
                 jobs = [{"sc": "c0", "seed": s, "name": "webster_x0.6_flows", "plan": plans["webster"], "level": 0.6, "detail": True}
                         for s in seeds]
-                lo = list(ex.map(run_job, jobs, chunksize=1))
+                lo = list(ex.map(run_job, J(jobs), chunksize=1))
                 n_ctrl = len(lo[0]["stage_flows"])
                 fl = [[mean([r["stage_flows"][k][s] for r in lo]) / 0.6 for s in range(len(lo[0]["stage_flows"][k]))]
                       for k in range(n_ctrl)]
@@ -438,7 +506,7 @@ def main():
                 pl = webster_greens(fl, lo[0]["groups"], min_green=5.0, max_green=60.0)
                 plans["webster_unconstrained"] = pl
                 jobs = [{"sc": sc, "seed": s, "name": "webster_unconstrained", "plan": pl} for sc in SCEN for s in seeds]
-                res["webster_unconstrained"] = list(ex.map(run_job, jobs, chunksize=1))
+                res["webster_unconstrained"] = list(ex.map(run_job, J(jobs), chunksize=1))
         d["summary"] = summarize(res, plans)
         d["plans"] = plans
         Path(a.out).write_text(json.dumps(d, indent=1, default=float))
@@ -448,15 +516,15 @@ def main():
     with ProcessPoolExecutor(a.processes) as ex:
         # stage 1: fixed plan (the calibration of Webster): flows + decomposition
         jobs = [{"sc": sc, "seed": s, "name": "fixed", "detail": True} for sc in SCEN for s in seeds]
-        res["fixed"] = list(ex.map(run_job, jobs, chunksize=1))
+        res["fixed"] = list(ex.map(run_job, J(jobs), chunksize=1))
         print(f"stage 1 {time.time() - t0:.0f}s", flush=True)
         c0 = [r for r in res["fixed"] if r["sc"] == "c0"]
         n_ctrl = len(c0[0]["stage_flows"])
         flows_mean = [[float(np.mean([r["stage_flows"][k][s] for r in c0])) for s in range(len(c0[0]["stage_flows"][k]))]
                       for k in range(n_ctrl)]
         groups = c0[0]["groups"]
-        webster = json.loads(WEBSTER_JSON.read_text())["webster_greens"]
-        plans = plan_variants(flows_mean, groups, webster)
+        webster = json.loads(Path(a.webster).read_text())["webster_greens"]
+        plans = plan_variants(flows_mean, groups, webster, Path(a.cma) if a.cma else None)
         # stage 2: every plan on every scenario and seed; detail on webster and net
         jobs = []
         for sc in SCEN:
@@ -466,17 +534,17 @@ def main():
                 if a.net:
                     jobs.append({"sc": sc, "seed": s, "name": a.net, "net": a.net, "detail": True})
         # extras (c0, webster): demand sweep and the max_vehicles cap
-        for lv in (0.4, 0.6, 0.8, 1.2):
+        for lv in (() if a.no_extras else (0.4, 0.6, 0.8, 1.2)):
             for s in seeds:
                 jobs.append({"sc": "c0", "seed": s, "name": f"webster_x{lv}", "plan": webster, "level": lv})
-        for s in seeds:
+        for s in ([] if a.no_extras else seeds):
             jobs.append({"sc": "c0", "seed": s, "name": "webster_maxveh6000", "plan": webster, "max_vehicles": 6000})
             jobs.append({"sc": "c0", "seed": s, "name": "fixed_maxveh6000", "max_vehicles": 6000})
-        for i, r in enumerate(ex.map(run_job, jobs, chunksize=1)):
+        for i, r in enumerate(ex.map(run_job, J(jobs), chunksize=1)):
             res.setdefault(r["name"], []).append(r)
             if i % 6 == 0:
                 print(f"{i + 1}/{len(jobs)} {time.time() - t0:.0f}s", flush=True)
-    Path(a.out).write_text(json.dumps({"doc": __doc__, "seeds": seeds, "scenarios": SCEN, "runs": res,
+    Path(a.out).write_text(json.dumps({"doc": __doc__, "args": vars(a), "seeds": seeds, "scenarios": SCEN, "runs": res,
                                        "plans": plans, "flows_mean_c0_fixed": flows_mean,
                                        "summary": summarize(res, plans),
                                        "wall_s": time.time() - t0}, indent=1, default=float))

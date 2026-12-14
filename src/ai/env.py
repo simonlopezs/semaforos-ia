@@ -54,7 +54,7 @@ from src.ai.randomize import sample_world
 from src.simulation.control import apply_fixed_greens  # noqa: F401  (re-exported for callers)
 from src.simulation.parallel import EnvSpec, build_sim
 
-AGUIRRE = "data/cities/la-serena-aguirre-ruta5.json"
+AGUIRRE = "data/cities/la-serena-aguirre-ruta5-v1.json"
 
 
 def plan_from_json(d: dict) -> list[list[float]]:
@@ -79,6 +79,7 @@ class Setup:
     static_demand: bool = True
     chunk_s: float = 180.0       # warm-up in pulse-length chunks (turning matrix memory)
     scenario: str = ""           # dynamic scenario (src/ai/scenarios.py): surge, incident; "" = none
+    static_hour: int | None = None  # static demand: this hour of the table (None = the busiest)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> Setup:
@@ -91,9 +92,12 @@ def base_spec(seed: int, setup: Setup | None = None, warm_plan=None) -> EnvSpec:
     kw = {}
     if warm_plan is not None:
         kw = {"control": "fixed", "control_options": {"greens": [list(g) for g in warm_plan]}}
+    dopts = {}
+    if s.static_demand:
+        dopts = {"static": True, **({"static_hour": s.static_hour} if s.static_hour is not None else {})}
     return EnvSpec(seed=int(seed), city=s.city,
                    config={"traffic_level": s.traffic_level, "max_vehicles": s.max_vehicles},
-                   demand="eod", demand_options={"static": True} if s.static_demand else {},
+                   demand="eod", demand_options=dopts,
                    start_hour=s.start_hour, randomize_signals=False, warmup_s=0.0,
                    engine="rust", **kw)
 
@@ -208,6 +212,8 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     t_warm = time.time() - t0
     t1 = time.time()
     sim = w.sim.clone()
+    req0 = sim.core.snapshot()["requests"]
+    ab0 = np.asarray(sim.core.aborted_by_dir())
     b = w.builder
     b.restore_state(w.state)
     greens = [list(g) for g in w.greens]
@@ -288,6 +294,12 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
     m = sim.metrics.window()
     tti = sim.metrics.tti(True)
     delay_s = m["total_delay_s"] + m["entry_wait_s"]
+    # A1 / A2 (docs/revision-realismo-2026-12.md): trips that ended, aborted
+    # ones and where, entry backlog, per request of the window
+    requests = m["requests"] - req0
+    ab = np.asarray(sim.core.aborted_by_dir()) - ab0
+    abort_top = [{"dir": int(d), "n": int(ab[d]), "label": dir_label(sim, int(d))}
+                 for d in np.argsort(-ab)[:10] if ab[d] > 0]
     fitness = {"tti_total_open": -m["tti_total_open"], "tti_mean_open": -m["tti_mean_open"],
                "delay": -delay_s / 3600.0}[env.objective]
     return {
@@ -298,6 +310,11 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "tti_b": m["tti_total"], "tti_a": m["tti_mean"], "pti": m["pti"],
         "tti_b_unfinished": tti["tti_total"], "tti_a_unfinished": tti["tti_mean"],
         "spillback_s": m["spillback_s"], "completed_trips": m["completed_trips"],
+        "tti_completed": m["tti_completed"], "aborted_trips": m["aborted_trips"],
+        "aborted_offmap": m["aborted_offmap"], "requests": requests,
+        "completion_ratio": m["completed_trips"] / requests if requests else 0.0,
+        "delay_per_request_s": delay_s / requests if requests else 0.0,
+        "abort_top": abort_top,
         "mean_abs_change_s": mods / max(1, n_pulses),
         "opt_hist": [int(x) for x in opt_counts],
         "seed": int(seed), "curriculum": float(curriculum),
@@ -306,6 +323,17 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         "run_s": round(time.time() - t1, 2), "net_s": round(t_net, 2), "cons_s": round(t_cons, 2),
         **({"mpc": ctl.summary()} if ctl is not None else {}),
     }
+
+
+def dir_label(sim, d: int) -> str:
+    """'street → junction (its streets)' of dir d of the core's export
+    (d = 2 * street + backward, streets in City.streets order)."""
+    city = sim.city
+    st = list(city.streets.values())[d // 2]
+    node = st.end_intersection_id if d % 2 == 0 else st.start_intersection_id
+    names = sorted({city.streets[k].name for k in city.intersections[node].street_ids
+                    if k in city.streets} - {""})
+    return f"{st.name} → {' / '.join(names[:3])}"
 
 
 # ---------------------------------------------------------------------------

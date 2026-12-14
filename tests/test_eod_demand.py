@@ -52,10 +52,10 @@ def test_eod_demand_on_la_serena_centre_runs():
 def test_cordon_matrix_matches_the_cutout_borders():
     """The committed cordon matrix (assignment.py on the whole conurbation)
     maps every entry and exit onto a border node of the cut-out."""
-    net = ROOT / "data/cities/la-serena-aguirre-ruta5.json"
+    net = ROOT / "data/cities/la-serena-aguirre-ruta5-v1.json"
     city = build_osm_city(net)
     _, info = apply_eod_demand(city, net, start_hour=7.5)
-    assert info["cordon"] == "la-serena-aguirre-ruta5-cordon.json"
+    assert info["cordon"] == "la-serena-aguirre-ruta5-v1-cordon.json"
     assert info["veh_day"].get("cordon_unmatched", 0) == 0
     assert info["veh_day"]["cordon_through"] > 10_000
 
@@ -74,7 +74,7 @@ def test_heavy_share_follows_concession_range():
 def test_eod_simulation_is_deterministic():
     """Same seed, same numbers: nothing may depend on the random UUIDs."""
     from src.simulation.parallel import EnvSpec, build_sim
-    spec = EnvSpec(seed=3, city="data/cities/la-serena-aguirre-ruta5.json", demand="eod",
+    spec = EnvSpec(seed=3, city="data/cities/la-serena-aguirre-ruta5-v1.json", demand="eod",
                    start_hour=7.5, randomize_signals=False,
                    config={"traffic_level": 1.0, "max_vehicles": 3000})
     runs = []
@@ -88,8 +88,21 @@ def test_eod_simulation_is_deterministic():
 def test_static_demand_stays_at_the_peak_hour():
     from src.simulation.cities.osm_city import build_osm_city
     from src.simulation.eod_demand import apply_eod_demand
-    path = "data/cities/la-serena-aguirre-ruta5.json"
+    path = "data/cities/la-serena-aguirre-ruta5-v1.json"
     demand, info = apply_eod_demand(build_osm_city(path), path, static=True)
     assert info["static_hour"] == demand.peak_hour() + 0.5
     assert demand.total_rate_h(0) == demand.total_rate_h(5400)
     assert round(demand.total_rate_h(0)) == info["veh_h_peak"]
+
+
+def test_ruta5_entries_follow_the_tmda():
+    """Aguirre v2: the two Ruta 5 entries carry TMDA x K x D in the peak hour
+    (data/demand/la-serena-aguirre-ruta5-calibracion.json, A39-A42)."""
+    net = ROOT / "data/cities/la-serena-aguirre-ruta5.json"
+    city = build_osm_city(net)
+    demand, info = apply_eod_demand(city, net, start_hour=7.5, static=True, static_hour=7)
+    cal = {c["name"].split(",")[1].strip()[:13]: c for c in info["calibration"]}
+    assert cal["entrada sur ("]["target_veh_h"] == round(12149 * 0.10 * 0.60, 1)
+    assert cal["entrada norte"]["target_veh_h"] == round(12149 * 0.10 * 0.40, 1)
+    assert all(0.15 < c["factor"] < 0.2 for c in info["calibration"])
+    assert demand.frozen_hour == 7.5
