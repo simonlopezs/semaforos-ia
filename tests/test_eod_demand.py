@@ -106,3 +106,26 @@ def test_ruta5_entries_follow_the_tmda():
     assert cal["entrada norte"]["target_veh_h"] == round(12149 * 0.10 * 0.40, 1)
     assert all(0.15 < c["factor"] < 0.2 for c in info["calibration"])
     assert demand.frozen_hour == 7.5
+
+
+def test_entry_capacity_moves_the_excess_and_conserves_the_demand():
+    """A49: Justo Donoso (one lane) is handed 1.391 veh/h by the static cordon; with the capacity file it keeps
+    0.3 x 1.800 and the excess goes to other entries; `entry_capacity_path=False` is the old behaviour."""
+    net = ROOT / "data/cities/la-serena-centro-este.json"
+
+    def run(**kw):
+        city = build_osm_city(net)
+        demand, info = apply_eod_demand(city, net, start_hour=7.5, static=True, static_hour=7, **kw)
+        rows = demand.od_by_hour[7]
+        by_street = {}
+        for sid, row in rows.items():
+            st = city.get_street(city.spawn_points[sid].street_id)
+            if city.spawn_points[sid].kind.name == "CITY_BORDER":
+                by_street[st.name] = by_street.get(st.name, 0.0) + sum(row.values())
+        return by_street, info
+
+    old, i_old = run(entry_capacity_path=False)
+    new, i_new = run()
+    assert i_old["entry_capacity"] == {} and i_new["entry_capacity"]["moved_veh_h_by_hour"]["7"] > 300
+    assert old["Justo Donoso"] > 1200 and new["Justo Donoso"] <= 0.3 * 1800 + i_new["entry_capacity"]["unplaced_veh_h"] + 1
+    assert abs(sum(old.values()) - sum(new.values())) < 1.0

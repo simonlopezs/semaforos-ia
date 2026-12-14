@@ -78,12 +78,29 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--curriculum-mode", choices=("linear", "fixed"), default=None)
     p.add_argument("--train-subset", choices=("all", "head"), default=None,
                    help="head: ES only on the decider head (ctx, scorer, option emb/bias); the rest stays frozen")
+    p.add_argument("--max-delta", type=int, default=None, help="option range per green and pulse, s (A29: 15)")
+    p.add_argument("--step", type=int, default=None, help="option step, s (A29: 5)")
     p.add_argument("--eval-every", type=int, default=10, help="generations between evaluations (0 = never)")
     p.add_argument("--init-weights", default=None, metavar="PATH",
                    help="theta.npy (or its directory) of pretrain_imitation.py: ES starts from there")
     p.add_argument("--set", action="append", default=[], metavar="SECTION.FIELD=JSON")
     p.add_argument("--out-root", default="runs")
+    p.add_argument("--city", default=None, help="network JSON (default: Aguirre v1, the E2 scenario)")
+    p.add_argument("--static-hour", type=int, default=None, help="hour of the static demand (default: the busiest)")
+    p.add_argument("--webster", default=None, metavar="JSON",
+                   help="compare_controls.py output with the Webster plan of the city (default: Aguirre)")
+    p.add_argument("--cma", default=None, metavar="JSON",
+                   help="CMA-ES fixed plan of the city; '' = none (default: Aguirre's)")
     return p.parse_args()
+
+
+def setup_from_args(a: argparse.Namespace) -> Setup:
+    kw = {}
+    if a.city:
+        kw["city"] = a.city
+    if a.static_hour is not None:
+        kw["static_hour"] = a.static_hour
+    return Setup(**kw)
 
 
 def build_params(a: argparse.Namespace) -> AIParams:
@@ -105,6 +122,8 @@ def build_params(a: argparse.Namespace) -> AIParams:
     if a.share_round_weights:
         put("arch", "share_round_weights", True)
     put("env", "keep_bonus", a.keep_bonus)
+    put("env", "max_delta_s", getattr(a, "max_delta", None))
+    put("env", "step_s", getattr(a, "step", None))
     put("world", "curriculum_start", a.curriculum_start)
     put("world", "curriculum_generations", a.curriculum_generations)
     put("world", "curriculum_mode", a.curriculum_mode)
@@ -212,6 +231,7 @@ class Evaluator:
     def evaluate(self, theta: np.ndarray, generation: int) -> dict:
         t0 = time.time()
         self.reload_plans()
+        w_rob = self.params.mpc.robust_weight
         cache = self.baselines()
         net = self._run(self._jobs("net", theta.tolist()))
         rec: dict = {"generation": generation, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -223,6 +243,9 @@ class Evaluator:
                 if all(x is not None for x in rr):
                     rows[k] = rr
             out = {k: _mean(v) for k, v in rows.items()}
+            for k, v in rows.items():      # A30: J = mean + w (p90 - mean) of TTI B open over the eval seeds
+                t = np.array([r["tti_b_open"] for r in v])
+                out[k]["J"] = float(t.mean() + w_rob * (np.percentile(t, 90) - t.mean()))
             fit = {k: np.array([r["fitness"] for r in sorted(v, key=lambda r: r["seed"])])
                    for k, v in rows.items()}
             for ref in ("fixed", "webster", "cma"):
@@ -230,7 +253,8 @@ class Evaluator:
                     d = (-fit["net"] / -fit[ref] - 1.0) * 100.0
                     out[f"net_vs_{ref}_pct"] = {"mean": float(d.mean()),
                                                 "se": float(d.std(ddof=1) / np.sqrt(len(d))),
-                                                "wins": int((d < 0).sum())}
+                                                "wins": int((d < 0).sum()),
+                                                "J_pct": float((out["net"]["J"] / out[ref]["J"] - 1.0) * 100.0)}
             rec[f"c{c:g}"] = out
         rec["seconds"] = round(time.time() - t0, 1)
         with open(self.dir / "eval.jsonl", "a") as f:
@@ -248,7 +272,8 @@ def summary_line(rec: dict) -> str:
         for ref in ("fixed", "webster", "cma"):
             if f"net_vs_{ref}_pct" in r:
                 d = r[f"net_vs_{ref}_pct"]
-                s += f" | vs {ref} {d['mean']:+.1f}% (se {d['se']:.1f}, wins {d['wins']}/{len(EVAL_SEEDS)})"
+                s += (f" | vs {ref} {d['mean']:+.1f}% (se {d['se']:.1f}, wins {d['wins']}/{len(EVAL_SEEDS)}, "
+                      f"J {n['J']:.3f} vs {d['J_pct']:+.1f}%)")
         parts.append(s)
     return " ;; ".join(parts)
 
@@ -259,7 +284,19 @@ def main() -> None:
     a = parse_args()
     out = Path(a.out_root) / a.name
     out.mkdir(parents=True, exist_ok=True)
-    setup = Setup()
+    global CMA_JSON, WEBSTER_JSON
+    if a.webster:
+        WEBSTER_JSON = Path(a.webster)
+    if a.cma is not None:
+        CMA_JSON = Path(a.cma) if a.cma else Path("/nonexistent-cma.json")
+    setup = setup_from_args(a)
+    cfg_path = out / "config.json"
+    if a.resume and cfg_path.exists():        # a resumed run keeps its scenario and reference plans
+        c0 = json.loads(cfg_path.read_text())
+        setup = Setup.from_dict(c0["setup"])
+        if c0.get("webster"):
+            WEBSTER_JSON = Path(c0["webster"])
+        CMA_JSON = Path(c0["cma"]) if c0.get("cma") else Path("/nonexistent-cma.json")
     payload_params: dict = {}
 
     def payload(gen: int, k: int) -> dict:
@@ -292,6 +329,8 @@ def main() -> None:
         tr = ESTrainer(evaluate, theta0, params, out_dir=out, payload=payload, mask=mask)
         (out / "config.json").write_text(json.dumps({"params": params.to_dict(), "setup": setup.__dict__,
                                                      "argv": sys.argv[1:], "n_params": int(theta0.size),
+                                                     "webster": str(WEBSTER_JSON),
+                                                     "cma": str(CMA_JSON) if CMA_JSON.exists() else "",
                                                      "n_trainable": n_train, "train_subset": params.es.train_subset},
                                                     indent=1))
         log(f"new run {out}: {theta0.size} parameters, {n_train} trainable ({params.es.train_subset})")

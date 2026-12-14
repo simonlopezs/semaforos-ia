@@ -179,6 +179,7 @@ def apply_eod_demand(
     static: bool = False,
     static_hour: int | None = None,
     calibration_path: str | Path | None = None,
+    entry_capacity_path: str | Path | None | bool = None,
 ) -> tuple[DemandModel, dict]:
     """`static`: the demand of the busiest hour, constant all run long
     (docs/supuestos-modelo.md, punto 1); `static_hour`: freeze another hour of
@@ -187,7 +188,8 @@ def apply_eod_demand(
     enter, leave or cross the map follow routes on the whole conurbation
     instead of straight lines. `calibration_path`: entries scaled to a daily
     count (`_calibrate_entries`); by default data/demand/<network>-calibracion.json
-    if it exists."""
+    if it exists. `entry_capacity_path`: capacity-aware entry assignment (`_cap_entries`, A49);
+    by default data/demand/<network>-capacidad.json if it exists; False turns it off."""
     net = json.loads(Path(network_path).read_text())
     eod = json.loads(Path(eod_path).read_text())
     rng = random.Random(seed)
@@ -434,6 +436,14 @@ def apply_eod_demand(
         calibration_path = auto if auto.exists() else None
     calibration = _calibrate_entries(od, entries, xy, calibration_path) if calibration_path else []
 
+    # Entries cannot take more than a fraction of their lanes x saturation flow: the excess moves to
+    # the nearest entries with room (data/demand/<network>-capacidad.json, A49)
+    if entry_capacity_path is None:
+        auto = DEFAULT_EOD.parent / f"{Path(network_path).stem}-capacidad.json"
+        entry_capacity_path = auto if auto.exists() else None
+    entry_cap = _cap_entries(city, od, entries, exits, emitted, emitted_intercity,
+                             json.loads(Path(entry_capacity_path).read_text())) if entry_capacity_path else {}
+
     # Vehicle mix per origin: urban mix blended with the intercity one by
     # the share of intercity trips it emits (zone points of a cut-out get
     # intercity trips too: the cordon follows them to their destination)
@@ -460,6 +470,7 @@ def apply_eod_demand(
         "month": month, "growth": growth,
         "cordon": Path(cordon_path).name if cordon_path else None,
         "calibration": calibration,
+        "entry_capacity": entry_cap,
         "urban_month_factor": round(urban_f, 3), "intercity_month_factor": round(inter_f, 3),
         "intercity_heavy_share": round(heavy_share(month), 3),
         "heavy_share": round(heavy / (sum(emitted.values()) or 1.0), 3),
@@ -503,6 +514,80 @@ def _calibrate_entries(od, entries, xy, path) -> list[dict]:
             out.append({"name": ent["name"], "road": road["road"], "hour": peak,
                         "before_veh_h": round(before, 1), "target_veh_h": round(target, 1),
                         "factor": round(f, 4)})
+    return out
+
+
+ROAD_RANK = {"residential": 0, "living_street": 0, "unclassified": 0, "tertiary": 1, "secondary": 2,
+             "primary": 3, "trunk": 4, "motorway": 4}
+SAT_FLOW_ENTRY = {"trunk": 2000.0, "motorway": 2000.0}   # veh/h/lane, 1800 elsewhere (assignment.SAT_FLOW)
+
+
+def _cap_entries(city, od, entries, exits, emitted, emitted_intercity, cfg) -> dict:
+    """Capacity-aware entry assignment (A49). The static cordon assignment sends every trip by its
+    shortest path and does not see what fits at the first junction, so a one-lane street can be
+    handed 1.400 veh/h. Per hour, an entry emitting more than `frac` x lanes x saturation flow
+    keeps that much and hands the excess (same destinations, same proportions) to the nearest
+    entries of the same or a higher road class within `max_shift_m` that still have room below their own `frac` x capacity, nearest
+    first. What finds no room stays where it was. Config: {"frac": 0.5, "max_shift_m": 1500}."""
+    frac, reach = float(cfg.get("frac", 0.5)), float(cfg.get("max_shift_m", 1500.0))
+    cap, lanes_of, rank = {}, {}, {}
+    for pos, sids in entries.items():
+        st = city.get_street(city.spawn_points[sids[0]].street_id)
+        lanes = max(1, st.lanes_per_direction) if st else 1
+        cap[pos] = frac * lanes * SAT_FLOW_ENTRY.get(st.zone if st else "", 1800.0)
+        lanes_of[pos] = lanes
+        rank[pos] = ROAD_RANK.get((st.zone if st else "").removesuffix("_link"), 0)
+    pos_of_did = {did: pos for pos, dids in exits.items() for did in dids}
+    # a trip only moves to an entry of the same or a higher road class (nobody diverts onto a residential street)
+    near = {a: sorted((b for b in cap if b != a and math.dist(a, b) <= reach and rank[b] >= rank[a]),
+                      key=lambda b: math.dist(a, b))
+            for a in cap}
+    moved = defaultdict(float)
+    out = {"frac": frac, "max_shift_m": reach, "moved_veh_h_by_hour": {}, "unplaced_veh_h": 0.0, "entries": {}}
+    for h in sorted(od):
+        load = {pos: sum(sum(od[h].get(sid, {}).values()) for sid in sids) for pos, sids in entries.items()}
+        for a in sorted(load, key=lambda p: load[p] - cap[p], reverse=True):
+            excess = load[a] - cap[a]
+            if excess <= 1.0:
+                break
+            todo = excess
+            for b in near[a]:
+                room = cap[b] - load[b]
+                if room <= 1.0:
+                    continue
+                take = min(room, todo)
+                # destinations of b's own position are left out (a trip cannot end where it starts)
+                part = {(sid, did): v for sid in entries[a] for did, v in od[h].get(sid, {}).items()
+                        if pos_of_did.get(did) != b}
+                tot = sum(part.values())
+                if tot <= 0:
+                    continue
+                take = min(take, tot)
+                f = take / tot
+                for (sid, did), v in part.items():
+                    amount = v * f
+                    od[h][sid][did] -= amount
+                    share = emitted_intercity[sid] / emitted[sid] if emitted[sid] > 0 else 0.0
+                    emitted[sid] -= amount
+                    emitted_intercity[sid] -= amount * share
+                    for tsid in entries[b]:
+                        od[h][tsid][did] += amount / len(entries[b])
+                        emitted[tsid] += amount / len(entries[b])
+                        emitted_intercity[tsid] += amount * share / len(entries[b])
+                load[a] -= take
+                load[b] += take
+                todo -= take
+                moved[h] += take
+                if todo <= 1.0:
+                    break
+            if todo > 1.0:
+                out["unplaced_veh_h"] += todo
+            if todo < excess:
+                s = city.get_street(city.spawn_points[entries[a][0]].street_id)
+                out["entries"][s.name if s else str(a)] = round(out["entries"].get(s.name if s else str(a), 0.0)
+                                                                + excess - todo, 1)
+    out["moved_veh_h_by_hour"] = {str(h): round(v) for h, v in sorted(moved.items())}
+    out["unplaced_veh_h"] = round(out["unplaced_veh_h"], 1)
     return out
 
 

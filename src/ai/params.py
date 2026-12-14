@@ -82,7 +82,9 @@ class ObsParams:
 @dataclass
 class EnvParams:
     pulse_s: float = _f(180.0, "A1")          # length of a pulse
-    max_delta_s: int = _f(5, "A2")            # change per green and pulse: -A2..+A2 (2*A2+1 options)
+    max_delta_s: int = _f(5, "A2")            # change per green and pulse: -A2..+A2 s
+    # A29 for the network (A50): option step in s (1 = the 11 options -5..+5; 5 with max_delta_s 15 = the 7 options of the MPC)
+    step_s: int = 1
     min_green_s: float = _f(5.0, "A3")
     max_green_s: float = _f(60.0, "A3")
     # A4 (yellow / all-red: the current plan's), A5 (apply at the end of the
@@ -99,8 +101,13 @@ class EnvParams:
     keep_bonus: float = 0.0
 
     @property
+    def half_options(self) -> int:
+        """Options on each side of "no change" (the centre index)."""
+        return int(self.max_delta_s // self.step_s)
+
+    @property
     def n_options(self) -> int:
-        return 2 * self.max_delta_s + 1
+        return 2 * self.half_options + 1
 
 
 # ---------------------------------------------------------------------------

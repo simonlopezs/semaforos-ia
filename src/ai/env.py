@@ -250,7 +250,7 @@ def run_episode(theta=None, seed: int = 0, curriculum: float = 0.0, params: AIPa
         ev.append((float(t_rel), lambda s_, pl=pl: push([list(g) for g in pl])))
     ev.sort(key=lambda e: e[0])
     ev_state = {"t0": sim.time, "i": 0}
-    center = env.max_delta_s
+    center = env.half_options
     opt_counts = np.zeros(env.n_options, dtype=np.int64)
     for _ in range(n_pulses):
         if ctl is not None:

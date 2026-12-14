@@ -1,0 +1,487 @@
+{
+ "seeds": [
+  3001,
+  3002,
+  3003
+ ],
+ "scenarios": {
+  "c0": [
+   0.0,
+   1.0
+  ],
+  "c0.5": [
+   0.5,
+   1.0
+  ],
+  "c1": [
+   1.0,
+   1.0
+  ],
+  "x0.8": [
+   0.0,
+   0.8
+  ],
+  "x1.0": [
+   0.0,
+   1.0
+  ],
+  "x1.2": [
+   0.0,
+   1.2
+  ],
+  "punta-sube": [
+   0.0,
+   1.0
+  ],
+  "punta-baja": [
+   0.0,
+   1.0
+  ],
+  "pico": [
+   0.0,
+   1.0
+  ],
+  "incidente": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde": [
+   0.0,
+   1.0
+  ],
+  "punta-tarde-sube": [
+   0.0,
+   1.0
+  ]
+ },
+ "summary": {
+  "punta-tarde": {
+   "webster": {
+    "tti_b_open": {
+     "mean": 5.806270086383733,
+     "se": 0.14428698289440217
+    },
+    "tti_a_open": {
+     "mean": 8.29482983468838,
+     "se": 0.10542666863419214
+    },
+    "spillback_s": {
+     "mean": 33232.09999999968,
+     "se": 1108.5546190122268
+    },
+    "mean_abs_change_s": {
+     "mean": 0.0,
+     "se": 0.0
+    },
+    "virtual_backlog": {
+     "mean": 927.6666666666666,
+     "se": 52.71727526258457
+    },
+    "tti_completed": {
+     "mean": 3.58807594098273,
+     "se": 0.07511226715046708
+    },
+    "completed_trips": {
+     "mean": 7964.666666666667,
+     "se": 163.16181470484378
+    },
+    "aborted_trips": {
+     "mean": 2966.0,
+     "se": 76.21898276238889
+    },
+    "completion_ratio": {
+     "mean": 0.5858260382795325,
+     "se": 0.011901850274645066
+    },
+    "entry_backlog": {
+     "mean": 1222.6666666666667,
+     "se": 51.98824653494074
+    },
+    "entry_wait_veh_h": {
+     "mean": 687.6708796296281,
+     "se": 26.796894392494313
+    },
+    "delay_per_request_s": {
+     "mean": 523.7701427477331,
+     "se": 12.71925895647774
+    },
+    "robust": {
+     "mean": 5.806270086383733,
+     "p90": 5.956489403250714,
+     "J": 5.881379744817224,
+     "J_pct_vs_webster": 0.0
+    },
+    "abort_top": [
+     [
+      "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad",
+      702
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui",
+      616
+     ],
+     [
+      "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed",
+      416
+     ],
+     [
+      "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier",
+      384
+     ],
+     [
+      "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue",
+      266
+     ],
+     [
+      "Huanhual\u00ed \u2192 Huanhual\u00ed",
+      261
+     ],
+     [
+      "Pedro Pablo Mu\u00f1oz \u2192 Eduardo de la Barra / Pedro Pablo Mu\u00f1oz",
+      228
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui",
+      191
+     ],
+     [
+      "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier",
+      165
+     ],
+     [
+      "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte",
+      161
+     ]
+    ],
+    "pct_vs_webster": {
+     "mean": 0.0,
+     "se": 0.0,
+     "wins": 0,
+     "n": 3
+    }
+   },
+   "max_pressure": {
+    "tti_b_open": {
+     "mean": 6.152409828028869,
+     "se": 0.011748295335697989
+    },
+    "tti_a_open": {
+     "mean": 8.917009101364572,
+     "se": 0.1975851748872464
+    },
+    "spillback_s": {
+     "mean": 35826.266666666306,
+     "se": 986.8551841300946
+    },
+    "virtual_backlog": {
+     "mean": 953.3333333333334,
+     "se": 45.986713056901316
+    },
+    "tti_completed": {
+     "mean": 3.8260058401726718,
+     "se": 0.04288264901977782
+    },
+    "completed_trips": {
+     "mean": 7580.666666666667,
+     "se": 7.859884081701065
+    },
+    "aborted_trips": {
+     "mean": 3373.0,
+     "se": 8.888194417315589
+    },
+    "completion_ratio": {
+     "mean": 0.5532674041509614,
+     "se": 0.0025787861905310007
+    },
+    "entry_backlog": {
+     "mean": 1244.0,
+     "se": 26.501572280401277
+    },
+    "entry_wait_veh_h": {
+     "mean": 713.7237407407429,
+     "se": 18.52672596821725
+    },
+    "delay_per_request_s": {
+     "mean": 556.9360428677013,
+     "se": 1.337867544248745
+    },
+    "robust": {
+     "mean": 6.152409828028869,
+     "p90": 6.16643221490619,
+     "J": 6.15942102146753,
+     "J_pct_vs_webster": 4.727483833964663
+    },
+    "pct_vs_webster": {
+     "mean": 6.1024422847458055,
+     "se": 2.8407316954829667,
+     "wins": 0,
+     "n": 3
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "control": "webster",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 5.51793108962725,
+   "tti_a_open": 8.142003048345623,
+   "spillback_s": 33019.799999999675,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 879.0,
+   "tti_completed": 3.4858742053440626,
+   "completed_trips": 8274,
+   "aborted_trips": 2814,
+   "completion_ratio": 0.6055327868852459,
+   "entry_backlog": 1161,
+   "entry_wait_veh_h": 640.5735555555517,
+   "delay_per_request_s": 498.5123130255342,
+   "abort_top": [
+    {
+     "dir": 1208,
+     "n": 294,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 386,
+     "n": 187,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1266,
+     "n": 134,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 790,
+     "n": 126,
+     "label": "Pedro Pablo Mu\u00f1oz \u2192 Eduardo de la Barra / Pedro Pablo Mu\u00f1oz"
+    },
+    {
+     "dir": 1012,
+     "n": 125,
+     "label": "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier"
+    },
+    {
+     "dir": 990,
+     "n": 86,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 86,
+     "n": 78,
+     "label": "Huanhual\u00ed \u2192 Huanhual\u00ed"
+    },
+    {
+     "dir": 1166,
+     "n": 73,
+     "label": "Camino Lateral Ruta 5 \u2192 Alberto Solari Magnasco / Camino Lateral Ruta 5"
+    },
+    {
+     "dir": 1125,
+     "n": 70,
+     "label": "Paul Harris \u2192 Idelfonso Marcial Rivera / Paul Harris"
+    },
+    {
+     "dir": 1052,
+     "n": 66,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3001,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.168118126531215,
+   "tti_a_open": 8.578246751759618,
+   "spillback_s": 33862.399999999645,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 959.0,
+   "tti_completed": 3.8434578284613514,
+   "completed_trips": 7596,
+   "aborted_trips": 3377,
+   "completion_ratio": 0.5486060956232847,
+   "entry_backlog": 1217,
+   "entry_wait_veh_h": 750.7716388888904,
+   "delay_per_request_s": 556.2797130180132,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 5.940356553947407,
+   "tti_a_open": 8.497049934398085,
+   "spillback_s": 31426.999999999673,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 871.0,
+   "tti_completed": 3.7345270156911017,
+   "completed_trips": 7900,
+   "aborted_trips": 3052,
+   "completion_ratio": 0.5875353264911498,
+   "entry_backlog": 1181,
+   "entry_wait_veh_h": 689.0699999999965,
+   "delay_per_request_s": 539.020159190062,
+   "abort_top": [
+    {
+     "dir": 386,
+     "n": 251,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1208,
+     "n": 216,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1266,
+     "n": 149,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 1012,
+     "n": 130,
+     "label": "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier"
+    },
+    {
+     "dir": 1052,
+     "n": 125,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    },
+    {
+     "dir": 790,
+     "n": 102,
+     "label": "Pedro Pablo Mu\u00f1oz \u2192 Eduardo de la Barra / Pedro Pablo Mu\u00f1oz"
+    },
+    {
+     "dir": 1446,
+     "n": 85,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 70,
+     "n": 84,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 86,
+     "n": 75,
+     "label": "Huanhual\u00ed \u2192 Huanhual\u00ed"
+    },
+    {
+     "dir": 1032,
+     "n": 69,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3002,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.129422789149299,
+   "tti_a_open": 9.262599688155369,
+   "spillback_s": 36978.69999999967,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 871.0,
+   "tti_completed": 3.744558901043829,
+   "completed_trips": 7570,
+   "aborted_trips": 3386,
+   "completion_ratio": 0.5536863662960796,
+   "entry_backlog": 1218,
+   "entry_wait_veh_h": 694.6442222222141,
+   "delay_per_request_s": 555.0177456753108,
+   "abort_top": []
+  },
+  {
+   "control": "webster",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 5.960522615576541,
+   "tti_a_open": 8.245436521321437,
+   "spillback_s": 35249.49999999969,
+   "mean_abs_change_s": 0.0,
+   "virtual_backlog": 1033.0,
+   "tti_completed": 3.5438266019130253,
+   "completed_trips": 7720,
+   "aborted_trips": 3032,
+   "completion_ratio": 0.5644100014622021,
+   "entry_backlog": 1326,
+   "entry_wait_veh_h": 733.3690833333362,
+   "delay_per_request_s": 533.7779560276028,
+   "abort_top": [
+    {
+     "dir": 1208,
+     "n": 192,
+     "label": "Avenida Libertad \u2192 Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 386,
+     "n": 178,
+     "label": "Avenida Amun\u00e1tegui \u2192 Amun\u00e1tegui / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 1266,
+     "n": 133,
+     "label": "Avenida El Santo \u2192 Avenida El Santo / Huanhual\u00ed"
+    },
+    {
+     "dir": 1012,
+     "n": 129,
+     "label": "Juan Lagarrigue \u2192 Juan Lagarrigue / Pedro Blanquier"
+    },
+    {
+     "dir": 86,
+     "n": 108,
+     "label": "Huanhual\u00ed \u2192 Huanhual\u00ed"
+    },
+    {
+     "dir": 1446,
+     "n": 106,
+     "label": "Avenida Amun\u00e1tegui \u2192 Alberto Solari Magnasco / Avenida Amun\u00e1tegui"
+    },
+    {
+     "dir": 990,
+     "n": 79,
+     "label": "Pedro Blanquier \u2192 Avenida Francisco de Aguirre / Pedro Blanquier"
+    },
+    {
+     "dir": 70,
+     "n": 77,
+     "label": "Avenida Amun\u00e1tegui \u2192 Avenida Amun\u00e1tegui / Ruta 5 Norte"
+    },
+    {
+     "dir": 1032,
+     "n": 76,
+     "label": "Avenida Libertad \u2192 Amun\u00e1tegui Poniente / Avenida Francisco de Aguirre / Avenida Libertad"
+    },
+    {
+     "dir": 1052,
+     "n": 75,
+     "label": "Juan Lagarrigue \u2192 Emilio Cuevas / Juan Lagarrigue"
+    }
+   ]
+  },
+  {
+   "control": "max_pressure",
+   "seed": 3003,
+   "sc": "punta-tarde",
+   "tti_b_open": 6.159688568406093,
+   "tti_a_open": 8.910180864178733,
+   "spillback_s": 36637.699999999604,
+   "mean_abs_change_s": null,
+   "virtual_backlog": 1030.0,
+   "tti_completed": 3.8900007910128362,
+   "completed_trips": 7576,
+   "aborted_trips": 3356,
+   "completion_ratio": 0.5575097505335198,
+   "entry_backlog": 1297,
+   "entry_wait_veh_h": 695.7553611111241,
+   "delay_per_request_s": 559.5106699097795,
+   "abort_top": []
+  }
+ ],
+ "wall_s": 45.88684153556824
+}

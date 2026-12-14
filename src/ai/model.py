@@ -225,7 +225,7 @@ def select_options(logits: Tensor, mode: str = "argmax",
 
 def options_to_deltas(idx: Tensor, env: EnvParams) -> Tensor:
     """Option index 0..2*A2 -> change in seconds -A2..+A2 (A2)."""
-    return idx - env.max_delta_s
+    return (idx - env.half_options) * env.step_s
 
 
 def apply_options(greens: Tensor, idx: Tensor, env: EnvParams) -> Tensor:

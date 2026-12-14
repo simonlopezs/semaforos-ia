@@ -124,7 +124,7 @@ def consequence_features(predictor: Predictor, obs: GraphObs, params: AIParams |
     c_stop, c_occ = _col(mv, "stopped_m"), _col(mv, "occupancy_ratio")
     s_stop = params.obs.movement.get("stopped_m", 1.0)
     G, N, O = obs.n_greens, obs.n_nodes, env.n_options
-    deltas = torch.arange(O, dtype=torch.float32) - env.max_delta_s
+    deltas = (torch.arange(O, dtype=torch.float32) - env.half_options) * env.step_s
     members = predictor.members if isinstance(predictor, PredictorEnsemble) else [predictor]
 
     def node_stop(x):
@@ -410,7 +410,7 @@ class GreyBoxEnsemble(PredictorEnsemble):
         env = params.env
         names = params.predictor.consequence_features
         s_stop = params.obs.movement.get("stopped_m", 1.0)
-        deltas = np.arange(env.n_options, dtype=float) - env.max_delta_s
+        deltas = (np.arange(env.n_options, dtype=float) - env.half_options) * env.step_s
         if self._la is None or not np.array_equal(self.deltas, deltas):
             self.deltas = deltas
             self._la = self._la_cls(self.topo, self.net, self.p, deltas, hops or self.hops)

@@ -54,13 +54,24 @@ def main() -> None:
     p.add_argument("--lr", type=float, default=LR)
     p.add_argument("--set", action="append", default=[], metavar="SECTION.FIELD=JSON")
     p.add_argument("--out-root", default="runs")
+    p.add_argument("--city", default=None)
+    p.add_argument("--static-hour", type=int, default=None)
+    p.add_argument("--webster", default=None, metavar="JSON", help="Webster plan of the city (compare_controls.py output)")
+    p.add_argument("--cma", default=None, metavar="JSON", help="CMA-ES plan; '' = none")
+    p.add_argument("--max-delta", type=int, default=None)
+    p.add_argument("--step", type=int, default=None)
     a = p.parse_args()
+    import train_es
+    if a.webster:
+        train_es.WEBSTER_JSON = Path(a.webster)
+    if a.cma is not None:
+        train_es.CMA_JSON = Path(a.cma) if a.cma else Path("/nonexistent-cma.json")
     ns = argparse.Namespace(**{k: None for k in (
         "generations", "population", "sigma", "lr", "processes", "episodes_per_eval", "seed", "hidden",
-        "keep_bonus", "curriculum_start", "curriculum_generations", "curriculum_mode")},
-        share_round_weights=a.share_round_weights, set=a.set)
+        "keep_bonus", "train_subset", "curriculum_start", "curriculum_generations", "curriculum_mode")},
+        share_round_weights=a.share_round_weights, set=a.set, max_delta=a.max_delta, step=a.step)
     params = build_params(ns)
-    setup = Setup()
+    setup = train_es.setup_from_args(a)
     betas = [float(x) for x in a.betas.split(",")]
     out = Path(a.out_root) / a.name
     out.mkdir(parents=True, exist_ok=True)
@@ -109,7 +120,7 @@ def main() -> None:
     # evaluation: 5 common seeds, same Evaluator as train_es.py
     theta = get_flat(net).numpy().astype(np.float64)
     base = Path(a.out_root) / "e2-c" / "baselines.json"
-    if base.exists() and not (out / "baselines.json").exists():
+    if base.exists() and not (out / "baselines.json").exists() and a.city is None:
         shutil.copy(base, out / "baselines.json")
     ev = Evaluator(out, params, setup, a.processes)
     rec = ev.evaluate(theta, 0)

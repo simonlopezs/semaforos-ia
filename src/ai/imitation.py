@@ -36,10 +36,10 @@ _TARGET: dict = {}
 
 
 def teacher_options(target, current, env: EnvParams) -> np.ndarray:
-    """Option index (0..2*A2) per green: clip(round(target - current), -A2, +A2) + A2."""
-    d = np.clip(np.rint(np.asarray(target, float) - np.asarray(current, float)),
-                -env.max_delta_s, env.max_delta_s)
-    return (d + env.max_delta_s).astype(np.int64)
+    """Option index per green: clip(round((target - current) / step), -n, +n) + n, n = options per side."""
+    n = env.half_options
+    d = np.clip(np.rint((np.asarray(target, float) - np.asarray(current, float)) / env.step_s), -n, n)
+    return (d + n).astype(np.int64)
 
 
 def webster_target(w, params: AIParams) -> list[list[float]]:

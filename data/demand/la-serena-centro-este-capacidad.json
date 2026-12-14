@@ -1,0 +1,1 @@
+{"doc": "Asignación de entradas por capacidad (A49): cada entrada del recorte emite como máximo frac x carriles x flujo de saturación (1.800 veh/h/carril, 2.000 en trunk/motorway); el exceso pasa a las entradas más cercanas (hasta max_shift_m) con espacio, con los mismos destinos.", "frac": 0.3, "max_shift_m": 1500}

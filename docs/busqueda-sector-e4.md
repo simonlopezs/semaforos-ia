@@ -197,3 +197,96 @@ simultáneos (×2 centro-este); no se probó el sur de La Serena ni Av. del Mar 
 
 Archivos: `results/diag-<sector>[-tarde|-x1.5|-x2.0].json`, `results/mp-<sector>[-tarde].json`, `results/controls-<sector>-c40[-h18|-x1.5|-x2.0].json`,
 `results/audit-entradas-<sector>.json`; scripts `scripts/screen_sector.sh`, `scripts/stress_sector.sh`, `scripts/resumen_sectores.py`.
+
+
+## 8. Asignación de entradas por capacidad (14-12-2026, A49)
+
+**Qué cambió.** El cordón estático reparte los viajes por su camino más corto y no ve lo que cabe en el primer cruce: Justo Donoso (secundaria
+de 1 carril, cruce con prioridad) recibía 1.391 veh/h en la hora 7. Ahora `eod_demand.apply_eod_demand` aplica `_cap_entries` después de la
+calibración TMDA: cada entrada del recorte emite como máximo **frac × carriles × flujo de saturación** (1.800 veh/h/carril, 2.000 en
+trunk/motorway); el exceso (mismos destinos y proporciones) pasa a las entradas más cercanas (≤ 1.500 m) **de igual o mayor jerarquía vial**
+que aún tengan espacio, de la más cercana a la más lejana; lo que no encuentra lugar se queda. Se hace hora por hora, sobre la demanda ya
+escalada (crecimiento, TMDA). **Bandera**: se activa solo si existe `data/demand/<red>-capacidad.json` (`{"frac": 0.3, "max_shift_m": 1500}`), igual que la
+calibración TMDA; `apply_eod_demand(..., entry_capacity_path=False)` la apaga. Archivos creados: `la-serena-centro-este-capacidad.json`,
+`coquimbo-centro-capacidad.json`, `la-serena-aguirre-ruta5-capacidad.json` (Aguirre v2). **No** existe para `la-serena-aguirre-ruta5-v1`
+ni los demás: E1–E3 y Aguirre v1 se reproducen igual. Test: `test_entry_capacity_moves_the_excess_and_conserves_the_demand`.
+
+**Por qué frac = 0,3 y la restricción de jerarquía.** Con 0,5 (900 veh/h) Justo Donoso seguía con 507 solicitudes en cola a los 45 min (semilla 3001) y
+el exceso caía en Cristóbal Colón (residencial de 94 m, cruce con prioridad menor): 348 en cola. Con jerarquía ≥ y frac 0,3 (540 veh/h) la cola de
+Justo Donoso baja a 121 y ninguna otra entrada se llena. Con 0,2 el exceso se mueve a Juan Cisternas y esta se encola (243): el límite
+está en el cruce siguiente, no en el carril. 0,3 es un **valor inicial, ajustable**: una entrada de un carril sirve ~0,3 de su saturación cuando el
+primer cruce es de prioridad.
+
+**Centro-este, antes / después** (Webster, 3 semillas 3001–3003, mismos scripts; antes en `results/pre-capacidad/`, el intento con 0,5 en `results/cap-frac05/`):
+
+| | c0 antes | c0 después | punta-sube antes | punta-sube después | punta-tarde (hora 18) |
+|---|---|---|---|---|---|
+| TTI B abierto de Webster | 5,43 | **4,23** | 4,20 | **3,21** | 5,91 → 5,66 |
+| Espera de entrada (M1) | 49 % | **15 %** | 44 % | **7 %** | 34 % → 34 % |
+| Semáforos / total (M2) | 25 % | **47 %** | 28 % | **53 %** | 29 % → 30 % |
+| Ciclos de Webster | 41 | 41 | 41 | 41 | 43 → 43 |
+| ciclo sin piso p50 / p90 | 27 / 32 | 28 / 35 | – | – | 27 / 32 |
+| x media / p90 / máx (M7) | 0,21 / 0,40 / 0,66 | 0,23 / 0,41 / 0,73 | – | – | 0,21 / 0,38 / 0,75 → 0,21 / 0,39 / 0,74 |
+| Mejor plan alternativo (M5) | −1,3 % (C90) | **−13,7 % (C60)** | −2,1 % (C40) | **−6,2 % (C60)** | 0 % |
+| max-pressure vs Webster | +13,1 % | +10,8 ± 3,0 % | +11,0 % | +10,2 ± 4,7 % | +4,9 % → +10,5 ± 1,7 % |
+| M8 | 5/10 | 7/10 | 7/10 | 7/10 | 3/10 → 4/10 |
+
+El peso de la espera de entrada cae de 49 % a 15 % y el de los semáforos sube a 47–53 %: con la entrada artefacto resuelta, el sector ya no
+es «de entradas». M1 (≤ 25 %), M2 (≥ 40 %), M5 (≥ 5 %) y M8 (≥ 5/10) **pasan** en c0 y punta-sube; **M7 no** (x p90 0,41, criterio 0,6): los
+semáforos no están saturados, lo que cambia es que ya no queda otra pérdida que tapar. El M5 de c0 (−13,7 % con ciclo 60, 3 semillas, ruido de planes ±4 %) es la
+primera señal de holgura real en un sector, pero conviene confirmarlo con 5+ semillas antes de tratarlo como techo. En la hora 18 también se movieron 462 veh/h (Camino Lateral Ruta 5 y otras) y 12 veh/h de la hora 7 no encontraron lugar; la mejora de la tarde es
+menor (TTI 5,91 → 5,66, entrada 34 % igual). Los planes de Webster del escenario se recalcularon (`controls-la-serena-centro-este-c40*.json`).
+
+**Coquimbo centro y Aguirre v2** (solo descomposición, c0, 3 semillas, Webster viejo sin recalcular):
+
+| | Espera de entrada | Semáforos (b) | Sin semáforo (c) | TTI B | Completados | Se movió (hora 7) |
+|---|---|---|---|---|---|---|
+| Coquimbo antes | 35,0 % | 15,9 % | 35,3 % | 4,08 | 77 % | – |
+| Coquimbo después | 33,4 % | 14,8 % | 36,4 % | 4,42 | 74 % | 91 veh/h (Alessandri 63, Oliver 28; Baquedano 116 en la hora 19) |
+| Aguirre v2 antes | 11,2 % | 30,1 % | 37,0 % | 3,67 | 86 % | – |
+| Aguirre v2 después | 18,3 % | 27,1 % | 31,9 % | 3,85 | 85 % | 220 veh/h (Isabel Bongarot 325, Estadio 178, Diego de Almagro 129 en la hora 7–9) |
+
+En ninguno de los dos mejora: Coquimbo apenas toca la demanda (la cola de Alessandri no era solo un asunto de caudal asignado) y en Aguirre v2 el exceso
+pasa a otras entradas de un carril y la espera de entrada sube. El arreglo ayuda donde el exceso tenía a dónde ir (centro-este) y no es universal. Archivos:
+`results/diag-coquimbo-centro-cap.json`, `results/diag-aguirre-v2-cap.json` (antes: `results/pre-capacidad/`).
+
+**Límites.** Cola por entrada medida con una semilla; 3 semillas en la descomposición; el máximo de la sensibilidad (C60 −13,7 %) es el mejor de 5 planes, es decir, está sesgado a la baja; la
+regla no mira el cruce siguiente (solo carriles × saturación × frac); el exceso solo sube de jerarquía; no se arregló la asignación en sí (`assignment.py`, giros A45).
+
+## 9. Entrenamiento e4-ce (banco de pruebas en centro-este, 14-12-2026, A50–A51)
+
+Decisión del dueño: entrenar igualmente en centro-este con lo que mejor funcionó (imitación sobre Webster y luego ES solo de la cabeza), con opciones ±15 s de 5 en
+5 (A29), fitness TTI B abierto y J (A30) en la evaluación. Nota: la demanda de la corrida es la de la sección 8 (frac 0,3) tal como estaba al lanzar; un ajuste posterior
+(`_cap_entries` movía algo menos de lo pedido; 12 veh/h de diferencia) no la cambia en lo sustancial pero un `--resume` cargaría el código nuevo.
+
+**La red corre directo en la nueva topología** (grafo de 85 semáforos, 114.241 parámetros; el número de nodos no está en los pesos). Lo que se tocó:
+- **Opciones**: `EnvParams.step_s` (A50); `--max-delta 15 --step 5` en `train_es.py` y `pretrain_imitation.py`: 7 opciones en vez de 11 (la cabeza se reentrena entera; no se reutilizan los pesos de `e2-head-long`).
+- **Escenario**: `--city`, `--static-hour 7`, `--webster <controls-*.json>`, `--cma ''` (no hay plan CMA-ES de este sector; solo se comparan fijo y Webster). `train_es.py --resume` lee todo de `config.json`.
+- **Evaluación**: se reporta J = media + 0,5 (p90 − media) de TTI B abierto en las 5 semillas (2001–2005) para la red y cada referencia, y `J_pct` contra cada una.
+- **Desactivado: el predictor gris** (`predictor.use=false`, consecuencias = 0, A51): su prior `build/predictor/online-prior.npz` (tasas y tiempos por dirección), la calibración física y las copias residuales son de la red de Aguirre; no valen en otra topología y reentrenarlos no es barato. Por eso no se parte de `e2-head-long`.
+- Arreglado de paso: `pretrain_imitation.py` fallaba (`train_subset` faltaba en su `Namespace`).
+
+**Imitación** (`runs/imitation-e4-ce`, `pretrain_imitation.py --processes 2`, 3 iteraciones DAgger β 1 / 0,75 / 0,5 × 42 episodios de mundos aleatorizados, 90 min): exactitud 0,988 (en los verdes donde Webster cambia algo, 0,78 tras la primera iteración). Evaluada (5 semillas): TTI B abierto
+3,970 (c = 0) y 4,023 (c = 1), contra Webster **−5,1 % ± 3,7 (4/5)** y **−5,3 % ± 2,2 (4/5)**, contra el plan fijo −0,9 % / −3,5 %; J −6,0 % / −6,3 % contra Webster. En este sector el plan de Webster es **peor**
+que el plan fijo de la red (Webster pierde ~4 % en c = 0), así que «ganarle a Webster» aquí es un listón bajo; el listón relevante es el plan fijo (y el mejor plan C60 de la sección 8).
+
+**ES** (unidad `semaforos-es`, `--name e4-ce`): cabeza solamente (23.680 de 114.241 parámetros), población 48, sigma 0,05, 700 generaciones, currículo lineal hasta la 500, `--init-weights runs/imitation-e4-ce/theta.npy`, evaluación cada 5 generaciones, 14 procesos.
+~80 s por generación a 1.400 % ⇒ ~15,5 h de CPU plena (esta noche hasta las 08:00, de día a 200 % casi no avanza, la noche siguiente 22:00–08:00): termina hacia la noche del 15 al 16.
+Lanzamiento exacto:
+
+```text
+systemd-run --user --unit=semaforos-es --working-directory=/home/simo/Projects/semaforos-ia -p CPUQuota=200% -p MemoryHigh=9G -p MemoryMax=12G -p Nice=10 -p OOMScoreAdjust=800 --setenv=PYTHONUNBUFFERED=1 \
+  .venv/bin/python -u train_es.py --name e4-ce --city data/cities/la-serena-centro-este.json --static-hour 7 \
+  --webster results/controls-la-serena-centro-este-c40.json --cma '' --max-delta 15 --step 5 --share-round-weights \
+  --set predictor.use=false --set arch.center_bias_init=0.0 --init-weights runs/imitation-e4-ce/theta.npy \
+  --train-subset head --sigma 0.05 --population 48 --generations 700 --curriculum-generations 500 --eval-every 5 --processes 14
+systemctl --user set-property --runtime semaforos-es.service CPUQuota=1400%     # es de madrugada; los temporizadores lo hacen a las 22:00 y lo bajan a las 08:00
+```
+
+Los temporizadores `semaforos-cpu-noche` (22:00, 1.400 %) y `semaforos-cpu-dia` (08:00, 200 %) no existían: se recrearon con `systemd-run --user --on-calendar` (`systemctl --user list-timers 'semaforos-cpu-*'`).
+
+**Primera evaluación (generación 5, c = 0 / c = 1)**: TTI B abierto 3,754 / 3,947; contra Webster **−10,4 % ± 2,3 (5/5)** / −7,4 % ± 2,3 (5/5); contra el plan fijo **−6,5 % ± 1,0 (5/5)** / −5,7 % ± 2,1 (5/5);
+J 3,859 / 4,266 (−10,2 % / −6,6 % contra Webster). El techo esperado era 0–3 % contra el mejor plan; esto es contra fijo y Webster, no contra C60.
+
+**Cómo monitorear**: `journalctl --user -u semaforos-es -f -o cat --since "2026-12-14 03:48"` (las líneas `EVAL gen N`), `runs/e4-ce/eval.jsonl` (una línea por evaluación, con `J` y `J_pct` por referencia), `runs/e4-ce/log.jsonl`
+(una por generación), `systemctl --user status semaforos-es`. Reanudar: `train_es.py --name e4-ce --resume`. Parar: `systemctl --user stop semaforos-es`.
