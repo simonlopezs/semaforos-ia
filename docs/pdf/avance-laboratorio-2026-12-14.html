@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Avance del laboratorio: qué cambió del 11 al 14 de diciembre</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 22mm 20mm; @bottom-center { content: "Avance del laboratorio, 11 al 14 de dic.  ·  página " counter(page); font-family: "Noto Sans", sans-serif; font-size: 9pt; color: #222; } }
+  @page :first { @bottom-center { content: ""; } }
+  :root {
+    --ink: #1d1d1f; --ink2: #2b2b2b; --rule: #c9c9c9; --soft: #f4f4f2;
+    --blue: #2370cd; --blueL: #e4eefb;
+    --orange: #d9641f; --orangeL: #fdeee3;
+    --green: #00916f; --greenL: #dff4ee;
+    --grey: #6b6b6b; --greyL: #ededed;
+    --purple: #7a5bb5; --purpleL: #efe9f8;
+    --yellowL: #fff6d6; --yellow: #b58900;
+  }
+  html { font-family: "Noto Sans", "Liberation Sans", sans-serif; color: var(--ink); font-size: 11pt; line-height: 1.36; }
+  body { margin: 0; }
+  h1 { font-size: 25pt; line-height: 1.15; margin: 0 0 8px; font-weight: 700; }
+  .sub { color: var(--ink2); font-size: 11pt; margin-bottom: 14px; }
+  h2 { font-size: 15pt; margin: 14px 0 5px; padding-bottom: 3px; border-bottom: 2px solid var(--blue); break-after: avoid; color: #14325c; }
+  h2.new { break-before: page; margin-top: 0; }
+  h3 { font-size: 11.8pt; margin: 9px 0 2px; break-after: avoid; color: #14325c; }
+  p { margin: 3px 0 5px; text-align: left; }
+  ul, ol { margin: 3px 0 7px 20px; padding: 0; } li { margin: 2px 0; }
+  .box { border-left: 4px solid var(--blue); background: var(--blueL); padding: 4px 10px; margin: 6px 0; border-radius: 0 4px 4px 0; break-inside: avoid; }
+  .box.ana { border-color: var(--yellow); background: var(--yellowL); }
+  .box.num { border-color: var(--green); background: var(--greenL); }
+  .box.warn { border-color: var(--orange); background: var(--orangeL); }
+  .box p { margin: 2px 0 3px; }
+  .box .t { font-weight: 700; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  .ana .t { color: #8a6a00; } .num .t { color: #006a52; } .warn .t { color: #a34a10; } .box:not(.ana):not(.num):not(.warn) .t { color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 6px 0 9px; break-inside: avoid; }
+  th { text-align: left; font-weight: 600; border-bottom: 1.4px solid var(--ink); padding: 3px 5px; background: var(--soft); }
+  td { border-bottom: 0.6px solid var(--rule); padding: 3px 5px; vertical-align: top; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  tr.hl td { background: #fff3c4; font-weight: 600; }
+  figure { margin: 6px 0 7px; break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: var(--ink2); margin-top: 3px; }
+  figcaption b { color: var(--ink); }
+  svg text { font-family: "Noto Sans", "Liberation Sans", sans-serif; }
+  code { font-family: "Noto Sans Mono", "Liberation Mono", monospace; font-size: 9.5pt; background: var(--greyL); padding: 0 3px; border-radius: 2px; }
+  .cover { padding-top: 22mm; text-align: left; }
+  .cover .kicker { color: var(--blue); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 9.5pt; margin-bottom: 8px; }
+  .toc { margin-top: 12mm; font-size: 11pt; }
+  .toc div { margin: 4px 0; display: flex; }
+  .toc b { color: #14325c; width: 2em; }
+  .toc span.l { flex: 1; border-bottom: 1px dotted #444; margin: 0 6px 4px; }
+  .gl { columns: 2; column-gap: 9mm; font-size: 9.5pt; line-height: 1.3; }
+  .gl p { margin: 0 0 4px; break-inside: avoid; text-align: left; }
+  .gl b { color: #14325c; }
+  .gl h3 { column-span: all; }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="kicker">Proyecto semáforos con IA</div>
+  <h1>Avance del laboratorio: qué cambió del 11 al 14 de diciembre</h1>
+  <div class="sub">Continuación del mini-tutorial del 11-dic. Solo lo nuevo: qué probamos, qué descubrimos, qué corregimos del simulador y dónde estamos hoy.</div>
+  <p>Este documento supone que ya leíste el mini-tutorial (o que lo tienes a mano). No repite lo que ahí se explica: los términos nuevos se definen la primera vez que aparecen y hay un glosario corto de ellos en la sección 5. Las cajas amarillas son analogías, las verdes son números reales del proyecto y las naranjas son advertencias.</p>
+  <p>Convención de signos, igual que antes: un porcentaje <b>negativo</b> significa que algo mejora (menos tiempo de viaje); uno <b>positivo</b> significa que es peor que la referencia.</p>
+  <div class="box"><div class="t">La historia en cinco líneas</div>
+    <p>1) La red neuronal que aprendimos llegó a empatar con Webster, pero no a superarlo, por cuatro caminos distintos.</p>
+    <p>2) Buscando el porqué descubrimos que <b>los semáforos de nuestra zona de prueba casi no eran el problema</b>: el tiempo se perdía en las entradas a la zona y en cruces sin semáforo.</p>
+    <p>3) Corregimos varias cosas del simulador (mapa, giros prohibidos, demanda, peatones, el propio Webster) y elegimos un sector nuevo, centro-este de La Serena.</p>
+    <p>4) En ese sector la red nueva ganó con holgura contra un Webster mal calibrado; al corregir Webster, esa ventaja casi desapareció.</p>
+    <p>5) Con la demanda actualizada a 2026, el margen para una IA en este modelo es pequeño. Falta decidir cómo seguir (sección 7).</p>
+  </div>
+  <div class="toc">
+    <div><b>1</b><span>Dónde estábamos el 11 de diciembre</span><span class="l"></span><span>2</span></div>
+    <div><b>2</b><span>La semana en una línea de tiempo</span><span class="l"></span><span>2</span></div>
+    <div><b>3</b><span>El hallazgo clave: ¿dónde se pierde el tiempo?</span><span class="l"></span><span>4</span></div>
+    <div><b>4</b><span>Lo que corregimos del simulador</span><span class="l"></span><span>6</span></div>
+    <div><b>5</b><span>Conceptos nuevos (glosario corto)</span><span class="l"></span><span>8</span></div>
+    <div><b>6</b><span>Dónde estamos hoy (14 de diciembre)</span><span class="l"></span><span>9</span></div>
+    <div><b>7</b><span>Qué aprendimos y qué sigue</span><span class="l"></span><span>11</span></div>
+  </div>
+  <p style="margin-top:8mm;color:var(--ink2);font-size:9pt">Fuentes: <code>docs/recapitulacion-semana-2026-12.md</code>, <code>docs/arquitectura-red.md</code>, <code>docs/revision-realismo-2026-12.md</code>, <code>docs/busqueda-sector-e4.md</code>, <code>docs/capacidad-semaforos.md</code>, <code>docs/coordinacion-desfases.md</code>, <code>docs/escenario-2026.md</code> y <code>runs/e4-ce/eval.jsonl</code>. Las cifras salen de ahí; nada es inventado.</p>
+</div>
+
+<h2 class="new">1. Dónde estábamos el 11 de diciembre</h2>
+<p>El tutorial cerraba con este estado: una red neuronal de unos 114 mil parámetros que cada 3 minutos ajusta los verdes de los <b>52 semáforos de la zona Aguirre / Ruta 5</b> (La Serena), partiendo de una copia de Webster y mejorada con estrategias evolutivas (probar variantes al azar y quedarse con las mejores). El mejor modelo era <b>e2-head-long</b>.</p>
+<div class="box num"><div class="t">En nuestros números (11-dic)</div>
+  <p>Con 10 semillas nuevas, e2-head-long quedaba <b>12 a 15 % mejor que el plan fijo actual</b> de la ciudad, pero <b>empatado con Webster</b> (+1,2 ± 1,8 % en el escenario base; en ningún escenario le ganaba de forma clara).</p></div>
+<p>Había además dos preguntas abiertas. Primera: ¿la señal de entrenamiento era demasiado ruidosa? (Se probaba un entrenamiento más fino, «E3», que daba a cada semáforo su propia nota.) Segunda: ¿el techo estaba en el método de entrenamiento o en el problema mismo? Esta semana respondimos ambas.</p>
+
+<h2>2. La semana en una línea de tiempo</h2>
+<p>Cada fila es una prueba. «Qué buscaba» es la pregunta; «lección» es lo que nos dejó, aunque no haya «ganado».</p>
+<table>
+<tr><th style="width:16%">Prueba (fecha)</th><th style="width:25%">Qué buscaba</th><th style="width:30%">Resultado</th><th>Lección</th></tr>
+<tr><td><b>E3</b>: notas por semáforo (11 al 13-dic)</td><td>Darle a cada semáforo su propia señal de «lo hice bien o mal» en vez de una sola nota para toda la ciudad.</td><td>Mejoraba en las semillas de control, pero con semillas nuevas quedó <b>peor</b> que e2-head-long (+1,4 a +6,1 % contra Webster).</td><td>Lo que parecía ganancia era azar de 5 semillas. <b>E3 se cierra.</b></td></tr>
+<tr><td>Diagnóstico del ruido (12-dic)</td><td>¿Por qué la nota por semáforo es tan poco confiable?</td><td>De cada 100 unidades de variación de la nota, solo 8 a 9 son efecto real del cambio de verde; el resto es azar del tráfico (11 de ruido por 1 de señal).</td><td>Para fiarse hacen falta ~25 simulaciones por prueba. Cada mejora de confianza cuesta el doble de cómputo.</td></tr>
+<tr><td><b>MPC</b>: el simulador pequeño decide (13-dic)</td><td>Sin entrenar nada: probar en el simulador pequeño cada cambio posible y elegir el que deja menos cola.</td><td>+2,7 a +4,9 % peor que Webster. Con la predictora «corregida» por la red, <b>peor aún</b> (+6 a +10 %).</td><td>El simulador pequeño ordena mal las opciones de un verde (correlación 0,25 a 0,34). No sirve para elegir.</td></tr>
+<tr><td>Demanda variable (13-dic)</td><td>Hipótesis tuya: con demanda constante ya no hay nada que adaptar; con demanda que sube, baja o tiene picos la IA sí gana.</td><td>Cuatro escenarios nuevos (subida, bajada, pico, incidente). Ningún controlador adaptativo le gana a Webster por horario; todos dentro de ±1 error.</td><td>La hipótesis <b>no se confirmó</b>. Cambiar el plan por hora tampoco ayudó (los planes casi no difieren).</td></tr>
+<tr><td><b>¿Dónde se pierde el tiempo?</b> (13-dic)</td><td>Pista rara: Webster sale con el ciclo mínimo y los controles empatan. ¿Son los semáforos el cuello de botella?</td><td><b>No</b>: solo ~12 % de la demora está en semáforos; 56 % es espera para entrar a la zona.</td><td>Es el hallazgo central (sección 3).</td></tr>
+<tr><td>Revisión de realismo (13 al 14-dic)</td><td>¿Esa distribución es realidad o defecto del modelo?</td><td>Varios defectos del mapa y de la demanda (sección 4). Al corregirlos, los semáforos pesan un tercio de la demora.</td><td>Algo del hallazgo era artefacto del modelo, pero el techo de Webster se mantuvo.</td></tr>
+<tr><td>Búsqueda de sector (14-dic)</td><td>Encontrar una zona donde los semáforos sí sean el cuello de botella.</td><td>Se revisaron 5 sectores con ocho criterios (M1 a M8). Ninguno los pasó todos; centro-este fue el mejor.</td><td>Se decidió entrenar igual en centro-este como banco de pruebas.</td></tr>
+<tr><td>Capacidad de los semáforos (14-dic)</td><td>¿El simulador regala capacidad a los semáforos?</td><td>No. El defecto estaba en <b>Webster</b>, que suponía más capacidad de la real.</td><td>La ventaja de la red nueva contra Webster era en buena parte Webster mal calibrado.</td></tr>
+<tr><td>Coordinación / ola verde (14-dic)</td><td>Sincronizar cruces vecinos para que los autos topen verdes seguidos.</td><td>Efecto de ±1 % a ±5 %, dentro del ruido, en dos sectores y dos veces.</td><td>Sin valor medible hoy. No se entrenó.</td></tr>
+<tr><td>Demanda 2026 (14-dic)</td><td>Actualizar la demanda de 2010 a 2026 con el crecimiento del parque (INE).</td><td>Crecimiento ×2,16. La zona se desborda por las entradas y el margen para un controlador se achica.</td><td>Sección 6.</td></tr>
+</table>
+
+<h2 class="new">3. El hallazgo clave: ¿dónde se pierde el tiempo?</h2>
+<p>El 13 de diciembre nos fijamos en una pista rara. Webster calculaba el ciclo <b>mínimo</b> (60 s) en todas las horas, el tiempo de viaje seguía en torno a 10 veces lo ideal y la cola para entrar a la zona llegaba a miles de autos. Si los semáforos fueran el cuello de botella, Webster pediría ciclos más largos. La hipótesis fue: <b>los semáforos no son el problema</b>.</p>
+
+<h3>Cómo lo medimos</h3>
+<p>Sin entrenar nada, se repartió cada segundo de demora en categorías: <b>espera de entrada</b> (el auto todavía no pudo ni entrar a la zona; ver glosario), demora en cruces <b>con</b> semáforo, y demora en cruces <b>sin</b> semáforo (de prioridad, pare o rotonda). Hay 52 cruces con semáforo, pero 360 sin él.</p>
+
+<figure>
+<svg viewBox="0 0 700 215" width="100%" role="img" aria-label="Reparto de la demora en tres escenarios">
+  <text x="10" y="16" font-size="12.5" font-weight="700" fill="#14325c">¿Dónde se va la demora? (% del total, promedio de 3 semillas, Webster)</text>
+  <g font-size="11.5" fill="#222">
+   <text x="10" y="58">Aguirre, antes (13-dic)</text>
+   <text x="10" y="108">Centro-este, demanda ×1,5</text>
+   <text x="10" y="158">Centro-este, demanda 2026</text>
+  </g>
+  <!-- barras: x0=190, ancho 480 = 100% -->
+  <g stroke="#fff" stroke-width="1">
+   <rect x="190" y="40" width="268.8" height="28" fill="#d9641f"/><rect x="458.8" y="40" width="58.6" height="28" fill="#2370cd"/><rect x="517.4" y="40" width="153.1" height="28" fill="#6b6b6b"/>
+   <rect x="190" y="90" width="72" height="28" fill="#d9641f"/><rect x="262" y="90" width="172.8" height="28" fill="#2370cd"/><rect x="434.8" y="90" width="139.2" height="28" fill="#6b6b6b"/><rect x="574" y="90" width="96" height="28" fill="#cfcfcf"/>
+   <rect x="190" y="140" width="196.8" height="28" fill="#d9641f"/><rect x="386.8" y="140" width="105.6" height="28" fill="#2370cd"/><rect x="492.4" y="140" width="105.6" height="28" fill="#6b6b6b"/><rect x="598" y="140" width="72" height="28" fill="#cfcfcf"/>
+  </g>
+  <g font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">
+   <text x="324" y="59">56</text><text x="488" y="59">12</text><text x="594" y="59">32</text>
+   <text x="226" y="109">15</text><text x="348" y="109">36</text><text x="504" y="109">29</text>
+   <text x="288" y="159">41</text><text x="439" y="159">22</text><text x="545" y="159">22</text>
+  </g>
+  <g font-size="11.5" font-weight="700" fill="#222" text-anchor="middle"><text x="622" y="109">20</text><text x="634" y="159">15</text></g>
+  <g font-size="11.5" fill="#222">
+   <rect x="190" y="190" width="12" height="12" fill="#d9641f"/><text x="206" y="200">espera para entrar</text>
+   <rect x="330" y="190" width="12" height="12" fill="#2370cd"/><text x="346" y="200">cruces con semáforo</text>
+   <rect x="490" y="190" width="12" height="12" fill="#6b6b6b"/><text x="506" y="200">cruces sin semáforo</text>
+   <rect x="630" y="190" width="12" height="12" fill="#cfcfcf"/><text x="646" y="200">otros</text>
+  </g>
+</svg>
+<figcaption><b>Figura 1.</b> En Aguirre, más de la mitad de la demora era esperar para entrar. En centro-este la parte de los semáforos es mayor, pero con la demanda de 2026 vuelve a ganar la espera de entrada (41 %). Las categorías «otros» no se midieron igual en Aguirre.</figcaption>
+</figure>
+
+<div class="box num"><div class="t">En nuestros números (Aguirre, 13-dic)</div>
+  <p>Solo <b>~12 %</b> de la demora total ocurría en semáforos (~21 % en la hora que sube). Un solo cruce <b>sin</b> semáforo (Eduardo de la Barra con Ruta 5) pesaba el doble que el cruce con semáforo más cargado. Webster pedía ciclos de 23 a 39 s; el 60 s lo imponía el código como piso, no la fórmula. Y 28 % de los autos que entraban eran «abortados» (se eliminan del simulador si tardan demasiado), una válvula que mantenía la zona liviana.</p></div>
+
+<h3>La prueba de sensibilidad: se puede empeorar mucho, mejorar poco</h3>
+<p>Si los semáforos pesaran, un plan muy distinto movería mucho el resultado. Probamos planes razonables y planes malos a propósito. Las barras de la figura 2 muestran cuánto cambia el tiempo de viaje respecto de Webster.</p>
+
+<figure>
+<svg viewBox="0 0 700 262" width="100%" role="img" aria-label="Sensibilidad del tiempo de viaje al plan de semáforos">
+  <text x="10" y="16" font-size="12.5" font-weight="700" fill="#14325c">Cuánto empeora el tiempo de viaje con cada plan, contra Webster (Aguirre, escenario base)</text>
+  <g font-size="11.5" fill="#222" text-anchor="end">
+   <text x="210" y="46">Red entrenada (e2-head-long)</text>
+   <text x="210" y="70">Webster con ciclo de 40 s</text>
+   <text x="210" y="94">Webster con ciclo de 90 s</text>
+   <text x="210" y="118">Webster con ciclo de 120 s</text>
+   <text x="210" y="142">Mejor plan fijo (CMA-ES)</text>
+   <text x="210" y="166">Plan fijo actual de la ciudad</text>
+   <text x="210" y="190">Todos los verdes iguales</text>
+   <text x="210" y="214">Todos los verdes en 5 s</text>
+   <text x="210" y="238">Verdes intercambiados (a propósito)</text>
+  </g>
+  <line x1="222" y1="28" x2="222" y2="246" stroke="#222"/>
+  <!-- escala: 5.5 px por 1% ; 0 en x=222 -->
+  <g fill="#2370cd">
+   <rect x="215.4" y="35" width="6.6" height="14"/>
+   <rect x="221.5" y="59" width="1" height="14"/>
+  </g>
+  <g fill="#d9641f">
+   <rect x="222" y="83" width="18.7" height="14"/><rect x="222" y="107" width="23.7" height="14"/><rect x="222" y="131" width="36.3" height="14"/>
+   <rect x="222" y="155" width="66" height="14"/><rect x="222" y="179" width="88.6" height="14"/><rect x="222" y="203" width="297" height="14"/><rect x="222" y="227" width="454" height="14"/>
+  </g>
+  <g font-size="11" fill="#222">
+   <text x="268" y="46" fill="#14325c" font-weight="700">−1,2 %</text>
+   <text x="228" y="70" fill="#14325c" font-weight="700" dx="8">−0,1 %</text>
+   <text x="246" y="94">+3,4 %</text><text x="251" y="118">+4,3 %</text><text x="264" y="142">+6,6 %</text>
+   <text x="294" y="166">+12,0 %</text><text x="316" y="190">+16,1 %</text><text x="525" y="214">+54 %</text><text x="610" y="238" fill="#222">+83 %</text>
+  </g>
+</svg>
+<figcaption><b>Figura 2.</b> Azul: mejor o igual que Webster; naranjo: peor. Todos los planes razonables quedan entre −1 % y +7 %. Solo los planes malos de verdad se alejan. Entre 3 semillas el ruido entre planes es de unos ±4 %.</figcaption>
+</figure>
+
+<div class="box ana"><div class="t">Analogía</div>
+  <p>Es como una autopista con poco tráfico y un peaje enorme al final. Por mucho que mejores el semáforo de en medio, el atasco lo fija el peaje. Y si pones mal ese semáforo, sí puedes arruinarlo (hay palanca hacia abajo), pero poco puedes mejorarlo (casi no hay palanca hacia arriba).</p></div>
+
+<p><b>Conclusión de ese día:</b> los semáforos de esa zona están <i>holgados</i> (en promedio solo trabajan al 20 % de su capacidad, con un máximo de 61 %). Webster ya está en el piso, y ninguna IA que mueva solo verdes puede ganar mucho más. Aun el control «mágico» que eliminara toda la demora en semáforos bajaría el tiempo total, como mucho, 12 a 20 %.</p>
+
+<h2 class="new">4. Lo que corregimos del simulador</h2>
+<p>Quedaba la duda: ¿esa distribución era la realidad o un defecto de nuestro modelo? Se auditó el mapa, la demanda y la capacidad. Cada ítem va con «antes» y «después». Nada de esto toca la red neuronal: son correcciones del <i>mundo</i> en que la probamos.</p>
+
+<table>
+<tr><th style="width:21%">Qué</th><th style="width:36%">Antes</th><th>Después</th></tr>
+<tr><td><b>Semáforos del mapa</b> (importador)</td><td>Si un cruce tenía todas sus aproximaciones en un mismo eje, se descartaba, aunque tuviera semáforo en OpenStreetMap. Faltaban 8 en Aguirre.</td><td>Se parten en dos etapas por calle. Aguirre pasa de <b>52 a 60</b> semáforos; ninguno descartado.</td></tr>
+<tr><td><b>Giros prohibidos</b></td><td>El simulador ignoraba las 25 restricciones de giro de OpenStreetMap: los autos viraban donde no se puede.</td><td>24 de 25 se aplican (30 movimientos prohibidos). Los autos buscan rutas que respetan los giros.</td></tr>
+<tr><td><b>Bandejones y cruces de la Ruta 5</b></td><td>El mapa dibujaba una abertura en el bandejón de Eduardo de la Barra con Ruta 5 que permitía virar a la izquierda.</td><td>Con Street View y tu conocimiento del terreno se dejó «solo derecha». Amunátegui con Ruta 5 sí lleva semáforo; Solari Magnasco con Ruta 5 era solo derecha.</td></tr>
+<tr><td><b>Demanda de la Ruta 5</b></td><td>Entraban ~6.700 veh/h por la Ruta 5 en la punta: más de lo que ocurre en un día entero en el dato oficial (TMDA 12.149 veh/día de Vialidad).</td><td>Las entradas de la Ruta 5 se calibran con el TMDA. Pedido total baja de ~14.400 a ~9.000 veh/h; terminan <b>86 %</b> de los viajes (antes 55 %); espera de entrada 56 % a 15 %.</td></tr>
+<tr><td><b>Asignación de entradas por capacidad</b></td><td>Los viajes entraban por la calle más corta aunque fuera de un carril con un cruce de prioridad (una calle recibía 1.391 veh/h donde caben ~540).</td><td>Cada entrada solo emite lo que cabe (0,3 de la saturación por carril); el exceso se reparte a entradas vecinas. En centro-este la espera de entrada baja de 49 % a 15 %. En Aguirre y Coquimbo no mejoró.</td></tr>
+<tr><td><b>Verdes mínimos para peatones</b></td><td>No había peatones. Un verde podía durar 5 s.</td><td>El verde mínimo es 7 s + ancho de calle ÷ 1,2 m/s (12 a 25 s). Los virajes ceden el paso a los peatones. El ciclo común sube de ~41 a ~62 s.</td></tr>
+<tr><td><b>Calibración de Webster</b></td><td>Webster suponía 6 s perdidos por etapa y 1.800 veh/h por carril. El simulador pierde 8,5 s y mide 1.646 veh/h.</td><td>Webster se corrigió para usar lo que el simulador realmente hace: ciclo de 41 a 54 s y su tiempo de viaje baja 9 a 12 %. <b>El simulador no regalaba capacidad: el error estaba en Webster.</b></td></tr>
+<tr><td><b>Ciclo mínimo</b></td><td>60 s fijos (código).</td><td>40 s. Webster ya no queda atado al piso en las zonas livianas.</td></tr>
+<tr><td><b>Hora punta de la tarde</b></td><td>Solo la hora 7.</td><td>Se agregaron escenarios para la hora 18 (11.266 veh/h en la encuesta, un salto de +84 % que puede ser ruido de la muestra).</td></tr>
+<tr><td><b>Demanda 2026</b></td><td>La encuesta es de 2010 y se escalaba ×1,5.</td><td>Con el parque de vehículos del INE (78.084 en 2010 a 168.923 en 2025), la demanda sube <b>×2,16</b> si los viajes crecen igual que el parque. Es una cota alta: con ×1,78 y ×1,47 hay variantes.</td></tr>
+</table>
+
+<div class="box warn"><div class="t">Qué NO se sabe todavía</div>
+  <p>La cifra de 300 peatones por hora y la proporción de virajes (25 %) son <b>suposiciones sin conteo real</b>. El ×2,16 es una cota alta. Tampoco hay en el repositorio ni un solo conteo de autos de una hora punta real; es lo que más ayudaría a cerrar estas dudas.</p></div>
+
+<div class="box num"><div class="t">Efecto neto de las correcciones (Aguirre, escenario base)</div>
+  <p>Tiempo de viaje ideal ×: de 10,0 a <b>3,8</b>. Demora total: de 2.873 a 602 vehículo-horas. Parte de la zona dejó de estar saturada. Los semáforos pasan de 12 % a <b>34 %</b> de la demora (43 % con la demanda que sube). Pero <b>Webster siguió siendo el mejor plan</b>: el mejor alternativo le ganaba 0 % en el escenario base y 3,5 % cuando sube la demanda. Un controlador adaptativo seguía sin tener de dónde sacar más de ~3 %.</p></div>
+
+<h3>El filtro M1 a M8: cómo se elige un sector donde valga la pena</h3>
+<p>Para no seguir entrenando a ciegas se fijó una lista de ocho condiciones que un sector debe cumplir para que una IA tenga algo que ganar. Resumida (el detalle de umbrales está en el glosario): que la espera de entrada sea ≤ 25 % de la demora (M1); que los semáforos concentren ≥ 40 % de la demora (M2); que algún plan alternativo le gane a Webster por ≥ 5 % (M5); que el grado de saturación del 10 % más cargado llegue a 0,6 (M7); y que la mitad de los 10 cruces más calientes tengan semáforo (M8). Se probaron Aguirre v2, Coquimbo centro, centro-este, damero de La Serena y el este (Cisternas): <b>ninguno pasó todo</b>. Se eligió centro-este (85 semáforos) como banco de pruebas, sabiendo que era un techo bajo.</p>
+
+<h2 class="new">5. Conceptos nuevos (glosario corto)</h2>
+<p style="font-size:10pt">Solo los términos que no estaban en el tutorial.</p>
+<div class="gl">
+<p><b>Sensibilidad a los semáforos.</b> Cuánto cambia el tiempo de viaje cuando cambiamos el plan de verdes (buenos y malos). Si cambia poco, los semáforos no mandan en esa zona.</p>
+<p><b>Grado de saturación (x).</b> Qué fracción de su capacidad usa una etapa verde. x = 0,2 significa que trabaja a un quinto de lo que podría; x cerca de 1 es atasco. Es lo que usa Webster para decidir. Nuestros sectores andan en x ≈ 0,4 a 0,55 en el 10 % más cargado.</p>
+<p><b>Ciclo.</b> Tiempo de una vuelta completa de un semáforo. Un ciclo largo (80 a 120 s) rinde más con mucho tráfico, uno corto con poco.</p>
+<p><b>Desfase y ola verde.</b> El desfase es la diferencia de segundos entre el inicio del verde de un cruce y el de su vecino. Ajustados bien, los autos que arrancan en uno encuentran verde en el siguiente: la «ola verde».</p>
+<p><b>MPC (control predictivo).</b> Un controlador que no aprende: en cada pulso <i>prueba</i> en un simulador pequeño cada cambio posible y elige el que mejor deja las colas. Su calidad depende de que la predicción sea buena.</p>
+<p><b>Webster corregido.</b> La fórmula de Webster ajustada a lo que el simulador pierde por etapa (8,5 s, no 6) y a la capacidad medida (1.646 veh/h por carril). Es una referencia más dura que el Webster del tutorial.</p>
+<p><b>Mejor plan fijo.</b> El mejor entre varios planes sin IA (ciclos de 60, 90 y 120 s). Mide cuánto «espacio» tiene una IA: si el mejor plan fijo ya le gana a Webster por 10 %, hay holgura; si por 0 a 3 %, no.</p>
+<p><b>Filtro M1 a M8.</b> Ocho medidas para decidir si un sector sirve para entrenar (sección 4).</p>
+<p><b>Demanda 2026.</b> La demanda de la encuesta de 2010 multiplicada por el crecimiento del parque de vehículos (×2,16 en la cota alta).</p>
+<p><b>Espera de entrada.</b> Tiempo que un viaje pasa esperando <i>antes</i> de poder entrar a la zona simulada (la cola en la frontera). Cuenta en nuestro tiempo de viaje, pero no depende de los semáforos de dentro.</p>
+<p><b>Abortos.</b> Viajes que el simulador elimina por tardar más de 6 veces su tiempo ideal más 2 minutos. Es una válvula: mantiene la zona liviana. Con la demanda de la Ruta 5 corregida, solo ~9 % se aborta, concentrado en unos pocos cruces sin semáforo.</p>
+<p><b>Coordinación.</b> Elegir ciclo común y desfases entre cruces vecinos (ola verde), en vez de decidir cada cruce por separado.</p>
+</div>
+
+<h2 class="new">6. Dónde estamos hoy (14 de diciembre)</h2>
+<h3>El escenario de trabajo</h3>
+<p>Zona <b>centro-este de La Serena</b> (85 semáforos), demanda 2026 (×2,16), todos los realismos de semáforos encendidos (peatones, tiempo perdido real) y Webster corregido. Es el escenario más realista que tenemos, y el más duro.</p>
+
+<table>
+<tr><th>Medida (centro-este, hora punta)</th><th class="n">Antes (×1,5, sin realismo)</th><th class="n">Hoy (2026, con realismo)</th></tr>
+<tr><td>Ciclo común de Webster</td><td class="n">41 s</td><td class="n"><b>68 s</b></td></tr>
+<tr><td>Grado de saturación del 10 % más cargado (x p90)</td><td class="n">0,41</td><td class="n"><b>0,55</b> (el filtro pide 0,6)</td></tr>
+<tr><td>Viajes que terminan en la hora</td><td class="n">66 %</td><td class="n"><b>54 %</b></td></tr>
+<tr><td>Demora: entrada / semáforos / sin semáforo</td><td class="n">21 / 32 / 28 %</td><td class="n"><b>41 / 22 / 22 %</b></td></tr>
+<tr><td>Mejor plan fijo (ciclo 90 s) contra Webster</td><td class="n">−9,8 %</td><td class="n"><b>−4,8 %</b></td></tr>
+<tr><td>Max-pressure (control reactivo sin aprender) contra Webster</td><td class="n">+5,8 %</td><td class="n"><b>+8,5 %</b></td></tr>
+<tr><td>Coordinación / ola verde</td><td class="n">—</td><td class="n"><b>±1 %</b> (ruido)</td></tr>
+</table>
+
+<div class="box"><div class="t">Cómo leerlo</div>
+  <p>El modelo se parece más a la calle (ciclos de 68 s, semáforos más cargados). Pero al subir la demanda lo que se llena primero son las <b>entradas a la zona</b> (41 % de la demora), no los semáforos. El margen que tendría un controlador de verdes <b>se achicó</b>: el mejor plan fijo le gana a Webster solo por 5 % (antes 10 %), y max-pressure queda 8,5 % peor.</p></div>
+
+<h3>La red entrenada en centro-este (e4-ce)</h3>
+<p>Entrenamos la misma clase de red (solo la cabeza que decide, 23.680 parámetros; arrancando de la copia de Webster) con opciones de cambio de ±15 s de 5 en 5. Va por la generación ~205 de 700. La curva mide el tiempo de viaje en 5 semillas de control, en el modelo <b>anterior a las correcciones de Webster y de peatones</b>, que es con el que se entrenó.</p>
+
+<figure>
+<svg viewBox="0 0 700 250" width="100%" role="img" aria-label="Curva de entrenamiento de e4-ce contra el plan fijo y Webster">
+  <text x="10" y="16" font-size="12.5" font-weight="700" fill="#14325c">e4-ce: tiempo de viaje (menor = mejor), escenario base, 5 semillas de control</text>
+  <!-- ejes: x 70..680 para gen 0..205 ; y: 4.25 -> 40, 3.45 -> 200. escala y = 40 + (4.25-v)*200 -->
+  <g stroke="#e0e0e0"><line x1="70" y1="40" x2="680" y2="40"/><line x1="70" y1="80" x2="680" y2="80"/><line x1="70" y1="120" x2="680" y2="120"/><line x1="70" y1="160" x2="680" y2="160"/><line x1="70" y1="200" x2="680" y2="200"/></g>
+  <line x1="70" y1="200" x2="680" y2="200" stroke="#222"/><line x1="70" y1="40" x2="70" y2="200" stroke="#222"/>
+  <g font-size="10.5" fill="#222" text-anchor="end"><text x="64" y="44">4,25</text><text x="64" y="84">4,05</text><text x="64" y="124">3,85</text><text x="64" y="164">3,65</text><text x="64" y="204">3,45</text></g>
+  <g font-size="10.5" fill="#222" text-anchor="middle"><text x="70" y="216">0</text><text x="172" y="216">35</text><text x="274" y="216">70</text><text x="375" y="216">105</text><text x="477" y="216">140</text><text x="578" y="216">175</text><text x="680" y="216">205</text></g>
+  <text x="375" y="234" font-size="11" fill="#222" text-anchor="middle">generación de entrenamiento</text>
+  <line x1="70" y1="48" x2="680" y2="48" stroke="#6b6b6b" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="676" y="43" font-size="10.5" fill="#444" text-anchor="end">Webster (modelo antiguo): 4,20</text>
+  <line x1="70" y1="73" x2="680" y2="73" stroke="#d9641f" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="676" y="68" font-size="10.5" fill="#a34a10" text-anchor="end">plan fijo: 4,02</text>
+  <polyline fill="none" stroke="#2370cd" stroke-width="2" points="70.0,95.9 84.9,139.1 99.8,121.9 114.6,110.4 129.5,147.2 144.4,112.1 159.3,120.2 174.1,126.2 189.0,128.0 203.9,149.1 218.8,174.1 233.7,169.5 248.5,148.5 263.4,139.5 278.3,166.3 293.2,158.3 308.0,172.1 322.9,156.6 337.8,143.8 352.7,117.1 367.6,157.1 382.4,170.2 397.3,153.1 412.2,138.4 427.1,172.7 442.0,170.6 456.8,139.7 471.7,152.8 486.6,173.0 501.5,162.0 516.3,171.7 531.2,184.7 546.1,172.1 561.0,167.2 575.9,148.1 590.7,167.5 605.6,153.4 620.5,157.7 635.4,177.7 650.2,161.0 665.1,166.3 680.0,171.7"/>
+  <text x="680" y="196" font-size="10.5" fill="#14325c" text-anchor="end" dy="-6">red e4-ce: 3,59 en la gen. 205</text>
+</svg>
+<figcaption><b>Figura 3.</b> La red empezó en 3,97 (copia de Webster, algo mejor que el plan fijo) y bajó a 3,5 a 3,7. La mejora total contra el Webster <i>antiguo</i> es de ~14 %. Pero ese Webster era débil; el plan fijo de 30 s también le ganaba por 8,5 %.</figcaption>
+</figure>
+
+<div class="box warn"><div class="t">Una advertencia importante</div>
+  <p>Esta curva se midió con el modelo y el Webster <b>viejos</b>. Cuando medimos el mismo modelo (copia de la generación 200, huella f50847c385) en el escenario corregido y de 2026, la red queda <b>+6,5 ± 1,1 % peor que el Webster corregido</b> (0 de 3 semillas ganadas). No vio ni los verdes mínimos peatonales ni esta carga, así que es de esperarse. Pero también dice que <b>el −10 % de ventaja que se veía al principio era en buena parte un Webster mal calibrado</b>. No sabemos qué lograría una red entrenada desde cero en el escenario nuevo.</p></div>
+
+<h3>Lo que sabemos de la coordinación</h3>
+<p>Se midió dos veces (antes y después de las correcciones), con reglas de ola verde en ambos sentidos de cada eje, desfases al azar y una búsqueda automática de desfases. Los cambios quedaron entre −1,2 % y +3 %, con errores estándar de 0,4 a 1,7 %. Lo que la búsqueda mejoraba en sus semillas (−2,1 %) <b>no se repitió</b> en semillas nuevas (−1,0 ± 1,4 %). Probable razón: con cuadras de 100 a 150 m, la fila del cruce siguiente aparece antes de que el pelotón pase, y la hora está limitada por la entrada y por la capacidad, no por la progresión. Por ahora no vale la pena entrenar la coordinación.</p>
+
+<h2 class="new">7. Qué aprendimos y qué sigue</h2>
+<h3>Lectura honesta</h3>
+<ul>
+<li><b>El techo no estaba en el método de entrenamiento.</b> Cuatro caminos distintos (copiar a Webster, entrenar toda la red, entrenar solo la cabeza, notas por semáforo) más el control predictivo terminaron en «Webster ± 2 %». Esa repetición apunta al problema planteado y no a una receta mala.</li>
+<li><b>En esta ciudad simulada, un buen plan fijo ya está cerca del techo.</b> Lo que importa es la capacidad de las <i>entradas</i> y de la red entera, no el reparto de verdes. Variar los verdes por pocos segundos casi no mueve el resultado.</li>
+<li><b>La IA adaptativa tiene poco espacio</b> mientras no haya más variabilidad o más saturación real en los semáforos. La demanda variable que probamos (subida, bajada, pico, incidente) no cambió esa conclusión, aunque los picos y el incidente fueron perturbaciones cortas y suaves.</li>
+<li><b>El valor frente a los planes fijos de hoy sigue siendo real: ~10 a 15 %.</b> Eso lo logra Webster (y la red que lo copia) contra el plan fijo actual. Es una mejora «clásica», no de una IA sofisticada.</li>
+<li><b>Varias «victorias» eran ruido.</b> Con 5 semillas, una evaluación suelta oscila ±3 puntos. Desde ahora se decide solo con semillas nuevas, más de 10, y comparaciones pareadas.</li>
+</ul>
+
+<div class="box warn"><div class="t">Lo que no probamos</div>
+  <p>No tenemos conteos reales de autos ni de peatones en la hora punta. Las fases de 3 y 4 etapas y los paraderos de buses no están modelados. No se probó que la red <i>vea</i> el flujo medido (Webster sí lo usa, la red no). Tampoco hay evidencia sobre una red entrenada en el escenario 2026 completo.</p></div>
+
+<h3>Próximos pasos posibles (no hay decisión tomada)</h3>
+<table>
+<tr><th style="width:26%">Opción</th><th>Qué haría</th><th style="width:30%">Apoyo de la evidencia / riesgo</th></tr>
+<tr><td><b>A. Entrenar en el escenario nuevo</b></td><td>Repetir e4 en centro-este con demanda ×1,78 (intermedia), realismo completo y Webster corregido; comparar también contra el mejor plan fijo, no solo contra Webster.</td><td>Es lo más directo. Esperar una ventaja de pocos puntos. Costo: ~15 h de CPU nocturna.</td></tr>
+<tr><td><b>B. Arreglar las entradas antes</b></td><td>Revisar el modelo de entradas o alargar el recorte; hoy la métrica premia lo que pasa fuera de los semáforos (la entrada pesa 33 a 41 %).</td><td>Alto apoyo: casi la mitad de la demora no depende de los verdes.</td></tr>
+<tr><td><b>C. Conseguir conteos reales</b></td><td>Pedir datos de la hora punta de 2025 a 2026 (autos y peatones) a la UOCT o a la Dirección de Tránsito para fijar demanda y la elasticidad.</td><td>Quita incertidumbre de raíz, pero requiere gestión externa.</td></tr>
+<tr><td><b>D. Cambiar el objetivo</b></td><td>Que la IA sirva donde un plan fijo no puede: incidentes, eventos, recuperación tras un corte, o ser más estable que un plan fijo.</td><td>Hipótesis razonable, no probada con evidencia fuerte.</td></tr>
+<tr><td><b>E. Ampliar las acciones</b></td><td>Dejar que la red decida también el ciclo y, si el sector lo justifica, los desfases.</td><td>La coordinación no pagó (±1 %). El ciclo aún no se ha probado como decisión de la red.</td></tr>
+<tr><td><b>F. Pausar y consolidar</b></td><td>Documentar que el beneficio hoy viene de Webster corregido y de un buen plan fijo; usar eso en una propuesta práctica a la ciudad.</td><td>Seguro; no avanza la investigación de la IA.</td></tr>
+</table>
+<p style="font-size:9.5pt;color:var(--ink2)">Las opciones no son excluyentes: B y C se pueden hacer mientras corre A. Ninguna se ha puesto en marcha desde este informe.</p>
+
+</body>
+</html>
